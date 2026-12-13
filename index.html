@@ -167,7 +167,7 @@
 <body class="antialiased">
 
     <!-- ==================== HEADER ==================== -->
-    <header class="premium-gradient text-white rounded-b-[2rem] shadow-lg shadow-sky-600/20 px-4 pt-4 pb-5 z-30">
+    <header class="premium-gradient text-white rounded-b-[2rem] shadow-lg shadow-sky-600/20 px-4 pt-4 pb-5 sticky top-0 z-30">
         <div class="max-w-2xl mx-auto">
             <div class="flex items-center justify-between gap-2 mb-3.5">
                 <div class="flex items-center gap-2.5 min-w-0">
@@ -218,7 +218,7 @@
         <section id="tab-scan" class="tab-panel space-y-4">
 
             <!-- Billing Cycle & Meter Search Card -->
-            <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 relative z-20">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="flex items-center gap-2">
                         <div class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
@@ -268,7 +268,7 @@
                         <button type="button" id="btn-clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700">
                             <i data-lucide="x" class="w-4 h-4"></i>
                         </button>
-                        <div id="meter-dropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-sky-200 shadow-xl max-h-64 overflow-y-auto z-40 divide-y divide-slate-100"></div>
+                        <div id="meter-dropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-sky-200 shadow-2xl max-h-64 overflow-y-auto z-50 divide-y divide-slate-100"></div>
                     </div>
                     <button type="button" id="btn-nearby-meters" title="เรียงบ้านใกล้พิกัด GPS ฉัน"
                         class="px-3 py-2.5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-display font-semibold text-xs flex items-center gap-1 shrink-0 active:scale-95 transition">
@@ -298,7 +298,7 @@
             </div>
 
             <!-- Camera & Gemini AI Vision Card -->
-            <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 relative z-10">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <div class="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center">
@@ -426,7 +426,7 @@
             </div>
 
             <!-- Manual Reading, Bill Calculation & Field Exception Status Card -->
-            <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 relative z-0">
                 <div class="flex items-center gap-2">
                     <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
                         <i data-lucide="calculator" class="w-4 h-4"></i>
@@ -2380,6 +2380,41 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                             }
                             break;
                         }
+                        if (status === 503 && attempt === 0) {
+                            await new Promise(r => setTimeout(r, 900));
+                            continue;
+                        }
+                        if ([404, 429, 500, 502, 503, 504].includes(status)) {
+                            break;
+                        }
+                        throw lastErr;
+                    } catch (err) {
+                        lastErr = err;
+                        if (err.message && err.message.includes('API Key ไม่ถูกต้อง')) throw err;
+                        break;
+                    }
+                }
+            }
+            throw lastErr || new Error('ไม่สามารถเชื่อมต่อ Gemini AI ได้ในขณะนี้');
+        }
+
+        async function testGeminiApiKey() {
+            if (!geminiApiKey) {
+                showToast('กรุณากรอกและบันทึก Gemini API Key ก่อนทดสอบ', 'warning');
+                return;
+            }
+            showToast('กำลังทดสอบการเชื่อมต่อ Gemini AI...', 'info');
+            try {
+                const { model } = await callGeminiApiWithFallback({
+                    contents: [{ parts: [{ text: 'Reply with OK' }] }],
+                    generationConfig: { maxOutputTokens: 16 }
+                });
+                showToast(`เชื่อมต่อ Gemini AI สำเร็จ! (โมเดล: ${model})`, 'success');
+            } catch (err) {
+                showToast('ทดสอบ AI ไม่สำเร็จ: ' + err.message, 'error');
+            }
+        }
+
         function extractSingleSlotDigit(rawVal) {
             const digits = String(rawVal ?? '').replace(/\D/g, '');
             if (!digits) return { digit: '', fixedHalfTurn: false };
@@ -2486,7 +2521,6 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         detectedReading = num;
                         reading4Str = String(num).padStart(4, '0');
                     } else {
-                        // Guard against accidental 5-digit concatenation (e.g. 00489 -> 48)
                         const trimmed4 = String(num).slice(0, 4);
                         detectedReading = parseInt(trimmed4, 10);
                         reading4Str = String(detectedReading).padStart(4, '0');
@@ -2544,129 +2578,6 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('photo-preview-wrapper')?.classList.add('hidden');
             document.getElementById('ai-result-card')?.classList.add('hidden');
             document.getElementById('ai-slots-preview')?.classList.add('hidden');
-        }
-                        if ([404, 429, 500, 502, 503, 504].includes(status)) {
-                            break;
-                        }
-                        throw lastErr;
-                    } catch (err) {
-                        lastErr = err;
-                        if (err.message && err.message.includes('API Key ไม่ถูกต้อง')) throw err;
-                        break;
-                    }
-                }
-            }
-            throw lastErr || new Error('ไม่สามารถเชื่อมต่อ Gemini AI ได้ในขณะนี้');
-        }
-
-        async function testGeminiApiKey() {
-            if (!geminiApiKey) {
-                showToast('กรุณากรอกและบันทึก Gemini API Key ก่อนทดสอบ', 'warning');
-                return;
-            }
-            showToast('กำลังทดสอบการเชื่อมต่อ Gemini AI...', 'info');
-            try {
-                const { model } = await callGeminiApiWithFallback({
-                    contents: [{ parts: [{ text: 'Reply with OK' }] }],
-                    generationConfig: { maxOutputTokens: 16 }
-                });
-                showToast(`เชื่อมต่อ Gemini AI สำเร็จ! (โมเดล: ${model})`, 'success');
-            } catch (err) {
-                showToast('ทดสอบ AI ไม่สำเร็จ: ' + err.message, 'error');
-            }
-        }
-
-        async function analyzePhotoWithGemini() {
-            if (!currentPhotoAiBase64) {
-                showToast('กรุณาถ่ายภาพหรือเลือกรูปมิเตอร์ก่อน', 'warning');
-                return;
-            }
-            if (!geminiApiKey) {
-                showToast('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีต', 'warning');
-                return;
-            }
-
-            const overlay = document.getElementById('ai-loading-overlay');
-            overlay?.classList.remove('hidden');
-
-            const prompt = `คุณคือผู้เชี่ยวชาญอ่านหน้าปัดมิเตอร์น้ำประปา กิจการประปา เทศบาลตำบลดอนตรอ
-วิเคราะห์ภาพนี้ (รองรับภาพที่เอียงหรือกลับหัว 0°, -90°, 90°, 180°) แล้วตอบกลับเป็น JSON เท่านั้น ห้ามมีข้อความอื่น:
-{
-  "glass_code": "รหัสมิเตอร์ที่เขียนด้วยปากกาเคมี (หมึกดำหรือหมึกขาว) บนกระจกหน้าปัด (เฉพาะตัวเลข ถ้าไม่เห็นใส่ค่าว่าง)",
-  "lid_code": "รหัสมิเตอร์ที่เขียนด้วยปากกาเคมีด้านในฝาปิด หรือป้ายแท็ก/เลขสลักบนขอบตัวเรือน (เฉพาะตัวเลข ถ้าไม่เห็นใส่ค่าว่าง)",
-  "meter_code": "สรุปรหัสมิเตอร์ที่แม่นยำที่สุดเป็นตัวเลขล้วน (ตัดคำว่า No., S/N, ช่องว่าง และขีดคั่นออก ถ้าไม่เห็นใส่ค่าว่าง)",
-  "reading": เลขหน่วยน้ำจำนวนเต็ม 4 หลักเฉพาะช่องสีดำจากซ้ายไปขวา (ไม่รวมหลักสีแดงทศนิยม เป็นตัวเลข integer หรือ null ถ้าอ่านไม่ได้),
-  "condition": "เลือก 1 สถานะ: ปกติ, พบหยดน้ำบนกระจก, ไอน้ำ/ฝ้าหนา, น้ำขังในหน้าปัด หรือ ชำรุด",
-  "notes": "คำอธิบายสั้นๆ ภาษาไทย"
-}`;
-
-            try {
-                const { model, data } = await callGeminiApiWithFallback({
-                    contents: [{
-                        parts: [
-                            { text: prompt },
-                            { inline_data: { mime_type: 'image/jpeg', data: currentPhotoAiBase64 } }
-                        ]
-                    }],
-                    generationConfig: {
-                        responseMimeType: 'application/json',
-                        thinkingConfig: {
-                            thinkingLevel: 'LOW'
-                        }
-                    }
-                });
-
-                const parts = data?.candidates?.[0]?.content?.parts || [];
-                const rawText = (parts.find(p => p.text && !p.thought) || parts[0])?.text || '';
-                const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-                const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
-                lastAiResult = parsed;
-
-                document.getElementById('ai-result-card')?.classList.remove('hidden');
-                const modelBadge = document.getElementById('ai-model-badge');
-                if (modelBadge) modelBadge.textContent = model;
-
-                const aiCodeEdit = document.getElementById('input-ai-code-edit');
-                const aiReadEdit = document.getElementById('input-ai-reading-edit');
-                const currInput = document.getElementById('input-current-reading');
-                const notesEl = document.getElementById('ai-result-notes');
-
-                const detectedCode = String(parsed.meter_code || parsed.glass_code || parsed.lid_code || '').replace(/\D/g, '').trim();
-                const detectedReading = (parsed.reading !== null && parsed.reading !== undefined && !isNaN(Number(parsed.reading)))
-                    ? Math.floor(Number(parsed.reading))
-                    : '';
-
-                if (aiCodeEdit) aiCodeEdit.value = detectedCode || (selectedMeter ? selectedMeter.code : '');
-                if (aiReadEdit) aiReadEdit.value = detectedReading;
-                if (currInput && detectedReading !== '') currInput.value = detectedReading;
-                if (notesEl) {
-                    const codeCompare = [
-                        parsed.glass_code ? `กระจก: ${parsed.glass_code}` : '',
-                        parsed.lid_code ? `ฝาปิด: ${parsed.lid_code}` : ''
-                    ].filter(Boolean).join(' | ');
-                    notesEl.textContent = `${codeCompare ? '[' + codeCompare + '] ' : ''}สภาพ: ${parsed.condition || 'ปกติ'}${parsed.notes ? ' — ' + parsed.notes : ''}`;
-                }
-
-                if (detectedCode) {
-                    handleAiCodeManualInput(detectedCode);
-                }
-                recalculateScanBill();
-                showToast(detectedReading !== '' ? `AI อ่านค่าได้ ${detectedReading} หน่วย` : 'AI วิเคราะห์ภาพแล้ว กรุณาตรวจสอบตัวเลข', 'success');
-            } catch (err) {
-                showToast('AI อ่านภาพไม่สำเร็จ: ' + err.message, 'error');
-            } finally {
-                overlay?.classList.add('hidden');
-            }
-        }
-
-        // ==================== SAVE READING & SAVE + NEXT ====================
-        function clearCapturedPhotoState() {
-            currentPhotoBase64 = '';
-            currentPhotoAiBase64 = '';
-            currentPhotoDataUrl = '';
-            lastAiResult = null;
-            document.getElementById('photo-preview-wrapper')?.classList.add('hidden');
-            document.getElementById('ai-result-card')?.classList.add('hidden');
         }
 
         async function handleConfirmSave(advanceToNext = false) {
