@@ -451,12 +451,16 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <h2 class="font-display font-bold text-slate-800 text-sm sm:text-base leading-tight">ถ่ายภาพหน้าปัดมิเตอร์ &amp; AI</h2>
+                                <button type="button" id="btn-toggle-ai-autozoom-top" title="แตะสลับโหมด AI ซูมอ่านตัวเลขอัตโนมัติ (ทุกภาพ / เฉพาะไม่ชัด / ปิด)"
+                                    class="px-2 py-0.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 font-display font-bold text-[10px] active:scale-95 transition">
+                                    🔍 ซูมอัตโนมัติ
+                                </button>
                                 <button type="button" id="btn-toggle-ai-thinking-top" title="แตะเพื่อสลับระดับการคิดของ AI (LOW / MEDIUM)"
                                     class="px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-200 font-mono font-bold text-[10px] active:scale-95 transition">
                                     ⚡ LOW
                                 </button>
                             </div>
-                            <p class="text-[11px] text-slate-500">ความละเอียด 1600px/0.90 • Gemini 3.5 Flash-Lite (Thinking: <span id="scan-ai-thinking-label" class="font-semibold text-sky-700">Low</span>)</p>
+                            <p class="text-[11px] text-slate-500">AI ซูมครอปจากภาพต้นฉบับ • Gemini 3.5 Flash-Lite (<span id="scan-ai-autozoom-label" class="font-semibold text-emerald-700">ซูมทุกภาพ</span> • Thinking: <span id="scan-ai-thinking-label" class="font-semibold text-sky-700">Low</span>)</p>
                         </div>
                     </div>
                     <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer shrink-0">
@@ -512,9 +516,10 @@
                     <div id="photo-preview-stage" class="rounded-2xl h-64 sm:h-72 flex items-center justify-center border border-slate-200">
                         <img id="photo-preview-img" src="" alt="ภาพมิเตอร์น้ำ" class="max-w-full max-h-full object-contain pointer-events-none select-none">
                         <div id="photo-loupe" class="hidden"></div>
-                        <div id="ai-loading-overlay" class="hidden absolute inset-0 bg-slate-900/65 backdrop-blur-sm flex flex-col items-center justify-center text-white gap-2 z-20">
+                        <div id="ai-loading-overlay" class="hidden absolute inset-0 bg-slate-900/70 backdrop-blur-sm flex flex-col items-center justify-center text-white gap-1.5 px-4 text-center z-20">
                             <i data-lucide="sparkles" class="w-8 h-8 text-sky-300 animate-pulse"></i>
-                            <p class="font-display font-semibold text-sm">Gemini AI กำลังอ่านตัวเลขหน้าปัด...</p>
+                            <p id="ai-loading-text" class="font-display font-semibold text-sm">Gemini AI กำลังอ่านตัวเลขหน้าปัด...</p>
+                            <p id="ai-loading-subtext" class="text-[11px] text-sky-200/90">รอบที่ 1: ค้นหารหัสมิเตอร์และตำแหน่งช่องตัวเลข</p>
                         </div>
                     </div>
 
@@ -534,14 +539,18 @@
                             </button>
                         </div>
 
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
                             <button type="button" id="btn-toggle-ai-thinking" title="แตะเพื่อสลับระดับการคิดของ AI (LOW / MEDIUM)"
                                 class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-display font-semibold text-xs active:scale-95 transition">
                                 ⚡ LOW
                             </button>
+                            <button type="button" id="btn-analyze-zoomed-view" title="ถ่างนิ้วซูมที่ช่องตัวเลขในภาพแล้วกดปุ่มนี้เพื่อให้ AI อ่านเฉพาะส่วนที่ซูม"
+                                class="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-semibold text-xs flex items-center gap-1 shadow active:scale-95 transition">
+                                <i data-lucide="scan-search" class="w-3.5 h-3.5"></i> อ่านส่วนที่ซูม
+                            </button>
                             <button type="button" id="btn-analyze-ai"
-                                class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs flex items-center gap-1.5 shadow active:scale-95 transition">
-                                <i data-lucide="sparkles" class="w-4 h-4"></i> อ่านค่าด้วย AI อีกครั้ง
+                                class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs flex items-center gap-1 shadow active:scale-95 transition">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> อ่านใหม่ทั้งภาพ
                             </button>
                         </div>
                     </div>
@@ -549,12 +558,26 @@
 
                 <!-- Gemini AI Result Card -->
                 <div id="ai-result-card" class="hidden rounded-2xl p-3.5 bg-gradient-to-br from-emerald-50 to-sky-50 border-2 border-emerald-200/90 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
                         <p class="font-display font-bold text-emerald-900 text-xs sm:text-sm flex items-center gap-1.5">
                             <i data-lucide="sparkles" class="w-4 h-4 text-emerald-600"></i>
                             <span>ผลการอ่านค่าจาก Gemini AI</span>
                         </p>
                         <span id="ai-model-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white text-sky-700 border border-sky-200 font-mono font-semibold">AI</span>
+                    </div>
+
+                    <!-- Auto-Zoomed High-Res Dial Crop Preview -->
+                    <div id="ai-zoom-crop-box" class="hidden rounded-xl p-2 bg-white/90 border border-emerald-200 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2 text-[10px]">
+                            <span class="font-display font-bold text-emerald-800 flex items-center gap-1">
+                                <i data-lucide="zoom-in" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                <span>ภาพที่ AI ซูมอ่านจากต้นฉบับ</span>
+                            </span>
+                            <span id="ai-zoom-crop-meta" class="font-mono text-slate-500">รอบ 2</span>
+                        </div>
+                        <div class="w-full rounded-lg bg-slate-900 overflow-hidden flex items-center justify-center p-1">
+                            <img id="ai-zoom-crop-img" src="" alt="ภาพซูมช่องตัวเลขมิเตอร์" class="max-h-28 w-auto object-contain rounded">
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2">
@@ -1628,7 +1651,8 @@
             ALLOW_READER_GPS: 'swm_allow_reader_gps_v1',
             GMAPS_API_KEY: 'swm_gmaps_api_key_v1',
             MAP_MODE: 'swm_preferred_map_mode_v1',
-            AI_THINKING_LEVEL: 'swm_ai_thinking_level_v1'
+            AI_THINKING_LEVEL: 'swm_ai_thinking_level_v1',
+            AI_AUTO_ZOOM_MODE: 'swm_ai_auto_zoom_mode_v1'
         };
 
         const SAMPLE_METERS = [];
@@ -2198,9 +2222,13 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let currentPhotoBase64 = '';
         let currentPhotoAiBase64 = '';
         let currentPhotoDataUrl = '';
+        let currentOriginalPhotoImg = null;
+        let currentOriginalPhotoObjectUrl = '';
+        let lastZoomCropDataUrl = '';
         let lastAiResult = null;
         let lastWorkingGeminiModel = '';
         let aiThinkingLevel = 'LOW'; // 'LOW' | 'MEDIUM'
+        let aiAutoZoomMode = 'AUTO'; // 'AUTO' (ซูมทุกภาพ) | 'SMART' (ซูมเมื่อไม่ชัด/เอียง) | 'OFF' (1 รอบ)
         let editingMeterOriginalCode = null;
         let colabQueue = [];
 
@@ -2947,6 +2975,54 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             );
         }
 
+        function updateAiAutoZoomModeUI() {
+            const btn = document.getElementById('btn-toggle-ai-autozoom-top');
+            const lbl = document.getElementById('scan-ai-autozoom-label');
+            const cfgMap = {
+                AUTO: {
+                    btnText: '🔍 ซูมอัตโนมัติ',
+                    btnCls: 'px-2 py-0.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 font-display font-bold text-[10px] active:scale-95 transition',
+                    lblText: 'ซูมทุกภาพ (2 รอบ)',
+                    lblCls: 'font-semibold text-emerald-700'
+                },
+                SMART: {
+                    btnText: '🎯 ซูมเมื่อไม่ชัด',
+                    btnCls: 'px-2 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-display font-bold text-[10px] active:scale-95 transition',
+                    lblText: 'ซูมเฉพาะภาพไม่ชัด/เอียง',
+                    lblCls: 'font-semibold text-amber-700'
+                },
+                OFF: {
+                    btnText: 'ซูม: ปิด',
+                    btnCls: 'px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 font-display font-semibold text-[10px] active:scale-95 transition',
+                    lblText: 'อ่านรอบเดียว',
+                    lblCls: 'font-semibold text-slate-500'
+                }
+            };
+            const c = cfgMap[aiAutoZoomMode] || cfgMap.AUTO;
+            if (btn) {
+                btn.textContent = c.btnText;
+                btn.className = c.btnCls;
+            }
+            if (lbl) {
+                lbl.textContent = c.lblText;
+                lbl.className = c.lblCls;
+            }
+        }
+
+        function toggleAiAutoZoomMode() {
+            const order = ['AUTO', 'SMART', 'OFF'];
+            const nextIdx = (order.indexOf(aiAutoZoomMode) + 1) % order.length;
+            aiAutoZoomMode = order[nextIdx];
+            localStorage.setItem(STORAGE_KEYS.AI_AUTO_ZOOM_MODE, aiAutoZoomMode);
+            updateAiAutoZoomModeUI();
+            const msgs = {
+                AUTO: 'เปิดโหมด AI ซูมอัตโนมัติทุกภาพ (ครอปจากต้นฉบับ + หมุนตรง + อ่านรอบ 2)',
+                SMART: 'โหมด Smart Zoom: AI จะซูมอ่านรอบ 2 เฉพาะภาพที่เอียง/หมุนครึ่งช่อง/ไม่มั่นใจ (ประหยัดโควตาฟรี)',
+                OFF: 'ปิดโหมดซูมอัตโนมัติ (อ่านรอบเดียว — ยังกดปุ่ม "อ่านส่วนที่ซูม" เองได้)'
+            };
+            showToast(msgs[aiAutoZoomMode], 'info');
+        }
+
         function updateGmapsKeyBadge() {
             const badge = document.getElementById('gmaps-key-badge');
             const inp = document.getElementById('input-gmaps-api-key');
@@ -3152,6 +3228,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 geminiApiKey = (localStorage.getItem(STORAGE_KEYS.GEMINI_API_KEY) || '').trim();
                 const savedThinking = (localStorage.getItem(STORAGE_KEYS.AI_THINKING_LEVEL) || 'LOW').trim().toUpperCase();
                 aiThinkingLevel = savedThinking === 'MEDIUM' ? 'MEDIUM' : 'LOW';
+                const savedZoomMode = (localStorage.getItem(STORAGE_KEYS.AI_AUTO_ZOOM_MODE) || 'AUTO').trim().toUpperCase();
+                aiAutoZoomMode = ['AUTO', 'SMART', 'OFF'].includes(savedZoomMode) ? savedZoomMode : 'AUTO';
                 googleMapsApiKey = (localStorage.getItem(STORAGE_KEYS.GMAPS_API_KEY) || '').trim();
                 preferredMapMode = (localStorage.getItem(STORAGE_KEYS.MAP_MODE) || 'satHybrid').trim() || 'satHybrid';
                 // รหัสผ่านคนจดมิเตอร์และแอดมินตรวจสอบกับ Apps Script Properties เท่านั้น
@@ -3214,6 +3292,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             syncRateInputsUI();
             updateGeminiKeyBadge();
             updateAiThinkingModeUI();
+            updateAiAutoZoomModeUI();
             updateGmapsKeyBadge();
             updatePinStatusUI();
             updateBillingBadgeUI();
@@ -3567,41 +3646,157 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
          return false;
      }
 
-        // ==================== PHOTO RESIZING, SIMULATION, ZOOM & LOUPE ====================
+        // ==================== PHOTO RESIZING, FULL-RES CROP, SIMULATION, ZOOM & LOUPE ====================
+        function releaseOriginalPhotoMemory() {
+            if (currentOriginalPhotoObjectUrl) {
+                try { URL.revokeObjectURL(currentOriginalPhotoObjectUrl); } catch (_) {}
+                currentOriginalPhotoObjectUrl = '';
+            }
+            currentOriginalPhotoImg = null;
+            lastZoomCropDataUrl = '';
+            document.getElementById('ai-zoom-crop-box')?.classList.add('hidden');
+        }
+
+        function loadImageFromUrl(src) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = src;
+            });
+        }
+
         function resizeImageFile(file, maxDim, quality) {
             return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > maxDim || h > maxDim) {
-                            if (w > h) {
-                                h = Math.round((h * maxDim) / w);
-                                w = maxDim;
-                            } else {
-                                w = Math.round((w * maxDim) / h);
-                                h = maxDim;
-                            }
+                const objectUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.naturalWidth || img.width;
+                    let h = img.naturalHeight || img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
                         }
-                        const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
-                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-                        resolve({
-                            dataUrl,
-                            base64: dataUrl.split(',')[1] || ''
-                        });
-                    };
-                    img.onerror = reject;
-                    img.src = ev.target.result;
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                    resolve({
+                        dataUrl,
+                        base64: dataUrl.split(',')[1] || '',
+                        originalImg: img,
+                        objectUrl,
+                        origWidth: img.naturalWidth || img.width,
+                        origHeight: img.naturalHeight || img.height
+                    });
                 };
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
+                img.onerror = (err) => {
+                    try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+                    reject(err);
+                };
+                img.src = objectUrl;
             });
+        }
+
+        function normalizeClockwiseRotation(deg) {
+            const n = Number(deg);
+            if (!isFinite(n)) return 0;
+            const snapped = Math.round(n / 90) * 90;
+            return ((snapped % 360) + 360) % 360;
+        }
+
+        function cropAndRotateDialFromOriginal(box2d, rotationDeg = 0, padCfg = { x: 0.24, y: 0.40, min: 24 }) {
+            const srcImg = currentOriginalPhotoImg || document.getElementById('photo-preview-img');
+            if (!srcImg) return null;
+            const origW = srcImg.naturalWidth || srcImg.width || 0;
+            const origH = srcImg.naturalHeight || srcImg.height || 0;
+            if (!origW || !origH) return null;
+
+            if (!Array.isArray(box2d) || box2d.length !== 4) return null;
+            let [ymin, xmin, ymax, xmax] = box2d.map(Number);
+            if (![ymin, xmin, ymax, xmax].every(isFinite)) return null;
+            if (ymin > ymax) [ymin, ymax] = [ymax, ymin];
+            if (xmin > xmax) [xmin, xmax] = [xmax, xmin];
+
+            // ป้องกันกรณีโมเดลคืนค่า 0..1 แทน 0..1000
+            if (ymax <= 1 && xmax <= 1 && (ymax > 0 || xmax > 0)) {
+                ymin *= 1000; xmin *= 1000; ymax *= 1000; xmax *= 1000;
+            }
+
+            ymin = Math.max(0, Math.min(1000, ymin));
+            ymax = Math.max(0, Math.min(1000, ymax));
+            xmin = Math.max(0, Math.min(1000, xmin));
+            xmax = Math.max(0, Math.min(1000, xmax));
+
+            const boxW = xmax - xmin;
+            const boxH = ymax - ymin;
+            if (boxW < 18 || boxH < 12) return null;
+
+            // เผื่อขอบรอบกล่องตัวเลขเล็กน้อยเพื่อไม่ให้ตัดเลขหลักพัน/หลักหน่วยหรือคำว่า m³ ขาด
+            const padX = padCfg.x > 0 ? Math.max(boxW * padCfg.x, padCfg.min || 0) : 0;
+            const padY = padCfg.y > 0 ? Math.max(boxH * padCfg.y, padCfg.min || 0) : 0;
+            const nX1 = Math.max(0, xmin - padX);
+            const nY1 = Math.max(0, ymin - padY);
+            const nX2 = Math.min(1000, xmax + padX);
+            const nY2 = Math.min(1000, ymax + padY);
+
+            const sx = Math.round((nX1 / 1000) * origW);
+            const sy = Math.round((nY1 / 1000) * origH);
+            const sw = Math.max(20, Math.round(((nX2 - nX1) / 1000) * origW));
+            const sh = Math.max(20, Math.round(((nY2 - nY1) / 1000) * origH));
+
+            const rot = normalizeClockwiseRotation(rotationDeg);
+            const isQuarterTurn = rot === 90 || rot === 270;
+            const baseOutW = isQuarterTurn ? sh : sw;
+            const baseOutH = isQuarterTurn ? sw : sh;
+            const maxSide = Math.max(baseOutW, baseOutH);
+
+            // คงความคมชัดจากภาพต้นฉบับ (ย่อหากใหญ่เกิน 1200px หรือขยายเบาๆ หากครอปเล็กกว่า 640px)
+            let scale = 1;
+            if (maxSide > 1200) scale = 1200 / maxSide;
+            else if (maxSide < 640) scale = Math.min(2.2, 860 / maxSide);
+
+            const outW = Math.max(60, Math.round(baseOutW * scale));
+            const outH = Math.max(40, Math.round(baseOutH * scale));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, outW, outH);
+
+            ctx.save();
+            ctx.translate(outW / 2, outH / 2);
+            if (rot !== 0) ctx.rotate((rot * Math.PI) / 180);
+            const drawW = Math.round(sw * scale);
+            const drawH = Math.round(sh * scale);
+            ctx.drawImage(srcImg, sx, sy, sw, sh, -drawW / 2, -drawH / 2, drawW, drawH);
+            ctx.restore();
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+            return {
+                dataUrl,
+                base64: dataUrl.split(',')[1] || '',
+                origW,
+                origH,
+                cropW: sw,
+                cropH: sh,
+                outW,
+                outH,
+                rotationApplied: rot
+            };
         }
 
         async function handleSelectedPhotoFile(file, source = 'camera') {
@@ -3618,11 +3813,14 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 updateScanGpsStatusUI('idle', null, 'เลือกรูปจากเครื่อง (กด "จับพิกัด" หากยืนอยู่หน้ามิเตอร์)');
             }
             try {
-                // Single high-res 1600px / 0.90 image shared across preview, Drive upload, and AI Vision
+                releaseOriginalPhotoMemory();
+                // เก็บภาพต้นฉบับเต็มความละเอียดไว้ในหน่วยความจำเพื่อครอปซูมให้ AI อ่าน ส่วนภาพส่ง Drive ย่อที่ 1600px/0.90
                 const res = await resizeImageFile(file, 1600, 0.90);
                 currentPhotoDataUrl = res.dataUrl;
                 currentPhotoBase64 = res.base64;
                 currentPhotoAiBase64 = res.base64;
+                currentOriginalPhotoImg = res.originalImg;
+                currentOriginalPhotoObjectUrl = res.objectUrl;
 
                 const imgEl = document.getElementById('photo-preview-img');
                 if (imgEl) imgEl.src = currentPhotoDataUrl;
@@ -3632,7 +3830,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 if (geminiApiKey) {
                     analyzePhotoWithGemini();
                 } else {
-                    showToast('แสดงภาพ 1600px/0.90 แล้ว (ใส่ Gemini API Key ในแท็บเชื่อมต่อชีตเพื่ออ่านเลขอัตโนมัติ)', 'info');
+                    showToast(`แสดงภาพแล้ว (ต้นฉบับ ${res.origWidth}×${res.origHeight}px • ใส่ Gemini API Key เพื่ออ่านอัตโนมัติ)`, 'info');
                 }
             } catch (err) {
                 showToast('ไม่สามารถเปิดไฟล์ภาพได้: ' + err.message, 'error');
@@ -3710,7 +3908,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             ctx.font = 'bold 46px Prompt, sans-serif';
             ctx.fillText(simCode, 450, 86);
 
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.90);
+            releaseOriginalPhotoMemory();
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
             currentPhotoDataUrl = dataUrl;
             currentPhotoBase64 = dataUrl.split(',')[1] || '';
             currentPhotoAiBase64 = currentPhotoBase64;
@@ -3720,11 +3919,16 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('photo-preview-wrapper')?.classList.remove('hidden');
             resetPreviewTransform();
 
-            if (geminiApiKey) {
-                analyzePhotoWithGemini();
-            } else {
-                showToast(`สร้างภาพจำลองมิเตอร์รหัส ${simCode} (เลข ${digitsStr}) แล้ว`, 'info');
-            }
+            loadImageFromUrl(dataUrl).then((simImg) => {
+                currentOriginalPhotoImg = simImg;
+                if (geminiApiKey) {
+                    analyzePhotoWithGemini();
+                } else {
+                    showToast(`สร้างภาพจำลองมิเตอร์รหัส ${simCode} (เลข ${digitsStr}) แล้ว`, 'info');
+                }
+            }).catch(() => {
+                if (geminiApiKey) analyzePhotoWithGemini();
+            });
         }
 
         function applyPreviewTransform() {
@@ -3932,6 +4136,136 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             return { digit: String(Math.min(d1, d2)), fixedHalfTurn: true };
         }
 
+        function parseGeminiJsonPayload(data) {
+            const parts = data?.candidates?.[0]?.content?.parts || [];
+            const rawText = (parts.find(p => p.text && !p.thought) || parts[0])?.text || '';
+            const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+            return jsonMatch ? JSON.parse(jsonMatch[0]) : {};
+        }
+
+        function extractReadingFromAiParsed(parsed) {
+            const slotResults = [parsed.slot_1, parsed.slot_2, parsed.slot_3, parsed.slot_4].map(extractSingleSlotDigit);
+            const hasAll4Slots = slotResults.every(s => s.digit !== '');
+            const autoFixedHalfTurn = slotResults.some(s => s.fixedHalfTurn);
+            const isHalfTurned = Boolean(parsed.half_turned) || autoFixedHalfTurn;
+
+            let reading4Str = '';
+            let detectedReading = '';
+            if (hasAll4Slots) {
+                reading4Str = slotResults.map(s => s.digit).join('');
+                detectedReading = parseInt(reading4Str, 10);
+            } else if (parsed.reading !== null && parsed.reading !== undefined && !isNaN(Number(parsed.reading))) {
+                const num = Math.floor(Number(parsed.reading));
+                if (num >= 0 && num <= 9999) {
+                    detectedReading = num;
+                    reading4Str = String(num).padStart(4, '0');
+                } else {
+                    const trimmed4 = String(num).slice(0, 4);
+                    detectedReading = parseInt(trimmed4, 10);
+                    reading4Str = String(detectedReading).padStart(4, '0');
+                }
+            }
+            return { slotResults, hasAll4Slots, isHalfTurned, reading4Str, detectedReading };
+        }
+
+        function setAiLoadingMessage(mainText, subText = '') {
+            const t = document.getElementById('ai-loading-text');
+            const s = document.getElementById('ai-loading-subtext');
+            if (t) t.textContent = mainText;
+            if (s) s.textContent = subText;
+        }
+
+        function showAiZoomCropPreview(cropObj, badgeText) {
+            const box = document.getElementById('ai-zoom-crop-box');
+            const img = document.getElementById('ai-zoom-crop-img');
+            const meta = document.getElementById('ai-zoom-crop-meta');
+            if (!box || !img) return;
+            if (!cropObj || !cropObj.dataUrl) {
+                box.classList.add('hidden');
+                return;
+            }
+            lastZoomCropDataUrl = cropObj.dataUrl;
+            img.src = cropObj.dataUrl;
+            if (meta) meta.textContent = badgeText || `${cropObj.cropW}×${cropObj.cropH}px`;
+            box.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderAiSlotsPreview(reading4Str, isHalfTurned) {
+            const slotsEl = document.getElementById('ai-slots-preview');
+            if (!slotsEl) return;
+            if (reading4Str) {
+                const boxes = reading4Str.split('').map((d, idx) =>
+                    `<span class="inline-flex items-center justify-center w-6 h-7 rounded-md ${idx === 3 && isHalfTurned ? 'bg-amber-600 ring-2 ring-amber-300' : 'bg-slate-900'} text-white font-mono font-bold text-xs">${escapeHtml(d)}</span>`
+                ).join('');
+                const halfBadge = isHalfTurned
+                    ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-semibold">⚠️ หมุนครึ่งช่อง (เลือกค่าที่ผ่านแล้ว)</span>`
+                    : '';
+                slotsEl.innerHTML = `<span class="text-slate-500 font-semibold">ช่องดำ 4 หลัก:</span> ${boxes} ${halfBadge}`;
+                slotsEl.classList.remove('hidden');
+            } else {
+                slotsEl.classList.add('hidden');
+            }
+        }
+
+        function shouldRunPass2AutoZoom(pass1Parsed, pass1Info, matchedMeter) {
+            if (aiAutoZoomMode === 'OFF') return false;
+            if (aiAutoZoomMode === 'AUTO') return true;
+            // โหมด SMART: ซูมอ่านรอบ 2 เมื่อไม่มั่นใจ / เลขหมุนครึ่งช่อง / ภาพเอียง / อ่านไม่ครบ 4 ช่อง / ตัวเลขผิดปกติจากเดือนก่อน
+            const conf = String(pass1Parsed.confidence || '').trim().toLowerCase();
+            const rot = normalizeClockwiseRotation(pass1Parsed.rotation_deg || 0);
+            if (!pass1Info.hasAll4Slots || pass1Info.detectedReading === '') return true;
+            if (pass1Info.isHalfTurned || rot !== 0 || conf !== 'high') return true;
+            if (matchedMeter && matchedMeter.prevReading !== undefined) {
+                const prev = Number(matchedMeter.prevReading) || 0;
+                const curr = Number(pass1Info.detectedReading);
+                const diff = curr - prev;
+                if (diff < 0 || diff === 0 || diff > 50) return true;
+            }
+            return false;
+        }
+
+        async function readZoomedDialWithGemini(cropBase64) {
+            const pass2Prompt = `ภาพนี้คือ "ภาพซูมระยะใกล้" ของช่องตัวเลขหน้าปัดมิเตอร์น้ำประปา (หมุนตั้งตรงแนวนอนแล้ว)
+จงโฟกัสอ่านเฉพาะตัวเลขลูกกลิ้งสีดำ 4 ช่อง (4 หลักเต็ม) ด้วยความแม่นยำสูงสุด:
+1. อ่านจากซ้ายไปขวา: หลักพัน (slot_1) → หลักร้อย (slot_2) → หลักสิบ (slot_3) → หลักหน่วย (slot_4) มุ่งหน้าเข้าหาหน่วย m³ / หลักสีแดง
+2. ห้ามนำตัวเลขหลักสีแดง (ทศนิยม) หรือหน้าปัดเข็มกลมย่อยมารวมเป็นหลักที่ 5 เด็ดขาด
+3. กฎลูกกลิ้งหมุนครึ่งช่อง (Half-Turned Roller): หากช่องใดเห็นตัวเลข 2 ตัวซ้อนกันในช่องเดียว (เช่น 8 กับ 9) ให้เลือกตัวเลขที่หมุนผ่านแล้ว (ค่าน้อยกว่า เช่น 8/9 เลือก "8"; 9/0 เลือก "9") และตั้งค่า half_turned เป็น true
+4. ใส่ช่องละ 1 ตัวเลข ("0"-"9") ลงใน slot_1..slot_4 แล้วสรุปเป็นจำนวนเต็ม 0-9999 ใน reading`;
+
+            const { model, data } = await callGeminiApiWithFallback({
+                contents: [{
+                    parts: [
+                        { text: pass2Prompt },
+                        { inline_data: { mime_type: 'image/jpeg', data: cropBase64 } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: {
+                            slot_1: { type: 'STRING' },
+                            slot_2: { type: 'STRING' },
+                            slot_3: { type: 'STRING' },
+                            slot_4: { type: 'STRING' },
+                            reading_4digits: { type: 'STRING' },
+                            reading: { type: 'INTEGER', nullable: true },
+                            half_turned: { type: 'BOOLEAN' },
+                            half_turned_detail: { type: 'STRING' },
+                            confidence: { type: 'STRING' },
+                            notes: { type: 'STRING' }
+                        },
+                        required: ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'confidence', 'notes']
+                    },
+                    thinkingConfig: {
+                        thinkingLevel: aiThinkingLevel
+                    }
+                }
+            });
+            return { model, parsed: parseGeminiJsonPayload(data) };
+        }
+
         async function analyzePhotoWithGemini() {
             if (!currentPhotoAiBase64) {
                 showToast('กรุณาถ่ายภาพหรือเลือกรูปมิเตอร์ก่อน', 'warning');
@@ -3944,28 +4278,37 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
             const overlay = document.getElementById('ai-loading-overlay');
             overlay?.classList.remove('hidden');
+            setAiLoadingMessage(
+                'รอบที่ 1: AI กำลังวิเคราะห์ภาพเต็ม...',
+                'ค้นหารหัสมิเตอร์ ตำแหน่งกรอบตัวเลข 4 หลัก และมุมเอียงของภาพ'
+            );
+            showAiZoomCropPreview(null);
 
-            const prompt = `คุณคือผู้เชี่ยวชาญอ่านหน้าปัดมิเตอร์น้ำประปา (เช่น SANWA, Asahi) กิจการประปา เทศบาลตำบลดอนตรอ
-วิเคราะห์ภาพนี้ตามกฎอย่างเคร่งครัด (รองรับภาพที่เอียงหรือกลับหัว 0°, -90°, 90°, 180°):
+            const pass1Prompt = `คุณคือผู้เชี่ยวชาญอ่านหน้าปัดมิเตอร์น้ำประปา (เช่น SANWA, Asahi) กิจการประปา เทศบาลตำบลดอนตรอ
+วิเคราะห์ภาพนี้ตามกฎอย่างเคร่งครัด (รองรับภาพที่เอียงหรือกลับหัว 0°, 90°, 180°, 270°):
 
 กฎการอ่านเลขหน่วยน้ำ (สำคัญมาก — ป้องกันการอ่านเกิน 4 หลัก):
 1. มองหาช่องสี่เหลี่ยมแสดงตัวเลขลูกกลิ้งสีดำ มีเพียง "4 ช่อง (4 หลัก)" เท่านั้น เรียงจากหลักพัน (slot_1) → หลักร้อย (slot_2) → หลักสิบ (slot_3) → หลักหน่วย (slot_4) โดยทิศทางจะเรียงมุ่งหน้าเข้าหาหน่วย "m³" / "ลบ.ม."
 2. ห้ามนำตัวเลขจากเข็มหน้าปัดกลมย่อย (x0.1, x0.01, x0.001) หรือหลักสีแดงมารวมเป็นหลักที่ 5 เด็ดขาด
-3. กฎลูกกลิ้งหมุนครึ่งช่อง (Half-Turned Roller): หากใน 1 ช่องมองเห็นตัวเลข 2 ตัวซ้อนกันอยู่พร้อมกันเพราะลูกกลิ้งกำลังหมุนเปลี่ยนค่า (เช่น ในช่องหลักหน่วยเห็นทั้งเลข 8 และเลข 9 อยู่ในช่องเดียวกัน) ห้ามนำมาต่อกันเป็น 5 หลัก (ห้ามอ่าน 00489 หรือ 489) ให้เลือกเพียง 1 ตัวเลขที่หมุนผ่านแล้ว (ค่าน้อยกว่า เช่น ระหว่าง 8 กับ 9 ให้เลือก "8"; ระหว่าง 9 กับ 0 ให้เลือก "9") แล้วตั้งค่า half_turned เป็น true
-4. แยกอ่านทีละช่องใส่ใน slot_1, slot_2, slot_3, slot_4 (ช่องละ 1 ตัวเลข "0"-"9" เท่านั้น ถ้ามองไม่เห็นใส่ "") จากนั้นค่อยนำ 4 ช่องมารวมเป็น reading_4digits และแปลงเป็นจำนวนเต็ม reading (ช่วง 0-9999 เท่านั้น)
+3. กฎลูกกลิ้งหมุนครึ่งช่อง (Half-Turned Roller): หากใน 1 ช่องมองเห็นตัวเลข 2 ตัวซ้อนกันอยู่พร้อมกันเพราะลูกกลิ้งกำลังหมุนเปลี่ยนค่า ให้เลือกเพียง 1 ตัวเลขที่หมุนผ่านแล้ว (8/9 เลือก "8"; 9/0 เลือก "9") แล้วตั้งค่า half_turned เป็น true
+4. แยกอ่านทีละช่องใส่ใน slot_1..slot_4 (ช่องละ 1 ตัวเลข "0"-"9" เท่านั้น) แล้วรวมเป็นจำนวนเต็ม reading (0-9999)
+
+กฎการระบุตำแหน่งเพื่อซูมอ่านรอบ 2 (สำคัญมาก):
+- dial_box_2d: ระบุกรอบสี่เหลี่ยม [ymin, xmin, ymax, xmax] ในสเกล 0-1000 ที่ครอบบริเวณช่องตัวเลขลูกกลิ้งสีดำ 4 หลัก (รวมหลักสีแดงและคำว่า m³ ข้างๆ เพื่อบอกทิศทาง) อย่างแม่นยำ
+- rotation_deg: ระบุมุมที่ต้องหมุนภาพ "ตามเข็มนาฬิกา" (0, 90, 180 หรือ 270) เพื่อให้ตัวเลข 4 หลักตั้งตรงแนวนอนอ่านจากซ้ายไปขวาได้ถูกต้อง (ถ้าตั้งตรงอยู่แล้วใส่ 0)
+- confidence: ระบุความมั่นใจในการอ่านเลขรอบแรกว่า "high", "medium" หรือ "low"
 
 กฎการอ่านรหัสมิเตอร์:
 - อ่านเลขปากกาเคมี (หมึกดำหรือหมึกขาว) ที่เขียนบนฝาปิดด้านใน (lid_code) และบนกระจกหน้าปัด (glass_code) ส่งเฉพาะตัวเลขล้วน ตัดช่องว่าง/ขีดคั่นออก และสรุปรหัสที่ชัดเจนที่สุดใน meter_code
-
-- สังเกตเส้นขีดใต้ตัวเลข (ถ้ามี) และยึดทิศทางเดียวกับช่องตัวเลขหน่วยน้ำ/คำว่า "m³" เพื่อไม่ให้อ่านรหัสกลับหัว (เช่น เลขที่มีขีดเส้นใต้ให้ยึดฝั่งขีดเส้นเป็นด้านล่างเสมอ ป้องกันสลับเลข 6 กับ 9 หรืออ่าน 390 เป็น 063)
-
-- ห้ามเดาหรือเติมเลข 0 ข้างหน้าเองเกินจากที่เขียนจริง และห้ามนำเลขซีเรียลที่สลักบนขอบทองเหลืองมาปนถ้าเห็นเลขปากกาเคมีชัดเจน `;
+- สังเกตเส้นขีดใต้ตัวเลข (ถ้ามี) และยึดทิศทางเดียวกับช่องตัวเลขหน่วยน้ำ/คำว่า "m³" เพื่อไม่ให้อ่านรหัสกลับหัว
+- ห้ามเดาหรือเติมเลข 0 ข้างหน้าเองเกินจากที่เขียนจริง และห้ามนำเลขซีเรียลที่สลักบนขอบทองเหลืองมาปนถ้าเห็นเลขปากกาเคมีชัดเจน`;
 
             try {
-                const { model, data } = await callGeminiApiWithFallback({
+                // ===== PASS 1: Full Image (Code + Localization + Initial Reading) =====
+                const { model: model1, data: data1 } = await callGeminiApiWithFallback({
                     contents: [{
                         parts: [
-                            { text: prompt },
+                            { text: pass1Prompt },
                             { inline_data: { mime_type: 'image/jpeg', data: currentPhotoAiBase64 } }
                         ]
                     }],
@@ -3982,13 +4325,19 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                                 reading: { type: 'INTEGER', nullable: true },
                                 half_turned: { type: 'BOOLEAN' },
                                 half_turned_detail: { type: 'STRING' },
+                                dial_box_2d: {
+                                    type: 'ARRAY',
+                                    items: { type: 'INTEGER' }
+                                },
+                                rotation_deg: { type: 'INTEGER' },
+                                confidence: { type: 'STRING' },
                                 glass_code: { type: 'STRING' },
                                 lid_code: { type: 'STRING' },
                                 meter_code: { type: 'STRING' },
                                 condition: { type: 'STRING' },
                                 notes: { type: 'STRING' }
                             },
-                            required: ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition', 'notes']
+                            required: ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'dial_box_2d', 'rotation_deg', 'confidence', 'meter_code', 'condition', 'notes']
                         },
                         thinkingConfig: {
                             thinkingLevel: aiThinkingLevel
@@ -3996,86 +4345,112 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     }
                 });
 
-                const parts = data?.candidates?.[0]?.content?.parts || [];
-                const rawText = (parts.find(p => p.text && !p.thought) || parts[0])?.text || '';
-                const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-                const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
-                lastAiResult = parsed;
+                const parsed1 = parseGeminiJsonPayload(data1);
+                const info1 = extractReadingFromAiParsed(parsed1);
+                const detectedCode = String(parsed1.meter_code || parsed1.lid_code || parsed1.glass_code || '').replace(/\D/g, '').trim();
+
+                // จับคู่รหัสบ้านก่อน เพื่อนำไปเช็กในโหมด Smart Zoom ด้วย
+                let codeMatched = true;
+                if (detectedCode) {
+                    codeMatched = handleAiCodeManualInput(detectedCode, { showSuggestions: true });
+                }
+
+                // เตรียมข้อมูลผลลัพธ์สุดท้าย (เริ่มจากรอบ 1 แล้วให้รอบ 2 มาอัปเกรดตัวเลข)
+                let finalInfo = info1;
+                let finalModel = model1;
+                let finalNotes = parsed1.notes || '';
+                let finalHalfDetail = parsed1.half_turned_detail || '';
+                let zoomStatusText = '';
+                let usedAutoZoomPass2 = false;
+
+                // ===== PASS 2: Auto-Zoom High-Res Crop + Upright Rotate =====
+                const wantZoom = shouldRunPass2AutoZoom(parsed1, info1, selectedMeter);
+                if (wantZoom && Array.isArray(parsed1.dial_box_2d) && parsed1.dial_box_2d.length === 4) {
+                    const cropObj = cropAndRotateDialFromOriginal(parsed1.dial_box_2d, parsed1.rotation_deg || 0);
+                    if (cropObj && cropObj.base64) {
+                        setAiLoadingMessage(
+                            'รอบที่ 2: AI กำลังซูมขยายช่องตัวเลข...',
+                            `ครอปความละเอียดสูงจากภาพต้นฉบับ (${cropObj.cropW}×${cropObj.cropH}px${cropObj.rotationApplied ? ` • หมุนตั้งตรง ${cropObj.rotationApplied}°` : ''})`
+                        );
+                        try {
+                            const { model: model2, parsed: parsed2 } = await readZoomedDialWithGemini(cropObj.base64);
+                            const info2 = extractReadingFromAiParsed(parsed2);
+                            const rotBadge = cropObj.rotationApplied ? ` • หมุน ${cropObj.rotationApplied}°` : '';
+                            showAiZoomCropPreview(cropObj, `Auto-Zoom รอบ 2 (${cropObj.cropW}×${cropObj.cropH}px${rotBadge})`);
+                            if (info2.detectedReading !== '') {
+                                usedAutoZoomPass2 = true;
+                                finalModel = model2;
+                                if (info1.reading4Str && info2.reading4Str && info1.reading4Str !== info2.reading4Str) {
+                                    zoomStatusText = `🔍 ซูมอ่านรอบ 2 ปรับเลข ${info1.reading4Str} → ${info2.reading4Str}`;
+                                } else {
+                                    zoomStatusText = `🔍 ซูมอ่านรอบ 2 ยืนยันตรงกัน (${info2.reading4Str})`;
+                                }
+                                finalInfo = info2;
+                                finalHalfDetail = parsed2.half_turned_detail || finalHalfDetail;
+                                if (parsed2.notes) finalNotes = parsed2.notes;
+                            }
+                        } catch (zoomErr) {
+                            console.warn('Auto-Zoom Pass 2 fallback to Pass 1:', zoomErr);
+                            zoomStatusText = 'ซูมอ่านรอบ 2 ไม่สำเร็จ (ใช้ผลจากรอบ 1 แทน)';
+                        }
+                    }
+                }
+
+                lastAiResult = {
+                    ...parsed1,
+                    reading: finalInfo.detectedReading,
+                    reading_4digits: finalInfo.reading4Str,
+                    half_turned: finalInfo.isHalfTurned,
+                    half_turned_detail: finalHalfDetail,
+                    notes: [zoomStatusText, finalNotes].filter(Boolean).join(' • '),
+                    auto_zoom_used: usedAutoZoomPass2
+                };
 
                 document.getElementById('ai-result-card')?.classList.remove('hidden');
                 const modelBadge = document.getElementById('ai-model-badge');
-                if (modelBadge) modelBadge.textContent = `${model} • ${aiThinkingLevel}`;
+                if (modelBadge) {
+                    modelBadge.textContent = `${finalModel} • ${usedAutoZoomPass2 ? '🔍 2-Pass' : '1-Pass'} • ${aiThinkingLevel}`;
+                }
 
                 const aiCodeEdit = document.getElementById('input-ai-code-edit');
                 const aiReadEdit = document.getElementById('input-ai-reading-edit');
                 const currInput = document.getElementById('input-current-reading');
                 const notesEl = document.getElementById('ai-result-notes');
-                const slotsEl = document.getElementById('ai-slots-preview');
-
-                // Reconstruct 4-digit reading strictly from the 4 roller slots to prevent 5-digit half-turn errors
-                const slotResults = [parsed.slot_1, parsed.slot_2, parsed.slot_3, parsed.slot_4].map(extractSingleSlotDigit);
-                const hasAll4Slots = slotResults.every(s => s.digit !== '');
-                const autoFixedHalfTurn = slotResults.some(s => s.fixedHalfTurn);
-                const isHalfTurned = Boolean(parsed.half_turned) || autoFixedHalfTurn;
-
-                let reading4Str = '';
-                let detectedReading = '';
-                if (hasAll4Slots) {
-                    reading4Str = slotResults.map(s => s.digit).join('');
-                    detectedReading = parseInt(reading4Str, 10);
-                } else if (parsed.reading !== null && parsed.reading !== undefined && !isNaN(Number(parsed.reading))) {
-                    const num = Math.floor(Number(parsed.reading));
-                    if (num >= 0 && num <= 9999) {
-                        detectedReading = num;
-                        reading4Str = String(num).padStart(4, '0');
-                    } else {
-                        const trimmed4 = String(num).slice(0, 4);
-                        detectedReading = parseInt(trimmed4, 10);
-                        reading4Str = String(detectedReading).padStart(4, '0');
-                    }
-                }
-
-                const detectedCode = String(parsed.meter_code || parsed.lid_code || parsed.glass_code || '').replace(/\D/g, '').trim();
 
                 if (aiCodeEdit) aiCodeEdit.value = detectedCode || (selectedMeter ? selectedMeter.code : '');
-                if (aiReadEdit) aiReadEdit.value = detectedReading;
-                if (currInput && detectedReading !== '') currInput.value = detectedReading;
+                if (aiReadEdit) aiReadEdit.value = finalInfo.detectedReading;
+                if (currInput && finalInfo.detectedReading !== '') currInput.value = finalInfo.detectedReading;
 
-                if (slotsEl) {
-                    if (reading4Str) {
-                        const boxes = reading4Str.split('').map((d, idx) =>
-                            `<span class="inline-flex items-center justify-center w-6 h-7 rounded-md ${idx === 3 && isHalfTurned ? 'bg-amber-600 ring-2 ring-amber-300' : 'bg-slate-900'} text-white font-mono font-bold text-xs">${escapeHtml(d)}</span>`
-                        ).join('');
-                        const halfBadge = isHalfTurned
-                            ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-semibold">⚠️ หมุนครึ่งช่อง (เลือกค่าที่ผ่านแล้ว)</span>`
-                            : '';
-                        slotsEl.innerHTML = `<span class="text-slate-500 font-semibold">ช่องดำ 4 หลัก:</span> ${boxes} ${halfBadge}`;
-                        slotsEl.classList.remove('hidden');
-                    } else {
-                        slotsEl.classList.add('hidden');
-                    }
-                }
+                renderAiSlotsPreview(finalInfo.reading4Str, finalInfo.isHalfTurned);
 
                 if (notesEl) {
                     const codeCompare = [
-                        parsed.lid_code ? `ฝาปิด: ${parsed.lid_code}` : '',
-                        parsed.glass_code ? `กระจก: ${parsed.glass_code}` : ''
+                        parsed1.lid_code ? `ฝาปิด: ${parsed1.lid_code}` : '',
+                        parsed1.glass_code ? `กระจก: ${parsed1.glass_code}` : ''
                     ].filter(Boolean).join(' | ');
-                    const halfInfo = parsed.half_turned_detail ? ` (${parsed.half_turned_detail})` : '';
-                    notesEl.textContent = `${codeCompare ? '[' + codeCompare + '] ' : ''}สภาพ: ${parsed.condition || 'ปกติ'}${halfInfo}${parsed.notes ? ' — ' + parsed.notes : ''}`;
+                    const halfInfo = finalHalfDetail ? ` (${finalHalfDetail})` : '';
+                    const partsTxt = [
+                        zoomStatusText,
+                        codeCompare ? `[${codeCompare}]` : '',
+                        `สภาพ: ${parsed1.condition || 'ปกติ'}${halfInfo}`,
+                        finalNotes
+                    ].filter(Boolean);
+                    notesEl.textContent = partsTxt.join(' • ');
                 }
 
-                let codeMatched = true;
-             if (detectedCode) {
-                 codeMatched = handleAiCodeManualInput(detectedCode, { showSuggestions: true });
-             }
-             recalculateScanBill();
+                recalculateScanBill();
 
-             if (detectedCode && !codeMatched) {
-                 showToast(`อ่านหน่วยได้ ${reading4Str || '-'} แต่ไม่พบรหัส "${detectedCode}" ในฐานข้อมูล เลื่อนขึ้นด้านบนเพื่อเลือกบ้านหรือแก้รหัสเอง`, 'warning');
-             } else {
-                 showToast(detectedReading !== '' ? `AI อ่านค่าได้ ${reading4Str} (${detectedReading} หน่วย)` : 'AI วิเคราะห์ภาพแล้ว กรุณาตรวจสอบตัวเลข', 'success');
-             }
+                if (detectedCode && !codeMatched) {
+                    showToast(`อ่านหน่วยได้ ${finalInfo.reading4Str || '-'} แต่ไม่พบรหัส "${detectedCode}" ในฐานข้อมูล เลื่อนขึ้นด้านบนเพื่อเลือกบ้านหรือแก้รหัสเอง`, 'warning');
+                } else {
+                    const passLabel = usedAutoZoomPass2 ? 'AI ซูมอ่านได้' : 'AI อ่านค่าได้';
+                    showToast(
+                        finalInfo.detectedReading !== ''
+                            ? `${passLabel} ${finalInfo.reading4Str} (${finalInfo.detectedReading} หน่วย)`
+                            : 'AI วิเคราะห์ภาพแล้ว กรุณาตรวจสอบตัวเลข',
+                        'success'
+                    );
+                }
             } catch (err) {
                 showToast('AI อ่านภาพไม่สำเร็จ: ' + err.message, 'error');
             } finally {
@@ -4083,8 +4458,99 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
+        async function analyzeManualZoomedViewWithGemini() {
+            if (!currentPhotoDataUrl) {
+                showToast('กรุณาถ่ายภาพหรือเลือกรูปมิเตอร์ก่อน', 'warning');
+                return;
+            }
+            if (!geminiApiKey) {
+                showToast('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีต', 'warning');
+                return;
+            }
+
+            const stage = document.getElementById('photo-preview-stage');
+            const img = document.getElementById('photo-preview-img');
+            if (!stage || !img) return;
+
+            const stageRect = stage.getBoundingClientRect();
+            const imgRect = img.getBoundingClientRect();
+            if (!imgRect.width || !imgRect.height) return;
+
+            const visLeft = Math.max(stageRect.left, imgRect.left);
+            const visTop = Math.max(stageRect.top, imgRect.top);
+            const visRight = Math.min(stageRect.right, imgRect.right);
+            const visBottom = Math.min(stageRect.bottom, imgRect.bottom);
+            if (visRight <= visLeft || visBottom <= visTop) {
+                showToast('กรุณาเลื่อนภาพให้ช่องตัวเลขอยู่ในกรอบพรีวิวก่อนกดอ่าน', 'warning');
+                return;
+            }
+
+            const xmin = Math.round(((visLeft - imgRect.left) / imgRect.width) * 1000);
+            const ymin = Math.round(((visTop - imgRect.top) / imgRect.height) * 1000);
+            const xmax = Math.round(((visRight - imgRect.left) / imgRect.width) * 1000);
+            const ymax = Math.round(((visBottom - imgRect.top) / imgRect.height) * 1000);
+
+            const cropObj = cropAndRotateDialFromOriginal([ymin, xmin, ymax, xmax], 0, { x: 0, y: 0, min: 0 });
+            if (!cropObj || !cropObj.base64) {
+                showToast('ไม่สามารถครอปส่วนที่ซูมได้ กรุณาลองใหม่อีกครั้ง', 'error');
+                return;
+            }
+
+            const overlay = document.getElementById('ai-loading-overlay');
+            overlay?.classList.remove('hidden');
+            setAiLoadingMessage(
+                'AI กำลังอ่านเฉพาะส่วนที่คุณซูม...',
+                `ครอปจากภาพต้นฉบับ (${cropObj.cropW}×${cropObj.cropH}px • คงรหัสบ้านเดิมไว้)`
+            );
+
+            try {
+                const { model, parsed } = await readZoomedDialWithGemini(cropObj.base64);
+                const info = extractReadingFromAiParsed(parsed);
+
+                document.getElementById('ai-result-card')?.classList.remove('hidden');
+                showAiZoomCropPreview(cropObj, `ซูมเลือกเอง (${cropObj.cropW}×${cropObj.cropH}px)`);
+
+                const modelBadge = document.getElementById('ai-model-badge');
+                if (modelBadge) modelBadge.textContent = `${model} • 🔍 Manual Zoom • ${aiThinkingLevel}`;
+
+                const aiReadEdit = document.getElementById('input-ai-reading-edit');
+                const currInput = document.getElementById('input-current-reading');
+                const notesEl = document.getElementById('ai-result-notes');
+
+                if (aiReadEdit) aiReadEdit.value = info.detectedReading;
+                if (currInput && info.detectedReading !== '') currInput.value = info.detectedReading;
+                renderAiSlotsPreview(info.reading4Str, info.isHalfTurned);
+
+                const halfInfo = parsed.half_turned_detail ? ` (${parsed.half_turned_detail})` : '';
+                if (notesEl) {
+                    notesEl.textContent = `🔍 อ่านจากส่วนที่คุณซูม (${Math.round(previewZoom * 100)}%)${halfInfo}${parsed.notes ? ' • ' + parsed.notes : ''}`;
+                }
+                lastAiResult = {
+                    ...(lastAiResult || {}),
+                    reading: info.detectedReading,
+                    reading_4digits: info.reading4Str,
+                    half_turned: info.isHalfTurned,
+                    half_turned_detail: parsed.half_turned_detail || '',
+                    notes: notesEl?.textContent || ''
+                };
+
+                recalculateScanBill();
+                showToast(
+                    info.detectedReading !== ''
+                        ? `อ่านจากส่วนที่ซูมได้ ${info.reading4Str} (${info.detectedReading} หน่วย)`
+                        : 'AI วิเคราะห์ส่วนที่ซูมแล้ว กรุณาตรวจสอบตัวเลข',
+                    'success'
+                );
+            } catch (err) {
+                showToast('อ่านส่วนที่ซูมไม่สำเร็จ: ' + err.message, 'error');
+            } finally {
+                overlay?.classList.add('hidden');
+            }
+        }
+
         // ==================== SAVE READING ====================
         function clearCapturedPhotoState() {
+            releaseOriginalPhotoMemory();
             currentPhotoBase64 = '';
             currentPhotoAiBase64 = '';
             currentPhotoDataUrl = '';
@@ -5792,8 +6258,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 e.currentTarget.classList.toggle('text-white', loupeEnabled);
                 if (!loupeEnabled) document.getElementById('photo-loupe')?.classList.add('hidden');
             });
+            document.getElementById('btn-toggle-ai-autozoom-top')?.addEventListener('click', toggleAiAutoZoomMode);
             document.getElementById('btn-toggle-ai-thinking-top')?.addEventListener('click', toggleAiThinkingLevel);
             document.getElementById('btn-toggle-ai-thinking')?.addEventListener('click', toggleAiThinkingLevel);
+            document.getElementById('btn-analyze-zoomed-view')?.addEventListener('click', analyzeManualZoomedViewWithGemini);
             document.getElementById('btn-analyze-ai')?.addEventListener('click', analyzePhotoWithGemini);
 
             // Sync AI Editable Inputs <-> Reading Input
