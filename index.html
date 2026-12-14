@@ -604,7 +604,7 @@
                         <h2 class="font-display font-bold text-slate-800 text-sm sm:text-base flex items-center gap-1.5">
                             <i data-lucide="map-pin" class="w-4 h-4 text-sky-600"></i> แผนที่พิกัดมิเตอร์ ทต.ดอนตรอ
                         </h2>
-                        <p id="drive-map-status-text" class="text-[11px] text-slate-500">ใช้แผนที่เวกเตอร์ ทต.ดอนตรอ (พร้อมใช้งานออฟไลน์)</p>
+                        <p id="drive-map-status-text" class="text-[11px] text-slate-500">แสดงภาพบ้านเรือน + เส้นถนน + ชื่อสถานที่ (แตะสลับโหมดแผนที่ได้)</p>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button type="button" id="btn-locate-me" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-display font-semibold flex items-center gap-1 active:scale-95 transition">
@@ -627,6 +627,16 @@
                         <option value="pending">รอจด (สีฟ้า)</option>
                         <option value="issue">ติดปัญหา (สีส้ม)</option>
                     </select>
+                </div>
+
+                <!-- Quick Map Layer Switcher Pills -->
+                <div id="main-map-mode-bar" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <button type="button" data-map-mode="satHybrid" class="main-map-mode-btn px-2.5 py-1.5 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-sky-600 text-white border-sky-600">🛰️ ดาวเทียม+ถนน+ชื่อ</button>
+                    <button type="button" data-map-mode="esriStreet" class="main-map-mode-btn px-2.5 py-1.5 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-slate-600 border-slate-200">🗺️ ถนน+ชื่อ (Esri)</button>
+                    <button type="button" data-map-mode="osm" class="main-map-mode-btn px-2.5 py-1.5 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-slate-600 border-slate-200">🛣️ ถนน+อาคาร (OSM)</button>
+                    <button type="button" data-map-mode="satOnly" class="main-map-mode-btn px-2.5 py-1.5 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-slate-600 border-slate-200">🛰️ ดาวเทียมล้วน</button>
+                    <button type="button" data-map-mode="googleHybrid" class="main-map-mode-btn google-map-mode-btn hidden px-2.5 py-1.5 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-emerald-700 border-emerald-200">📍 Google ดาวเทียม+ชื่อ</button>
+                    <button type="button" data-map-mode="googleRoad" class="main-map-mode-btn google-map-mode-btn hidden px-2.5 py-1.5 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-emerald-700 border-emerald-200">🏠 Google ถนน+ผังบ้าน</button>
                 </div>
 
                 <!-- Interactive Leaflet Map -->
@@ -776,6 +786,31 @@
                             </button>
                         </div>
                         <p class="text-[11px] text-slate-500">ขอ Key ฟรีได้ที่ <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-sky-600 font-semibold underline">aistudio.google.com/apikey</a></p>
+                    </div>
+                </div>
+
+                <!-- Optional Google Maps API Key Card (Roadmap with Building Footprints + Hybrid Satellite) -->
+                <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 border border-emerald-200/90">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                                <i data-lucide="map" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-display font-bold text-slate-800 text-sm sm:text-base">Google Maps API Key (เสริม — ผังบ้าน + ซอยภาษาไทย)</h3>
+                                <p class="text-[11px] text-slate-500 mt-0.5">ไม่บังคับ • แอปมีแผนที่ดาวเทียม+ถนน+ชื่อ (Esri) ใช้งานฟรีอยู่แล้ว หากใส่ Key จะปลดล็อกชั้น Google Maps ถนน+ผังบ้านเรือนเพิ่ม</p>
+                            </div>
+                        </div>
+                        <span id="gmaps-key-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold shrink-0">ใช้แผนที่ฟรี</span>
+                    </div>
+
+                    <div class="space-y-2">
+                        <input type="password" id="input-gmaps-api-key" placeholder="วาง Google Maps JavaScript API Key (AIzaSy...) หรือเว้นว่าง"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="button" id="btn-save-gmaps-key"
+                            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+                            <i data-lucide="map-pin" class="w-4 h-4"></i> บันทึก Google Maps API Key
+                        </button>
                     </div>
                 </div>
 
@@ -1040,6 +1075,13 @@
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
+            <div id="picker-map-mode-bar" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <button type="button" data-picker-mode="satHybrid" class="picker-map-mode-btn px-2.5 py-1 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-sky-600 text-white border-sky-600">🛰️ ดาวเทียม+ถนน+ชื่อ</button>
+                <button type="button" data-picker-mode="esriStreet" class="picker-map-mode-btn px-2.5 py-1 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-slate-600 border-slate-200">🗺️ ถนน+ชื่อ</button>
+                <button type="button" data-picker-mode="osm" class="picker-map-mode-btn px-2.5 py-1 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-slate-600 border-slate-200">🛣️ ถนน (OSM)</button>
+                <button type="button" data-picker-mode="googleHybrid" class="picker-map-mode-btn google-map-mode-btn hidden px-2.5 py-1 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-emerald-700 border-emerald-200">📍 Google ดาวเทียม</button>
+                <button type="button" data-picker-mode="googleRoad" class="picker-map-mode-btn google-map-mode-btn hidden px-2.5 py-1 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-emerald-700 border-emerald-200">🏠 Google ผังบ้าน</button>
+            </div>
             <div id="gps-picker-map" class="border border-slate-200"></div>
             <div id="gps-picker-accuracy-bar" class="rounded-xl px-3 py-2 bg-slate-50 border border-slate-200 text-[11px] flex items-center justify-between gap-2">
                 <span id="gps-picker-accuracy-text" class="text-slate-600 font-medium">สลับภาพดาวเทียม/ถนนที่มุมขวาบน แล้วลากหมุดลงบนหลังคาบ้านหรือแนวรั้ว</span>
@@ -1211,7 +1253,9 @@
             BILLING_PERIOD: 'swm_billing_period_v1',
             STAFF_PIN: 'swm_staff_pin_v1',
             ADMIN_PIN: 'swm_admin_pin_v1',
-            ALLOW_READER_GPS: 'swm_allow_reader_gps_v1'
+            ALLOW_READER_GPS: 'swm_allow_reader_gps_v1',
+            GMAPS_API_KEY: 'swm_gmaps_api_key_v1',
+            MAP_MODE: 'swm_preferred_map_mode_v1'
         };
 
         const SAMPLE_METERS = [
@@ -1616,14 +1660,24 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let photoGpsCapturePromise = null;
         let currentPhotoSource = 'none'; // 'camera' | 'gallery' | 'sim' | 'none'
 
-        // Leaflet Maps State
+        // Leaflet Maps & Basemap Layers State
+        let googleMapsApiKey = '';
+        let googleMapsReady = false;
+        let googleMapsLoadPromise = null;
+        let preferredMapMode = 'satHybrid'; // 'satHybrid' | 'esriStreet' | 'osm' | 'satOnly' | 'googleHybrid' | 'googleRoad'
         let mainMap = null;
+        let mainMapBaseLayers = null;
+        let mainMapActiveBaseKey = 'satHybrid';
+        let mainMapLayerControl = null;
         let mainMapMarkersLayer = null;
         let dontroBoundaryLayer = null;
         let cachedMapOverlayLayer = null;
         let userLocationMarker = null;
         let userAccuracyCircle = null;
         let gpsPickerMap = null;
+        let gpsPickerBaseLayers = null;
+        let gpsPickerActiveBaseKey = 'satHybrid';
+        let gpsPickerLayerControl = null;
         let gpsPickerMarker = null;
         let gpsPickerAccuracyCircle = null;
         let gpsPickerTargetCode = null;
@@ -2066,6 +2120,20 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
+        function updateGmapsKeyBadge() {
+            const badge = document.getElementById('gmaps-key-badge');
+            const inp = document.getElementById('input-gmaps-api-key');
+            if (inp) inp.value = googleMapsApiKey;
+            if (!badge) return;
+            if (googleMapsApiKey) {
+                badge.textContent = googleMapsReady ? 'เชื่อมต่อ Google Maps แล้ว' : 'พร้อมโหลด Google Maps';
+                badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0';
+            } else {
+                badge.textContent = 'ใช้แผนที่ฟรี (Esri/OSM)';
+                badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold shrink-0';
+            }
+        }
+
         function updatePinStatusUI() {
             const badge = document.getElementById('pin-status-badge');
             const input = document.getElementById('input-staff-pin');
@@ -2169,6 +2237,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
                 appsScriptUrl = (localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || '').trim();
                 geminiApiKey = (localStorage.getItem(STORAGE_KEYS.GEMINI_API_KEY) || '').trim();
+                googleMapsApiKey = (localStorage.getItem(STORAGE_KEYS.GMAPS_API_KEY) || '').trim();
+                preferredMapMode = (localStorage.getItem(STORAGE_KEYS.MAP_MODE) || 'satHybrid').trim() || 'satHybrid';
                 staffPin = (localStorage.getItem(STORAGE_KEYS.STAFF_PIN) || '').trim();
                 adminPin = (localStorage.getItem(STORAGE_KEYS.ADMIN_PIN) || DEFAULT_ADMIN_PIN).trim() || DEFAULT_ADMIN_PIN;
                 allowReaderGpsEdit = localStorage.getItem(STORAGE_KEYS.ALLOW_READER_GPS) === 'true';
@@ -2229,6 +2299,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
             syncRateInputsUI();
             updateGeminiKeyBadge();
+            updateGmapsKeyBadge();
             updatePinStatusUI();
             updateBillingBadgeUI();
             applyRoleAccessUI();
@@ -3437,51 +3508,240 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         }
 
         // ==================== TAB 3: LEAFLET MAP & GPS PICKER ====================
+        function loadScriptOnce(src, id) {
+            return new Promise((resolve, reject) => {
+                const existing = id ? document.getElementById(id) : null;
+                if (existing && existing.dataset.loaded === 'true') {
+                    resolve();
+                    return;
+                }
+                if (existing) {
+                    existing.addEventListener('load', () => resolve(), { once: true });
+                    existing.addEventListener('error', () => reject(new Error('โหลดสคริปต์ไม่สำเร็จ')), { once: true });
+                    return;
+                }
+                const s = document.createElement('script');
+                if (id) s.id = id;
+                s.src = src;
+                s.async = true;
+                s.defer = true;
+                s.onload = () => {
+                    s.dataset.loaded = 'true';
+                    resolve();
+                };
+                s.onerror = () => reject(new Error('โหลดสคริปต์ไม่สำเร็จ: ' + src));
+                document.head.appendChild(s);
+            });
+        }
+
+        async function ensureGoogleMapsPluginLoaded() {
+            if (!googleMapsApiKey) return false;
+            if (googleMapsReady && window.google?.maps && window.L?.gridLayer?.googleMutant) return true;
+            if (googleMapsLoadPromise) return googleMapsLoadPromise;
+
+            googleMapsLoadPromise = (async () => {
+                try {
+                    await loadScriptOnce(
+                        `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(googleMapsApiKey)}&language=th&region=TH`,
+                        'swm-gmaps-js-sdk'
+                    );
+                    await loadScriptOnce(
+                        'https://cdn.jsdelivr.net/npm/leaflet.gridlayer.googlemutant@0.16.0/dist/Leaflet.GoogleMutant.js',
+                        'swm-leaflet-googlemutant-js'
+                    );
+                    if (window.google?.maps && window.L?.gridLayer?.googleMutant) {
+                        googleMapsReady = true;
+                        document.querySelectorAll('.google-map-mode-btn').forEach(btn => btn.classList.remove('hidden'));
+                        updateGmapsKeyBadge();
+                        return true;
+                    }
+                    return false;
+                } catch (err) {
+                    console.warn('Google Maps plugin load warning:', err);
+                    return false;
+                } finally {
+                    googleMapsLoadPromise = null;
+                }
+            })();
+            return googleMapsLoadPromise;
+        }
+
+        function createBaseLayersBundle() {
+            // 1) ดาวเทียม + เส้นถนน + ชื่อสถานที่ (Esri Hybrid — เห็นหลังคาบ้านทุกหลังพร้อมถนนและชื่อหมู่บ้าน/สถานที่)
+            const hybridImagery = L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' }
+            );
+            const hybridRoads = L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+                { maxNativeZoom: 18, maxZoom: 21 }
+            );
+            const hybridLabels = L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+                { maxNativeZoom: 18, maxZoom: 21 }
+            );
+            const satHybrid = L.layerGroup([hybridImagery, hybridRoads, hybridLabels]);
+
+            // 2) แผนที่ถนน + ชื่อถนน + สถานที่ (Esri World Street Map)
+            const esriStreet = L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' }
+            );
+
+            // 3) แผนที่ถนน + ผังอาคาร (OpenStreetMap)
+            const osm = L.tileLayer(
+                'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                { maxNativeZoom: 19, maxZoom: 21, attribution: '© OpenStreetMap' }
+            );
+
+            // 4) ภาพดาวเทียมล้วน (สำหรับซูมดูหลังคาบ้านแบบไม่มีป้ายชื่อบัง)
+            const satOnly = L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' }
+            );
+
+            const layers = { satHybrid, esriStreet, osm, satOnly };
+            const controlMap = {
+                '🛰️ ดาวเทียม + ถนน + ชื่อ (Esri)': satHybrid,
+                '🗺️ แผนที่ถนน + ชื่อ (Esri)': esriStreet,
+                '🛣️ แผนที่ถนน + อาคาร (OSM)': osm,
+                '🛰️ ดาวเทียมล้วน': satOnly
+            };
+
+            // 5) Google Maps (เมื่อผู้ใช้ใส่ Google Maps API Key)
+            if (googleMapsReady && window.google?.maps && window.L?.gridLayer?.googleMutant) {
+                layers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 });
+                layers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 });
+                controlMap['📍 Google ดาวเทียม + ชื่อถนน'] = layers.googleHybrid;
+                controlMap['🏠 Google ถนน + ผังบ้านเรือน'] = layers.googleRoad;
+            }
+
+            return { layers, controlMap };
+        }
+
+        function highlightMapModeButtons(selector, attrName, activeKey) {
+            document.querySelectorAll(selector).forEach(btn => {
+                const isActive = btn.dataset[attrName] === activeKey;
+                btn.classList.toggle('bg-sky-600', isActive);
+                btn.classList.toggle('text-white', isActive);
+                btn.classList.toggle('border-sky-600', isActive);
+                btn.classList.toggle('bg-white', !isActive);
+                if (!btn.classList.contains('google-map-mode-btn')) {
+                    btn.classList.toggle('text-slate-600', !isActive);
+                    btn.classList.toggle('border-slate-200', !isActive);
+                } else {
+                    btn.classList.toggle('text-emerald-700', !isActive);
+                    btn.classList.toggle('border-emerald-200', !isActive);
+                }
+            });
+        }
+
+        function setMainMapBaseLayer(modeKey, savePref = true) {
+            if (!mainMap || !mainMapBaseLayers) return;
+            const resolvedKey = mainMapBaseLayers[modeKey] ? modeKey : 'satHybrid';
+            Object.values(mainMapBaseLayers).forEach(layer => {
+                if (mainMap.hasLayer(layer)) mainMap.removeLayer(layer);
+            });
+            mainMapBaseLayers[resolvedKey].addTo(mainMap);
+            mainMapActiveBaseKey = resolvedKey;
+            highlightMapModeButtons('.main-map-mode-btn', 'mapMode', resolvedKey);
+
+            const modeLabels = {
+                satHybrid: 'โหมดดาวเทียม + เส้นถนน + ชื่อสถานที่ (เห็นหลังคาบ้านครบ)',
+                esriStreet: 'โหมดแผนที่ถนน + ชื่อถนน (Esri Street)',
+                osm: 'โหมดแผนที่ถนน + ผังอาคาร (OpenStreetMap)',
+                satOnly: 'โหมดภาพถ่ายดาวเทียมล้วน (ไม่แสดงป้ายชื่อ)',
+                googleHybrid: 'โหมด Google ดาวเทียม + ชื่อถนนซอยภาษาไทย',
+                googleRoad: 'โหมด Google แผนที่ถนน + ผังบ้านเรือน + ชื่อถนน'
+            };
+            const statusEl = document.getElementById('drive-map-status-text');
+            if (statusEl && !cachedMapOverlayLayer) {
+                statusEl.textContent = modeLabels[resolvedKey] || modeLabels.satHybrid;
+            }
+            if (savePref) {
+                preferredMapMode = resolvedKey;
+                localStorage.setItem(STORAGE_KEYS.MAP_MODE, resolvedKey);
+            }
+        }
+
+        function setPickerMapBaseLayer(modeKey) {
+            if (!gpsPickerMap || !gpsPickerBaseLayers) return;
+            const resolvedKey = gpsPickerBaseLayers[modeKey] ? modeKey : 'satHybrid';
+            Object.values(gpsPickerBaseLayers).forEach(layer => {
+                if (gpsPickerMap.hasLayer(layer)) gpsPickerMap.removeLayer(layer);
+            });
+            gpsPickerBaseLayers[resolvedKey].addTo(gpsPickerMap);
+            gpsPickerActiveBaseKey = resolvedKey;
+            highlightMapModeButtons('.picker-map-mode-btn', 'pickerMode', resolvedKey);
+        }
+
+        function attachGoogleLayersToExistingMaps() {
+            if (!googleMapsReady || !window.L?.gridLayer?.googleMutant) return;
+            if (mainMap && mainMapBaseLayers && !mainMapBaseLayers.googleHybrid) {
+                mainMapBaseLayers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 });
+                mainMapBaseLayers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 });
+                if (mainMapLayerControl) {
+                    mainMapLayerControl.addBaseLayer(mainMapBaseLayers.googleHybrid, '📍 Google ดาวเทียม + ชื่อถนน');
+                    mainMapLayerControl.addBaseLayer(mainMapBaseLayers.googleRoad, '🏠 Google ถนน + ผังบ้านเรือน');
+                }
+                if (preferredMapMode === 'googleHybrid' || preferredMapMode === 'googleRoad') {
+                    setMainMapBaseLayer(preferredMapMode, false);
+                }
+            }
+            if (gpsPickerMap && gpsPickerBaseLayers && !gpsPickerBaseLayers.googleHybrid) {
+                gpsPickerBaseLayers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 });
+                gpsPickerBaseLayers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 });
+                if (gpsPickerLayerControl) {
+                    gpsPickerLayerControl.addBaseLayer(gpsPickerBaseLayers.googleHybrid, '📍 Google ดาวเทียม + ชื่อถนน');
+                    gpsPickerLayerControl.addBaseLayer(gpsPickerBaseLayers.googleRoad, '🏠 Google ถนน + ผังบ้านเรือน');
+                }
+            }
+        }
+
         function initMainMap() {
-    if (mainMap || !window.L) return;
+            if (mainMap || !window.L) return;
+            const bundle = createBaseLayersBundle();
+            mainMapBaseLayers = bundle.layers;
+            const initialKey = mainMapBaseLayers[preferredMapMode] ? preferredMapMode : 'satHybrid';
 
-    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxNativeZoom: 19,
-        maxZoom: 21,
-        attribution: '© OpenStreetMap'
-    });
+            mainMap = L.map('leaflet-map', {
+                center: DONTRO_CENTER,
+                zoom: 16,
+                maxZoom: 21,
+                layers: [mainMapBaseLayers[initialKey]]
+            });
 
-    // ชั้นที่ 1: ภาพถ่ายดาวเทียมเห็นหลังคาบ้าน
-    const satImagery = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' }
-    );
+            mainMapLayerControl = L.control.layers(bundle.controlMap).addTo(mainMap);
+            mainMap.on('baselayerchange', (ev) => {
+                const matchedKey = Object.keys(mainMapBaseLayers).find(k => mainMapBaseLayers[k] === ev.layer);
+                if (matchedKey) {
+                    mainMapActiveBaseKey = matchedKey;
+                    preferredMapMode = matchedKey;
+                    localStorage.setItem(STORAGE_KEYS.MAP_MODE, matchedKey);
+                    highlightMapModeButtons('.main-map-mode-btn', 'mapMode', matchedKey);
+                }
+            });
 
-    // ชั้นที่ 2: แผ่นใสเส้นถนน (ช่วยให้เห็นแนวถนนชัดขึ้น)
-    const satRoads = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
-        { maxNativeZoom: 18, maxZoom: 21 }
-    );
+            L.circleMarker(DONTRO_CENTER, {
+                radius: 8, color: '#ffffff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1
+            }).bindPopup('<b>สำนักงานเทศบาลตำบลดอนตรอ</b>').addTo(mainMap);
 
-    // ชั้นที่ 3: แผ่นใสป้ายชื่อสถานที่และหมู่บ้าน
-    const satLabels = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-        { maxNativeZoom: 18, maxZoom: 21 }
-    );
+            dontroBoundaryLayer = L.rectangle(
+                [[DONTRO_BOUNDS.south, DONTRO_BOUNDS.west], [DONTRO_BOUNDS.north, DONTRO_BOUNDS.east]],
+                { color: '#38bdf8', weight: 1.5, dashArray: '6,6', fillColor: '#38bdf8', fillOpacity: 0.04 }
+            ).addTo(mainMap);
 
-    // รวม 3 ชั้นเป็นแผนที่ "ดาวเทียม + ชื่อถนน"
-    const satHybrid = L.layerGroup([satImagery, satRoads, satLabels]);
+            mainMapMarkersLayer = L.layerGroup().addTo(mainMap);
+            setMainMapBaseLayer(initialKey, false);
+            renderMapMarkers();
 
-    mainMap = L.map('leaflet-map', {
-        center: DONTRO_CENTER,
-        zoom: 16,         // ซูมใกล้ขึ้นเล็กน้อยให้เห็นหลังคาบ้านทันที
-        maxZoom: 21,
-        layers: [satHybrid] // เปลี่ยนค่าเริ่มต้นจาก [osm] เป็น [satHybrid]
-    });
+            if (googleMapsApiKey && !googleMapsReady) {
+                ensureGoogleMapsPluginLoaded().then((ok) => {
+                    if (ok) attachGoogleLayersToExistingMaps();
+                });
+            }
+        }
 
-    L.control.layers({
-        'ดาวเทียม + ชื่อถนน': satHybrid,
-        'ดาวเทียมล้วน': satImagery,
-        'แผนที่ถนน (OSM)': osm
-    }).addTo(mainMap);
-
-    // ...โค้ดหมุด สนง.เทศบาล และขอบเขตเดิมคงไว้ตามปกติ...
-}
         function renderMapMarkers() {
             if (!mainMap || !mainMapMarkersLayer) return;
             mainMapMarkersLayer.clearLayers();
@@ -3586,10 +3846,26 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
             setTimeout(() => {
                 if (!gpsPickerMap && window.L) {
-                    const pickerSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' });
-                    const pickerOsm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 21, attribution: '© OpenStreetMap' });
-                    gpsPickerMap = L.map('gps-picker-map', { center: [lat, lng], zoom: 18, maxZoom: 21, layers: [pickerSat] });
-                    L.control.layers({ 'ดาวเทียม': pickerSat, 'แผนที่ถนน': pickerOsm }).addTo(gpsPickerMap);
+                    const pickerBundle = createBaseLayersBundle();
+                    gpsPickerBaseLayers = pickerBundle.layers;
+                    const initPickerKey = gpsPickerBaseLayers[preferredMapMode] ? preferredMapMode : 'satHybrid';
+                    gpsPickerMap = L.map('gps-picker-map', { center: [lat, lng], zoom: 18, maxZoom: 21, layers: [gpsPickerBaseLayers[initPickerKey]] });
+                    gpsPickerLayerControl = L.control.layers(pickerBundle.controlMap).addTo(gpsPickerMap);
+                    gpsPickerMap.on('baselayerchange', (ev) => {
+                        const matchedKey = Object.keys(gpsPickerBaseLayers).find(k => gpsPickerBaseLayers[k] === ev.layer);
+                        if (matchedKey) {
+                            gpsPickerActiveBaseKey = matchedKey;
+                            highlightMapModeButtons('.picker-map-mode-btn', 'pickerMode', matchedKey);
+                        }
+                    });
+                    gpsPickerActiveBaseKey = initPickerKey;
+                    highlightMapModeButtons('.picker-map-mode-btn', 'pickerMode', initPickerKey);
+
+                    if (googleMapsApiKey && !googleMapsReady) {
+                        ensureGoogleMapsPluginLoaded().then((ok) => {
+                            if (ok) attachGoogleLayersToExistingMaps();
+                        });
+                    }
 
                     gpsPickerMarker = L.marker([lat, lng], { draggable: true }).addTo(gpsPickerMap);
                     gpsPickerMarker.on('dragend', () => {
@@ -4179,9 +4455,20 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('btn-cancel-edit-meter')?.addEventListener('click', () => document.getElementById('modal-edit-meter')?.classList.add('hidden'));
             document.getElementById('btn-save-edit-meter')?.addEventListener('click', handleSaveEditMeter);
 
-            // Tab 3: Map Controls
+            // Tab 3: Map Controls & Quick Layer Switcher
             document.getElementById('map-zone-filter')?.addEventListener('change', renderMapMarkers);
             document.getElementById('map-status-filter')?.addEventListener('change', renderMapMarkers);
+            document.querySelectorAll('.main-map-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!mainMap) initMainMap();
+                    setMainMapBaseLayer(btn.dataset.mapMode, true);
+                });
+            });
+            document.querySelectorAll('.picker-map-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setPickerMapBaseLayer(btn.dataset.pickerMode);
+                });
+            });
             document.getElementById('btn-locate-me')?.addEventListener('click', async () => {
                 showToast('กำลังจับสัญญาณดาวเทียมความแม่นยำสูง...', 'info');
                 const pos = await getDeviceGpsPosition({ timeoutMs: 8000, targetAccuracy: GPS_CONFIG.TARGET_ACCURACY_M });
@@ -4221,7 +4508,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     mainMap.removeLayer(cachedMapOverlayLayer);
                     cachedMapOverlayLayer = null;
                 }
-                document.getElementById('drive-map-status-text').textContent = 'ใช้แผนที่เวกเตอร์ ทต.ดอนตรอ (พร้อมใช้งานออฟไลน์)';
+                document.getElementById('drive-map-status-text').textContent = 'แสดงภาพบ้านเรือน + เส้นถนน + ชื่อสถานที่ (แตะสลับโหมดแผนที่ได้)';
                 document.getElementById('modal-drive-map')?.classList.add('hidden');
                 showToast('ล้างภาพแผนที่ซ้อนทับแล้ว', 'info');
             });
@@ -4323,6 +4610,25 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 showToast(geminiApiKey ? 'บันทึก Gemini API Key เรียบร้อย' : 'ลบ Gemini API Key แล้ว', 'success');
             });
             document.getElementById('btn-test-gemini-key')?.addEventListener('click', testGeminiApiKey);
+            document.getElementById('btn-save-gmaps-key')?.addEventListener('click', async () => {
+                if (!requireAdminAccess('บันทึก Google Maps API Key')) return;
+                googleMapsApiKey = (document.getElementById('input-gmaps-api-key')?.value || '').trim();
+                localStorage.setItem(STORAGE_KEYS.GMAPS_API_KEY, googleMapsApiKey);
+                updateGmapsKeyBadge();
+                if (!googleMapsApiKey) {
+                    showToast('ลบ Google Maps API Key แล้ว (กลับไปใช้แผนที่ Esri/OSM ฟรี)', 'info');
+                    return;
+                }
+                showToast('กำลังโหลด Google Maps (ถนน + ผังบ้านเรือน + ดาวเทียม)...', 'info');
+                const ok = await ensureGoogleMapsPluginLoaded();
+                if (ok) {
+                    attachGoogleLayersToExistingMaps();
+                    if (mainMap) setMainMapBaseLayer('googleHybrid', true);
+                    showToast('เชื่อมต่อ Google Maps สำเร็จ! สลับโหมด Google ถนน+ผังบ้าน ได้ที่แท็บแผนที่', 'success');
+                } else {
+                    showToast('โหลด Google Maps ไม่สำเร็จ กรุณาตรวจสอบ API Key และเปิด Maps JavaScript API', 'warning');
+                }
+            });
 
             document.getElementById('btn-save-sheet-config')?.addEventListener('click', () => {
                 parseSheetUrlInput(document.getElementById('input-sheet-url')?.value);
