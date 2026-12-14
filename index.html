@@ -236,6 +236,68 @@
             from { transform: rotate(0deg); }
             to { transform: rotate(360deg); }
         }
+        /* ==================== LOGIN SCREEN THEME ==================== */
+        .login-bg-mesh {
+            background:
+                radial-gradient(circle at 15% 18%, rgba(56, 189, 248, 0.35) 0%, transparent 45%),
+                radial-gradient(circle at 88% 12%, rgba(34, 211, 238, 0.28) 0%, transparent 42%),
+                radial-gradient(circle at 80% 88%, rgba(14, 165, 233, 0.32) 0%, transparent 48%),
+                linear-gradient(155deg, #082f49 0%, #0369a1 44%, #0284c7 76%, #06b6d4 100%);
+        }
+        .login-card-surface {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 24px 60px -15px rgba(8, 47, 73, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.65);
+        }
+        @keyframes loginFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        @keyframes loginRipple {
+            0% { transform: scale(0.92); opacity: 0.7; }
+            100% { transform: scale(1.48); opacity: 0; }
+        }
+        @keyframes loginShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-7px); }
+            40% { transform: translateX(7px); }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(5px); }
+        }
+        .login-emblem-float {
+            animation: loginFloat 4s ease-in-out infinite;
+        }
+        .login-ripple-ring {
+            animation: loginRipple 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+        .login-shake {
+            animation: loginShake 0.36s ease-in-out;
+        }
+        .pin-keypad-btn {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #0f172a;
+            transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+        }
+        .pin-keypad-btn:hover {
+            background: #f0f9ff;
+            border-color: #bae6fd;
+        }
+        .pin-keypad-btn:active {
+            transform: scale(0.94);
+            background: #e0f2fe;
+            border-color: #38bdf8;
+        }
+        .pin-dot {
+            transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+        }
+        .pin-dot.filled {
+            background: #0284c7;
+            border-color: #0284c7;
+            transform: scale(1.15);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
+        }
     </style>
 </head>
 <body class="antialiased">
@@ -1160,27 +1222,113 @@
     </nav>
 
     <!-- ==================== OVERLAY: MANDATORY STAFF AUTH GATE ==================== -->
-    <div id="staff-pin-lock-overlay" class="fixed inset-0 z-[90] premium-gradient text-white flex items-center justify-center p-5">
-        <div class="bg-white/95 text-slate-800 w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center space-y-4">
-            <div class="w-14 h-14 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center mx-auto">
-                <i data-lucide="shield-check" class="w-8 h-8"></i>
+    <div id="staff-pin-lock-overlay" class="fixed inset-0 z-[90] login-bg-mesh text-white overflow-y-auto">
+        <!-- Decorative Water Wave Backdrop -->
+        <div class="pointer-events-none fixed inset-x-0 bottom-0 overflow-hidden opacity-25 z-0">
+            <svg viewBox="0 0 1440 260" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-36 sm:h-48 preserve-3d" preserveAspectRatio="none">
+                <path d="M0,128 C240,210 480,45 720,115 C960,185 1200,70 1440,130 L1440,260 L0,260 Z" fill="rgba(186, 230, 253, 0.55)"/>
+                <path d="M0,175 C300,115 620,230 940,165 C1180,115 1320,175 1440,155 L1440,260 L0,260 Z" fill="rgba(224, 242, 254, 0.75)"/>
+            </svg>
+        </div>
+
+        <div class="relative z-10 min-h-full flex flex-col items-center justify-center px-4 py-6 sm:py-8">
+            <!-- Top Brand Identity -->
+            <div class="text-center mb-4 space-y-2 max-w-sm">
+                <div class="relative inline-flex items-center justify-center">
+                    <span class="login-ripple-ring absolute inset-0 rounded-[1.5rem] border-2 border-cyan-200/70"></span>
+                    <div class="login-emblem-float relative w-16 h-16 rounded-[1.4rem] bg-white/18 backdrop-blur-md border border-white/35 shadow-xl shadow-sky-950/30 flex items-center justify-center">
+                        <i data-lucide="droplets" class="w-9 h-9 text-white drop-shadow"></i>
+                    </div>
+                </div>
+                <div class="space-y-0.5">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[10px] font-display font-semibold tracking-wide text-sky-50">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
+                        SMART WATER METER SYSTEM
+                    </span>
+                    <h1 class="font-display font-bold text-xl sm:text-2xl text-white tracking-tight drop-shadow-sm pt-0.5">กิจการประปา เทศบาลตำบลดอนตรอ</h1>
+                    <p class="text-xs text-sky-100/90">ระบบบันทึกหน่วยน้ำอัจฉริยะ AI &amp; แผนที่พิกัด GPS</p>
+                </div>
             </div>
-            <div>
-                <h2 class="font-display font-bold text-lg text-slate-800">เข้าสู่ระบบเจ้าหน้าที่ประปา</h2>
-                <p class="text-xs text-slate-500 mt-0.5">เทศบาลตำบลดอนตรอ • ยืนยันรหัสผ่านคนจดมิเตอร์หรือแอดมินก่อนเข้าถึงข้อมูล</p>
+
+            <!-- Main Login Glass Card -->
+            <div id="staff-login-card" class="login-card-surface text-slate-800 w-full max-w-[360px] rounded-[2rem] overflow-hidden">
+                <!-- Subtle Aqua Accent Bar -->
+                <div class="h-1.5 w-full premium-gradient"></div>
+
+                <div class="p-5 sm:p-6 space-y-4">
+                    <!-- Card Title -->
+                    <div class="text-center space-y-0.5">
+                        <h2 class="font-display font-bold text-base sm:text-lg text-slate-800 flex items-center justify-center gap-1.5">
+                            <i data-lucide="shield-check" class="w-5 h-5 text-sky-600"></i>
+                            <span>ยืนยันตัวตนเจ้าหน้าที่</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-500">กรอกรหัส PIN คนจดมิเตอร์ หรือ แอดมิน (4–6 หลัก)</p>
+                    </div>
+
+                    <!-- Visual PIN Dots Indicator (6 slots) -->
+                    <div id="staff-pin-dots" class="flex items-center justify-center gap-2.5 pt-0.5" aria-hidden="true">
+                        <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-300 bg-slate-100"></span>
+                        <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-300 bg-slate-100"></span>
+                        <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-300 bg-slate-100"></span>
+                        <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-300 bg-slate-100"></span>
+                        <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-200 bg-slate-50"></span>
+                        <span class="pin-dot w-3 h-3 rounded-full border-2 border-slate-200 bg-slate-50"></span>
+                    </div>
+
+                    <!-- PIN Input Box with Show/Hide Toggle -->
+                    <div class="relative">
+                        <input type="password" id="input-unlock-pin" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="off"
+                            class="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-center font-display font-bold text-2xl tracking-[0.38em] text-slate-800 focus:bg-white focus:border-sky-500 focus:outline-none focus:ring-4 focus:ring-sky-500/15 transition">
+                        <button type="button" id="btn-toggle-unlock-pin-vis" title="แสดง/ซ่อนรหัสผ่าน"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-400 hover:text-sky-600 hover:bg-sky-50 transition">
+                            <i data-lucide="eye" id="icon-unlock-pin-vis" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Built-in Touch Numpad (One-Handed Field Friendly) -->
+                    <div id="staff-pin-keypad" class="grid grid-cols-3 gap-2 select-none">
+                        <button type="button" data-pin-key="1" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">1</button>
+                        <button type="button" data-pin-key="2" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">2</button>
+                        <button type="button" data-pin-key="3" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">3</button>
+                        <button type="button" data-pin-key="4" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">4</button>
+                        <button type="button" data-pin-key="5" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">5</button>
+                        <button type="button" data-pin-key="6" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">6</button>
+                        <button type="button" data-pin-key="7" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">7</button>
+                        <button type="button" data-pin-key="8" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">8</button>
+                        <button type="button" data-pin-key="9" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">9</button>
+                        <button type="button" data-pin-key="clear" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-semibold text-xs text-slate-500">ล้าง</button>
+                        <button type="button" data-pin-key="0" class="pin-keypad-btn py-2.5 rounded-2xl font-display font-bold text-lg">0</button>
+                        <button type="button" data-pin-key="back" title="ลบทีละหลัก" class="pin-keypad-btn py-2.5 rounded-2xl flex items-center justify-center text-slate-600">
+                            <i data-lucide="delete" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Remember Device Toggle -->
+                    <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-sky-50/70 border border-sky-100 text-[11px] text-slate-700 cursor-pointer select-none">
+                        <span class="flex items-center gap-1.5 font-medium">
+                            <i data-lucide="smartphone" class="w-3.5 h-3.5 text-sky-600 shrink-0"></i>
+                            <span>จำการเข้าสู่ระบบในเครื่อง (ใช้หน้างานออฟไลน์)</span>
+                        </span>
+                        <input type="checkbox" id="toggle-remember-staff-login" checked class="w-4 h-4 accent-sky-600 rounded shrink-0">
+                    </label>
+
+                    <!-- Login Status / Error Box -->
+                    <div id="staff-login-status" class="hidden rounded-2xl px-3 py-2 text-[11px] font-medium leading-snug text-center"></div>
+
+                    <!-- Submit Button -->
+                    <button type="button" id="btn-unlock-pin-submit"
+                        class="w-full py-3.5 rounded-2xl premium-gradient text-white font-display font-bold text-sm shadow-lg shadow-sky-600/30 flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-60">
+                        <i data-lucide="log-in" id="btn-unlock-pin-icon" class="w-4 h-4"></i>
+                        <span id="btn-unlock-pin-label">เข้าสู่ระบบ</span>
+                    </button>
+
+                    <!-- Security Footer Badge -->
+                    <div class="pt-0.5 flex items-center justify-center gap-1.5 text-[10px] text-slate-400">
+                        <i data-lucide="lock" class="w-3 h-3 text-emerald-500"></i>
+                        <span>ยืนยันรหัสผ่านแบบปลอดภัยผ่าน Google Apps Script</span>
+                    </div>
+                </div>
             </div>
-            <input type="password" id="input-unlock-pin" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="off"
-                class="w-full py-3 rounded-2xl bg-slate-100 border border-slate-200 text-center font-display font-bold text-2xl tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-sky-500">
-            <label class="flex items-center justify-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none">
-                <input type="checkbox" id="toggle-remember-staff-login" checked class="w-3.5 h-3.5 accent-sky-600 rounded">
-                <span>จำการเข้าสู่ระบบในเครื่องนี้ (รองรับงานออฟไลน์)</span>
-            </label>
-            <p id="staff-login-status" class="hidden text-[11px] font-medium text-rose-600 leading-snug"></p>
-            <button type="button" id="btn-unlock-pin-submit"
-                class="w-full py-3 rounded-2xl premium-gradient text-white font-display font-bold text-sm shadow-lg active:scale-95 transition disabled:opacity-60">
-                เข้าสู่ระบบ
-            </button>
-            <p class="text-[10px] text-slate-400">ตรวจสอบรหัสผ่านกับเซิร์ฟเวอร์ Google Apps Script</p>
         </div>
     </div>
 
@@ -1405,25 +1553,28 @@
 
     <!-- ==================== MODAL: ADMIN PIN UNLOCK ==================== -->
     <div id="modal-admin-login" class="hidden fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center space-y-4">
-            <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
-                <i data-lucide="key-round" class="w-7 h-7"></i>
-            </div>
-            <div>
-                <h3 class="font-display font-bold text-slate-800 text-base">เข้าสู่โหมดแอดมิน</h3>
-                <p class="text-xs text-slate-500 mt-0.5">ตรวจสอบรหัส PIN ผ่าน Google Apps Script (Script Properties)</p>
-            </div>
-            <div id="admin-login-script-url-wrap" class="hidden text-left space-y-1">
-                <label for="input-admin-login-script-url" class="block text-[11px] font-semibold text-slate-600">ลิงก์ Apps Script Web App URL (ตั้งค่าครั้งแรก)</label>
-                <input type="url" id="input-admin-login-script-url" placeholder="https://script.google.com/macros/s/.../exec"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
-            </div>
-            <input type="password" id="input-admin-unlock-pin" inputmode="numeric" maxlength="6" placeholder="••••"
-                class="w-full py-3 rounded-2xl bg-slate-100 border border-slate-200 text-center font-display font-bold text-2xl tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-amber-500">
-            <p id="admin-login-status" class="hidden text-[11px] font-medium text-rose-600 leading-snug"></p>
-            <div class="flex gap-2">
-                <button type="button" id="btn-cancel-admin-login" class="flex-1 py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-display font-semibold text-sm">ยกเลิก</button>
-                <button type="button" id="btn-submit-admin-login" class="flex-1 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-display font-bold text-sm shadow disabled:opacity-60">ปลดล็อก</button>
+        <div class="bg-white w-full max-w-xs rounded-[2rem] overflow-hidden shadow-2xl border border-amber-100">
+            <div class="h-1.5 w-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500"></div>
+            <div class="p-6 text-center space-y-4">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-100 to-orange-100 text-amber-700 flex items-center justify-center mx-auto shadow-inner">
+                    <i data-lucide="key-round" class="w-7 h-7"></i>
+                </div>
+                <div>
+                    <h3 class="font-display font-bold text-slate-800 text-base">เข้าสู่โหมดแอดมิน</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">ตรวจสอบรหัส PIN ผ่าน Google Apps Script Properties</p>
+                </div>
+                <div id="admin-login-script-url-wrap" class="hidden text-left space-y-1">
+                    <label for="input-admin-login-script-url" class="block text-[11px] font-semibold text-slate-600">ลิงก์ Apps Script Web App URL (ตั้งค่าครั้งแรก)</label>
+                    <input type="url" id="input-admin-login-script-url" placeholder="https://script.google.com/macros/s/.../exec"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <input type="password" id="input-admin-unlock-pin" inputmode="numeric" maxlength="6" placeholder="••••••"
+                    class="w-full py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 text-center font-display font-bold text-2xl tracking-[0.38em] focus:bg-white focus:border-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/15 transition">
+                <p id="admin-login-status" class="hidden text-[11px] font-medium text-rose-600 leading-snug"></p>
+                <div class="flex gap-2">
+                    <button type="button" id="btn-cancel-admin-login" class="flex-1 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-semibold text-sm transition">ยกเลิก</button>
+                    <button type="button" id="btn-submit-admin-login" class="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-sm shadow-md shadow-amber-500/25 disabled:opacity-60 transition">ปลดล็อก</button>
+                </div>
             </div>
         </div>
     </div>
@@ -2817,6 +2968,23 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0';
         }
 
+        function syncStaffPinDotsUI() {
+            const inp = document.getElementById('input-unlock-pin');
+            const dots = document.querySelectorAll('#staff-pin-dots .pin-dot');
+            const len = (inp?.value || '').length;
+            dots.forEach((dot, idx) => {
+                dot.classList.toggle('filled', idx < len);
+            });
+        }
+
+        function triggerStaffLoginShake() {
+            const card = document.getElementById('staff-login-card');
+            if (!card) return;
+            card.classList.remove('login-shake');
+            void card.offsetWidth;
+            card.classList.add('login-shake');
+        }
+
         function setStaffLoginStatus(msg = '', isError = true) {
             const el = document.getElementById('staff-login-status');
             if (!el) return;
@@ -2826,14 +2994,25 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 return;
             }
             el.textContent = msg;
-            el.className = `text-[11px] font-medium leading-snug ${isError ? 'text-rose-600' : 'text-sky-700'}`;
+            el.className = isError
+                ? 'rounded-2xl px-3 py-2 bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold leading-snug text-center'
+                : 'rounded-2xl px-3 py-2 bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-medium leading-snug text-center';
             el.classList.remove('hidden');
         }
 
         function showStaffLockOverlay(msg = '') {
             const overlay = document.getElementById('staff-pin-lock-overlay');
             const inp = document.getElementById('input-unlock-pin');
-            if (inp) inp.value = '';
+            if (inp) {
+                inp.value = '';
+                inp.type = 'password';
+            }
+            const visIcon = document.getElementById('icon-unlock-pin-vis');
+            if (visIcon) {
+                visIcon.setAttribute('data-lucide', 'eye');
+                if (window.lucide) lucide.createIcons();
+            }
+            syncStaffPinDotsUI();
             setStaffLoginStatus(msg, Boolean(msg));
             overlay?.classList.remove('hidden');
             setTimeout(() => inp?.focus(), 80);
@@ -6090,25 +6269,67 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 forceLogoutAndClearSession('ทดสอบล็อกหน้าจอ — กรอกรหัสผ่านคนจดมิเตอร์หรือแอดมินเพื่อเข้าสู่ระบบ', false);
             });
 
+            // Staff Login Screen Keypad, Input Dots & Show/Hide Toggle
+            document.getElementById('input-unlock-pin')?.addEventListener('input', (e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                if (e.target.value !== digits) e.target.value = digits;
+                syncStaffPinDotsUI();
+                setStaffLoginStatus('');
+            });
+            document.getElementById('btn-toggle-unlock-pin-vis')?.addEventListener('click', () => {
+                const inp = document.getElementById('input-unlock-pin');
+                const icon = document.getElementById('icon-unlock-pin-vis');
+                if (!inp) return;
+                const showing = inp.type === 'text';
+                inp.type = showing ? 'password' : 'text';
+                if (icon) {
+                    icon.setAttribute('data-lucide', showing ? 'eye' : 'eye-off');
+                    if (window.lucide) lucide.createIcons();
+                }
+            });
+            document.querySelectorAll('#staff-pin-keypad [data-pin-key]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const inp = document.getElementById('input-unlock-pin');
+                    if (!inp) return;
+                    const key = btn.dataset.pinKey;
+                    if (key === 'clear') {
+                        inp.value = '';
+                    } else if (key === 'back') {
+                        inp.value = inp.value.slice(0, -1);
+                    } else if (inp.value.length < 6) {
+                        inp.value += key;
+                    }
+                    syncStaffPinDotsUI();
+                    setStaffLoginStatus('');
+                });
+            });
+
             // Staff Login Gate Submit (verifies READER_PIN or ADMIN_PIN via Apps Script)
             document.getElementById('btn-unlock-pin-submit')?.addEventListener('click', async () => {
                 const submitBtn = document.getElementById('btn-unlock-pin-submit');
+                const submitLbl = document.getElementById('btn-unlock-pin-label');
+                const submitIcon = document.getElementById('btn-unlock-pin-icon');
                 const entered = (document.getElementById('input-unlock-pin')?.value || '').trim();
                 const remember = Boolean(document.getElementById('toggle-remember-staff-login')?.checked);
 
                 if (!entered) {
                     setStaffLoginStatus('กรุณากรอกรหัสผ่านเจ้าหน้าที่ (4-6 หลัก)');
+                    triggerStaffLoginShake();
                     document.getElementById('input-unlock-pin')?.focus();
                     return;
                 }
                 if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) {
                     setStaffLoginStatus('ไม่พบลิงก์ Google Apps Script Web App URL ในระบบ');
+                    triggerStaffLoginShake();
                     return;
                 }
 
-                if (submitBtn) {
-                    submitBtn.disabled = true;
-                    submitBtn.textContent = 'กำลังตรวจสอบ...';
+                if (submitBtn) submitBtn.disabled = true;
+                if (submitLbl) submitLbl.textContent = 'กำลังตรวจสอบ...';
+                if (submitIcon) {
+                    submitIcon.setAttribute('data-lucide', 'loader-2');
+                    submitIcon.classList.add('spin-slow');
+                    if (window.lucide) lucide.createIcons();
                 }
                 setStaffLoginStatus('กำลังยืนยันรหัสผ่านกับ Google Apps Script...', false);
 
@@ -6150,6 +6371,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
                         document.getElementById('staff-pin-lock-overlay')?.classList.add('hidden');
                         document.getElementById('input-unlock-pin').value = '';
+                        syncStaffPinDotsUI();
                         setStaffLoginStatus('');
                         applyRoleAccessUI();
                         refreshAllViews();
@@ -6157,15 +6379,22 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         window.syncFromGoogleSheets(true);
                     } else {
                         setStaffLoginStatus('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+                        triggerStaffLoginShake();
+                        document.getElementById('input-unlock-pin').value = '';
+                        syncStaffPinDotsUI();
                         showToast('รหัสผ่านไม่ถูกต้อง', 'error');
                     }
                 } catch (err) {
                     setStaffLoginStatus(err.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ (ต้องมีอินเทอร์เน็ตตอนเข้าสู่ระบบครั้งแรก)');
+                    triggerStaffLoginShake();
                     showToast('เข้าสู่ระบบไม่สำเร็จ: ' + (err.message || err), 'error');
                 } finally {
-                    if (submitBtn) {
-                        submitBtn.disabled = false;
-                        submitBtn.textContent = 'เข้าสู่ระบบ';
+                    if (submitBtn) submitBtn.disabled = false;
+                    if (submitLbl) submitLbl.textContent = 'เข้าสู่ระบบ';
+                    if (submitIcon) {
+                        submitIcon.setAttribute('data-lucide', 'log-in');
+                        submitIcon.classList.remove('spin-slow');
+                        if (window.lucide) lucide.createIcons();
                     }
                 }
             });
