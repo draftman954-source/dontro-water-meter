@@ -382,13 +382,19 @@
             <!-- Camera & Gemini AI Vision Card -->
             <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 relative z-10">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0">
                             <i data-lucide="camera" class="w-4 h-4"></i>
                         </div>
-                        <div>
-                            <h2 class="font-display font-bold text-slate-800 text-sm sm:text-base leading-tight">ถ่ายภาพหน้าปัดมิเตอร์ &amp; AI</h2>
-                            <p class="text-[11px] text-slate-500">ความละเอียด 1600px/0.90 • Gemini 3.5 Flash-Lite (Thinking: Low)</p>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <h2 class="font-display font-bold text-slate-800 text-sm sm:text-base leading-tight">ถ่ายภาพหน้าปัดมิเตอร์ &amp; AI</h2>
+                                <button type="button" id="btn-toggle-ai-thinking-top" title="แตะเพื่อสลับระดับการคิดของ AI (LOW / MEDIUM)"
+                                    class="px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-200 font-mono font-bold text-[10px] active:scale-95 transition">
+                                    ⚡ LOW
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-500">ความละเอียด 1600px/0.90 • Gemini 3.5 Flash-Lite (Thinking: <span id="scan-ai-thinking-label" class="font-semibold text-sky-700">Low</span>)</p>
                         </div>
                     </div>
                     <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer shrink-0">
@@ -466,10 +472,16 @@
                             </button>
                         </div>
 
-                        <button type="button" id="btn-analyze-ai"
-                            class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs flex items-center gap-1.5 shadow active:scale-95 transition">
-                            <i data-lucide="sparkles" class="w-4 h-4"></i> อ่านค่าด้วย AI อีกครั้ง
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="btn-toggle-ai-thinking" title="แตะเพื่อสลับระดับการคิดของ AI (LOW / MEDIUM)"
+                                class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-display font-semibold text-xs active:scale-95 transition">
+                                ⚡ LOW
+                            </button>
+                            <button type="button" id="btn-analyze-ai"
+                                class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs flex items-center gap-1.5 shadow active:scale-95 transition">
+                                <i data-lucide="sparkles" class="w-4 h-4"></i> อ่านค่าด้วย AI อีกครั้ง
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -837,7 +849,7 @@
                             </div>
                             <div>
                                 <h3 class="font-display font-bold text-slate-800 text-sm sm:text-base">ตั้งค่า Gemini AI Key (อ่านเลขมิเตอร์)</h3>
-                                <p class="text-[11px] text-slate-500 mt-0.5">เก็บในเครื่องเท่านั้น • ใช้ <code class="font-mono text-sky-700">gemini-3.5-flash-lite</code> (Thinking: LOW)</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">เก็บในเครื่องเท่านั้น • ใช้ <code class="font-mono text-sky-700">gemini-3.5-flash-lite</code> (Thinking: <span id="settings-ai-thinking-label" class="font-semibold text-sky-700">LOW</span>)</p>
                             </div>
                         </div>
                         <span id="gemini-key-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold shrink-0">ยังไม่ใส่ Key</span>
@@ -1371,7 +1383,8 @@
             ADMIN_PIN: 'swm_admin_pin_v1',
             ALLOW_READER_GPS: 'swm_allow_reader_gps_v1',
             GMAPS_API_KEY: 'swm_gmaps_api_key_v1',
-            MAP_MODE: 'swm_preferred_map_mode_v1'
+            MAP_MODE: 'swm_preferred_map_mode_v1',
+            AI_THINKING_LEVEL: 'swm_ai_thinking_level_v1'
         };
 
         const SAMPLE_METERS = [
@@ -1756,6 +1769,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let currentPhotoDataUrl = '';
         let lastAiResult = null;
         let lastWorkingGeminiModel = '';
+        let aiThinkingLevel = 'LOW'; // 'LOW' | 'MEDIUM'
         let editingMeterOriginalCode = null;
         let colabQueue = [];
 
@@ -2409,6 +2423,47 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
+        function updateAiThinkingModeUI() {
+            const isMed = aiThinkingLevel === 'MEDIUM';
+            const scanLbl = document.getElementById('scan-ai-thinking-label');
+            const setLbl = document.getElementById('settings-ai-thinking-label');
+            const topBtn = document.getElementById('btn-toggle-ai-thinking-top');
+            const previewBtn = document.getElementById('btn-toggle-ai-thinking');
+
+            if (scanLbl) {
+                scanLbl.textContent = isMed ? 'Medium' : 'Low';
+                scanLbl.className = isMed ? 'font-bold text-amber-700' : 'font-semibold text-sky-700';
+            }
+            if (setLbl) {
+                setLbl.textContent = aiThinkingLevel;
+                setLbl.className = isMed ? 'font-bold text-amber-700' : 'font-semibold text-sky-700';
+            }
+            if (topBtn) {
+                topBtn.textContent = isMed ? '🧠 MEDIUM' : '⚡ LOW';
+                topBtn.className = isMed
+                    ? 'px-2 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-mono font-bold text-[10px] active:scale-95 transition'
+                    : 'px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-200 font-mono font-bold text-[10px] active:scale-95 transition';
+            }
+            if (previewBtn) {
+                previewBtn.textContent = isMed ? '🧠 MEDIUM' : '⚡ LOW';
+                previewBtn.className = isMed
+                    ? 'px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-display font-semibold text-xs active:scale-95 transition'
+                    : 'px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-display font-semibold text-xs active:scale-95 transition';
+            }
+        }
+
+        function toggleAiThinkingLevel() {
+            aiThinkingLevel = aiThinkingLevel === 'LOW' ? 'MEDIUM' : 'LOW';
+            localStorage.setItem(STORAGE_KEYS.AI_THINKING_LEVEL, aiThinkingLevel);
+            updateAiThinkingModeUI();
+            showToast(
+                aiThinkingLevel === 'MEDIUM'
+                    ? 'สลับโหมด AI เป็น MEDIUM (คิดละเอียดขึ้นสำหรับภาพเอียง/มัว)'
+                    : 'สลับโหมด AI เป็น LOW (ประมวลผลเร็ว)',
+                'info'
+            );
+        }
+
         function updateGmapsKeyBadge() {
             const badge = document.getElementById('gmaps-key-badge');
             const inp = document.getElementById('input-gmaps-api-key');
@@ -2526,6 +2581,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
                 appsScriptUrl = (localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || '').trim();
                 geminiApiKey = (localStorage.getItem(STORAGE_KEYS.GEMINI_API_KEY) || '').trim();
+                const savedThinking = (localStorage.getItem(STORAGE_KEYS.AI_THINKING_LEVEL) || 'LOW').trim().toUpperCase();
+                aiThinkingLevel = savedThinking === 'MEDIUM' ? 'MEDIUM' : 'LOW';
                 googleMapsApiKey = (localStorage.getItem(STORAGE_KEYS.GMAPS_API_KEY) || '').trim();
                 preferredMapMode = (localStorage.getItem(STORAGE_KEYS.MAP_MODE) || 'satHybrid').trim() || 'satHybrid';
                 staffPin = (localStorage.getItem(STORAGE_KEYS.STAFF_PIN) || '').trim();
@@ -2588,6 +2645,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
             syncRateInputsUI();
             updateGeminiKeyBadge();
+            updateAiThinkingModeUI();
             updateGmapsKeyBadge();
             updatePinStatusUI();
             updateBillingBadgeUI();
@@ -3327,7 +3385,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                             required: ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition', 'notes']
                         },
                         thinkingConfig: {
-                            thinkingLevel: 'MEDIUM'
+                            thinkingLevel: aiThinkingLevel
                         }
                     }
                 });
@@ -3340,7 +3398,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
                 document.getElementById('ai-result-card')?.classList.remove('hidden');
                 const modelBadge = document.getElementById('ai-model-badge');
-                if (modelBadge) modelBadge.textContent = model;
+                if (modelBadge) modelBadge.textContent = `${model} • ${aiThinkingLevel}`;
 
                 const aiCodeEdit = document.getElementById('input-ai-code-edit');
                 const aiReadEdit = document.getElementById('input-ai-reading-edit');
@@ -4797,6 +4855,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 e.currentTarget.classList.toggle('text-white', loupeEnabled);
                 if (!loupeEnabled) document.getElementById('photo-loupe')?.classList.add('hidden');
             });
+            document.getElementById('btn-toggle-ai-thinking-top')?.addEventListener('click', toggleAiThinkingLevel);
+            document.getElementById('btn-toggle-ai-thinking')?.addEventListener('click', toggleAiThinkingLevel);
             document.getElementById('btn-analyze-ai')?.addEventListener('click', analyzePhotoWithGemini);
 
             // Sync AI Editable Inputs <-> Reading Input
