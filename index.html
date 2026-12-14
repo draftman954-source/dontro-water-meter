@@ -75,11 +75,81 @@
             border-radius: 1.25rem;
             z-index: 10;
         }
+        #gps-picker-stage {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            border-radius: 1rem;
+            overflow: hidden;
+        }
         #gps-picker-map {
             width: 100%;
-            height: 280px;
+            height: 100%;
             border-radius: 1rem;
             z-index: 10;
+        }
+        #gps-picker-crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 450;
+            pointer-events: none;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #gps-picker-crosshair .reticle-ring {
+            width: 30px;
+            height: 30px;
+            border-radius: 9999px;
+            border: 2.5px solid #ef4444;
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 2px 10px rgba(15, 23, 42, 0.45);
+            position: relative;
+        }
+        #gps-picker-crosshair .reticle-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            border-radius: 9999px;
+            background: #ef4444;
+            border: 1.5px solid #ffffff;
+            transform: translate(-50%, -50%);
+        }
+        #gps-picker-crosshair .reticle-h,
+        #gps-picker-crosshair .reticle-v {
+            position: absolute;
+            background: rgba(239, 68, 68, 0.92);
+            box-shadow: 0 0 2px rgba(255, 255, 255, 0.95);
+        }
+        #gps-picker-crosshair .reticle-h {
+            width: 44px;
+            height: 2px;
+            top: 50%;
+            left: 0;
+            transform: translateY(-50%);
+        }
+        #gps-picker-crosshair .reticle-v {
+            height: 44px;
+            width: 2px;
+            left: 50%;
+            top: 0;
+            transform: translateX(-50%);
+        }
+        .geojson-building-label {
+            background: rgba(15, 23, 42, 0.78);
+            color: #fef08a;
+            border: 1px solid rgba(254, 240, 138, 0.75);
+            border-radius: 4px;
+            padding: 0px 4px;
+            font-family: 'Prompt', sans-serif;
+            font-size: 10px;
+            font-weight: 600;
+            box-shadow: none;
         }
         .meter-code-marker-wrapper {
             background: transparent;
@@ -357,10 +427,16 @@
                             <p id="scan-gps-coords" class="text-[10px] font-mono text-slate-500 truncate">โหมดความแม่นยำสูง (กรองค่าคลาดเคลื่อน ≤ 30 ม.)</p>
                         </div>
                     </div>
-                    <button type="button" id="btn-refresh-scan-gps"
-                        class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 font-display font-semibold text-[11px] flex items-center gap-1 shrink-0 active:scale-95 transition">
-                        <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> จับพิกัด
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="btn-refresh-scan-gps"
+                            class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 font-display font-semibold text-[11px] flex items-center gap-1 active:scale-95 transition">
+                            <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> จับพิกัด
+                        </button>
+                        <button type="button" id="btn-scan-open-gps-picker" title="เล็งปักหมุดละเอียด ≤ 1 ม. บนภาพดาวเทียม"
+                            class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-semibold text-[11px] flex items-center gap-1 shadow-sm active:scale-95 transition">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> ปักหมุด
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Photo Preview with Zoom & Loupe -->
@@ -1082,9 +1158,19 @@
                 <button type="button" data-picker-mode="googleHybrid" class="picker-map-mode-btn google-map-mode-btn hidden px-2.5 py-1 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-emerald-700 border-emerald-200">📍 Google ดาวเทียม</button>
                 <button type="button" data-picker-mode="googleRoad" class="picker-map-mode-btn google-map-mode-btn hidden px-2.5 py-1 rounded-xl text-[11px] font-display font-semibold border whitespace-nowrap transition active:scale-95 bg-white text-emerald-700 border-emerald-200">🏠 Google ผังบ้าน</button>
             </div>
-            <div id="gps-picker-map" class="border border-slate-200"></div>
+            <div id="gps-picker-stage" class="border border-slate-200 shadow-inner">
+                <div id="gps-picker-map"></div>
+                <div id="gps-picker-crosshair" aria-hidden="true">
+                    <div class="reticle-h"></div>
+                    <div class="reticle-v"></div>
+                    <div class="reticle-ring"><div class="reticle-dot"></div></div>
+                </div>
+                <div class="absolute bottom-2 left-2 z-[450] pointer-events-none px-2 py-0.5 rounded-lg bg-slate-900/75 text-white text-[10px] font-medium backdrop-blur-sm">
+                    🎯 เลื่อนแผนที่ให้เป้าสีแดงตรงจุดติดตั้งตู้มิเตอร์
+                </div>
+            </div>
             <div id="gps-picker-accuracy-bar" class="rounded-xl px-3 py-2 bg-slate-50 border border-slate-200 text-[11px] flex items-center justify-between gap-2">
-                <span id="gps-picker-accuracy-text" class="text-slate-600 font-medium">สลับภาพดาวเทียม/ถนนที่มุมขวาบน แล้วลากหมุดลงบนหลังคาบ้านหรือแนวรั้ว</span>
+                <span id="gps-picker-accuracy-text" class="text-slate-600 font-medium">กดจับ GPS เพื่อซูมเข้าใกล้บ้าน แล้วเลื่อนเป้าสีแดงให้ตรงตู้มิเตอร์ (≤ 1 ม.)</span>
                 <span id="gps-picker-accuracy-pill" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-mono font-bold shrink-0">-</span>
             </div>
             <div class="grid grid-cols-2 gap-2 text-xs">
@@ -1092,41 +1178,76 @@
                 <input type="number" step="0.000001" id="gps-picker-lng" placeholder="Longitude" class="px-3 py-2 rounded-xl border border-slate-200 font-mono">
             </div>
             <button type="button" id="btn-gps-picker-use-current" class="w-full py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
-                <i data-lucide="crosshair" class="w-4 h-4"></i> จับพิกัด GPS ความแม่นยำสูง (เฉลี่ยหลายตัวอย่าง)
+                <i data-lucide="crosshair" class="w-4 h-4"></i> 1. ดึง GPS มือถือเพื่อซูมเข้าหน้าบ้าน
             </button>
             <div class="flex gap-2">
                 <button type="button" id="btn-gps-picker-cancel" class="flex-1 py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-display font-semibold text-sm">ยกเลิก</button>
-                <button type="button" id="btn-gps-picker-save" class="flex-1 py-2.5 rounded-2xl premium-gradient text-white font-display font-semibold text-sm shadow">บันทึกพิกัด</button>
+                <button type="button" id="btn-gps-picker-save" class="flex-1 py-2.5 rounded-2xl premium-gradient text-white font-display font-semibold text-sm shadow">2. ยืนยันจุดเป้าสีแดง</button>
             </div>
         </div>
     </div>
 
-    <!-- ==================== MODAL: OFFLINE MAP OVERLAY ==================== -->
+    <!-- ==================== MODAL: HIGH-RES OVERLAYS (GEOJSON / DRONE IMAGE) ==================== -->
     <div id="modal-drive-map" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-        <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-3">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
             <div class="flex items-center justify-between">
-                <h3 class="font-display font-bold text-slate-800 text-base">ซ้อนภาพแผนที่เทศบาลตำบลดอนตรอ</h3>
+                <div>
+                    <h3 class="font-display font-bold text-slate-800 text-base">ซ้อนผังอาคาร GeoJSON / ภาพโดรน</h3>
+                    <p class="text-[11px] text-slate-500">เก็บถาวรในเครื่องและแสดงทั้งแผนที่หลัก + หน้าปักหมุด ≤ 1 ม.</p>
+                </div>
                 <button type="button" id="btn-close-drive-map" class="p-1.5 rounded-xl bg-slate-100 text-slate-500">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
-            <p class="text-xs text-slate-500">เลือกไฟล์ภาพแผนที่จากเครื่องเพื่อซ้อนทับขอบเขตพื้นที่ (North/South/West/East)</p>
-            <div class="grid grid-cols-2 gap-2 text-xs">
-                <div><label class="text-slate-500">North</label><input type="number" step="0.0001" id="input-map-north" value="8.2450" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 font-mono"></div>
-                <div><label class="text-slate-500">South</label><input type="number" step="0.0001" id="input-map-south" value="8.1850" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 font-mono"></div>
-                <div><label class="text-slate-500">West</label><input type="number" step="0.0001" id="input-map-west" value="100.0100" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 font-mono"></div>
-                <div><label class="text-slate-500">East</label><input type="number" step="0.0001" id="input-map-east" value="100.0800" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 font-mono"></div>
+
+            <!-- Section 1: GeoJSON Building Footprints / LTAX / GIS -->
+            <div class="rounded-2xl p-3.5 bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-display font-bold text-emerald-900">1. ชั้นผังบ้าน / แปลงที่ดิน / แนวท่อ (GeoJSON)</p>
+                    <span id="geojson-overlay-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 font-semibold">ยังไม่ซ้อน</span>
+                </div>
+                <p class="text-[11px] text-slate-600 leading-relaxed">รองรับไฟล์ <b>.geojson / .json</b> (พิกัด WGS84 / EPSG:4326) ที่ส่งออกจาก QGIS หรือแผนที่ภาษี (LTAX) เพื่อเห็นขอบเขตบ้านและบ้านเลขที่</p>
+                <div class="flex gap-2">
+                    <input type="file" id="input-local-geojson" accept=".geojson,.json,application/geo+json,application/json" class="hidden">
+                    <button type="button" onclick="document.getElementById('input-local-geojson').click()"
+                        class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-semibold text-xs active:scale-95 transition">
+                        อัปโหลดไฟล์ GeoJSON
+                    </button>
+                    <button type="button" id="btn-clear-geojson"
+                        class="px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-display font-semibold text-xs active:scale-95 transition">
+                        ล้าง
+                    </button>
+                </div>
             </div>
-            <div>
-                <input type="file" id="input-local-map-image" accept="image/*" class="hidden">
-                <button type="button" onclick="document.getElementById('input-local-map-image').click()"
-                    class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs">
-                    เลือกไฟล์ภาพแผนที่จากเครื่อง
-                </button>
+
+            <!-- Section 2: Drone Orthophoto / Georeferenced Map Image -->
+            <div class="rounded-2xl p-3.5 bg-sky-50/70 border border-sky-200 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-display font-bold text-sky-900">2. ภาพถ่ายทางอากาศจากโดรน (Image Overlay)</p>
+                    <span id="image-overlay-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 font-semibold">ยังไม่ซ้อน</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div><label class="text-slate-500">North (ขอบเหนือ)</label><input type="number" step="0.000001" id="input-map-north" value="8.2450" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-mono"></div>
+                    <div><label class="text-slate-500">South (ขอบใต้)</label><input type="number" step="0.000001" id="input-map-south" value="8.1850" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-mono"></div>
+                    <div><label class="text-slate-500">West (ขอบตะวันตก)</label><input type="number" step="0.000001" id="input-map-west" value="100.0100" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-mono"></div>
+                    <div><label class="text-slate-500">East (ขอบตะวันออก)</label><input type="number" step="0.000001" id="input-map-east" value="100.0800" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-mono"></div>
+                </div>
+                <div class="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span>ความโปร่งแสงภาพซ้อนทับ:</span>
+                    <input type="range" id="input-map-image-opacity" min="0.3" max="1" step="0.05" value="0.88" class="w-32 accent-sky-600">
+                </div>
+                <div class="flex gap-2">
+                    <input type="file" id="input-local-map-image" accept="image/*" class="hidden">
+                    <button type="button" onclick="document.getElementById('input-local-map-image').click()"
+                        class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs active:scale-95 transition">
+                        เลือกภาพโดรน / แผนที่
+                    </button>
+                    <button type="button" id="btn-clear-cached-map"
+                        class="px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-display font-semibold text-xs active:scale-95 transition">
+                        ล้าง
+                    </button>
+                </div>
             </div>
-            <button type="button" id="btn-clear-cached-map" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-semibold text-xs">
-                ล้างภาพแผนที่ซ้อนทับ
-            </button>
         </div>
     </div>
 
@@ -1597,8 +1718,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
       const hasExisting = Boolean(rows[i][4] && rows[i][5]);
       const existingAccRaw = String(rows[i][8] || '').trim();
       const existingAcc = existingAccRaw !== '' && !isNaN(Number(existingAccRaw)) ? Number(existingAccRaw) : null;
-      // อัปเกรดพิกัดอัตโนมัติเฉพาะกรณีที่ค่าใหม่แม่นยำ <= 15 ม. และดีกว่าค่าเดิมอย่างน้อย 5 ม.
-      const shouldUpgrade = hasExisting && existingAcc !== null && existingAcc > 0
+      // อัปเกรดพิกัดอัตโนมัติเฉพาะกรณีที่ค่าเดิมไม่ใช่หมุดที่ปักเอง (> 1 ม.) และค่าใหม่แม่นยำ <= 15 ม. และดีกว่าเดิมอย่างน้อย 5 ม.
+      const shouldUpgrade = hasExisting && existingAcc !== null && existingAcc > 1
         && newAcc !== '' && newAcc <= 15 && newAcc <= (existingAcc - 5);
       if (hasExisting && !shouldUpgrade) return false;
 
@@ -1672,14 +1793,22 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let mainMapMarkersLayer = null;
         let dontroBoundaryLayer = null;
         let cachedMapOverlayLayer = null;
+        let pickerImageOverlayLayer = null;
+        let mainGeoJsonOverlayLayer = null;
+        let pickerGeoJsonOverlayLayer = null;
+        let savedOverlayImageAsset = null; // { name, dataUrl, bounds, opacity }
+        let savedGeoJsonAsset = null;      // { name, data, featureCount }
         let userLocationMarker = null;
         let userAccuracyCircle = null;
         let gpsPickerMap = null;
         let gpsPickerBaseLayers = null;
         let gpsPickerActiveBaseKey = 'satHybrid';
         let gpsPickerLayerControl = null;
-        let gpsPickerMarker = null;
+        let gpsPickerMobileDot = null;
         let gpsPickerAccuracyCircle = null;
+        let gpsPickerOffsetLine = null;
+        let gpsPickerMobileFix = null;     // { lat, lng, accuracy }
+        let gpsPickerProgrammaticMove = false;
         let gpsPickerTargetCode = null;
         let gpsPickerCurrentAccuracy = null;
 
@@ -1773,7 +1902,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         function formatGpsAccuracyLabel(acc) {
             if (acc === null || acc === undefined || acc === '' || isNaN(Number(acc))) return '';
             const n = Number(acc);
-            if (n <= 1) return 'ปักหมุดเอง';
+            if (n <= 1) return '≤ 1 ม. (ปักหมุดเอง)';
             return `±${Math.round(n)} ม.`;
         }
 
@@ -2087,6 +2216,171 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             if (btn) {
                 btn.disabled = len === 0;
                 btn.classList.toggle('opacity-50', len === 0);
+            }
+        }
+
+        // ==================== INDEXEDDB MAP REFERENCE ASSETS (GEOJSON & DRONE IMAGE) ====================
+        function openMapAssetsDb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('IndexedDB not supported'));
+                    return;
+                }
+                const req = window.indexedDB.open('swm_dontro_map_assets_v1', 1);
+                req.onupgradeneeded = (ev) => {
+                    const db = ev.target.result;
+                    if (!db.objectStoreNames.contains('assets')) {
+                        db.createObjectStore('assets', { keyPath: 'key' });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error || new Error('MapAssets DB failed'));
+            });
+        }
+
+        async function saveMapAssetToDb(key, value) {
+            try {
+                const db = await openMapAssetsDb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction('assets', 'readwrite');
+                    tx.objectStore('assets').put({ key, value, savedAt: Date.now() });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (err) {
+                console.warn('saveMapAssetToDb warning:', err);
+            }
+        }
+
+        async function loadMapAssetFromDb(key) {
+            try {
+                const db = await openMapAssetsDb();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction('assets', 'readonly');
+                    const req = tx.objectStore('assets').get(key);
+                    req.onsuccess = () => resolve(req.result ? req.result.value : null);
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (_) {
+                return null;
+            }
+        }
+
+        async function deleteMapAssetFromDb(key) {
+            try {
+                const db = await openMapAssetsDb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction('assets', 'readwrite');
+                    tx.objectStore('assets').delete(key);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (_) {}
+        }
+
+        function updateOverlayStatusBadgesUI() {
+            const gjBadge = document.getElementById('geojson-overlay-badge');
+            const imgBadge = document.getElementById('image-overlay-badge');
+            if (gjBadge) {
+                if (savedGeoJsonAsset) {
+                    gjBadge.textContent = `${savedGeoJsonAsset.featureCount || 0} แปลง/อาคาร`;
+                    gjBadge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold';
+                } else {
+                    gjBadge.textContent = 'ยังไม่ซ้อน';
+                    gjBadge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 font-semibold';
+                }
+            }
+            if (imgBadge) {
+                if (savedOverlayImageAsset) {
+                    imgBadge.textContent = savedOverlayImageAsset.name || 'ซ้อนภาพแล้ว';
+                    imgBadge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-sky-600 text-white font-bold max-w-[140px] truncate';
+                } else {
+                    imgBadge.textContent = 'ยังไม่ซ้อน';
+                    imgBadge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 font-semibold';
+                }
+            }
+        }
+
+        function extractGeoJsonFeatureLabel(props) {
+            if (!props || typeof props !== 'object') return '';
+            const priorityKeys = ['บ้านเลขที่', 'HOUSE_NO', 'house_no', 'HouseNo', 'เลขที่บ้าน', 'รหัส', 'code', 'CODE', 'label', 'LABEL', 'name', 'NAME', 'ADDR', 'addr'];
+            for (const k of priorityKeys) {
+                if (props[k] !== undefined && props[k] !== null && String(props[k]).trim() !== '') {
+                    return String(props[k]).trim();
+                }
+            }
+            return '';
+        }
+
+        function buildGeoJsonLayer(geojsonData) {
+            return L.geoJSON(geojsonData, {
+                style: (feature) => {
+                    const gType = feature?.geometry?.type || '';
+                    if (gType.includes('Line')) {
+                        return { color: '#38bdf8', weight: 2.5, opacity: 0.9 };
+                    }
+                    return { color: '#facc15', weight: 1.8, fillColor: '#fde047', fillOpacity: 0.14 };
+                },
+                pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+                    radius: 4, color: '#ffffff', weight: 1.2, fillColor: '#facc15', fillOpacity: 0.9
+                }),
+                onEachFeature: (feature, layer) => {
+                    const label = extractGeoJsonFeatureLabel(feature?.properties);
+                    if (label) {
+                        layer.bindTooltip(escapeHtml(label), {
+                            direction: 'center',
+                            className: 'geojson-building-label',
+                            sticky: false
+                        });
+                    }
+                }
+            });
+        }
+
+        function applySavedOverlaysToMap(targetMap, isPicker = false) {
+            if (!targetMap || !window.L) return;
+
+            // 1) Drone / Map Image Overlay
+            if (isPicker) {
+                if (pickerImageOverlayLayer) { targetMap.removeLayer(pickerImageOverlayLayer); pickerImageOverlayLayer = null; }
+                if (savedOverlayImageAsset?.dataUrl && savedOverlayImageAsset?.bounds) {
+                    pickerImageOverlayLayer = L.imageOverlay(savedOverlayImageAsset.dataUrl, savedOverlayImageAsset.bounds, {
+                        opacity: savedOverlayImageAsset.opacity ?? 0.88
+                    }).addTo(targetMap);
+                }
+            } else {
+                if (cachedMapOverlayLayer) { targetMap.removeLayer(cachedMapOverlayLayer); cachedMapOverlayLayer = null; }
+                if (savedOverlayImageAsset?.dataUrl && savedOverlayImageAsset?.bounds) {
+                    cachedMapOverlayLayer = L.imageOverlay(savedOverlayImageAsset.dataUrl, savedOverlayImageAsset.bounds, {
+                        opacity: savedOverlayImageAsset.opacity ?? 0.88
+                    }).addTo(targetMap);
+                }
+            }
+
+            // 2) GeoJSON Building Footprints / LTAX Overlay
+            if (isPicker) {
+                if (pickerGeoJsonOverlayLayer) { targetMap.removeLayer(pickerGeoJsonOverlayLayer); pickerGeoJsonOverlayLayer = null; }
+                if (savedGeoJsonAsset?.data) {
+                    pickerGeoJsonOverlayLayer = buildGeoJsonLayer(savedGeoJsonAsset.data).addTo(targetMap);
+                }
+            } else {
+                if (mainGeoJsonOverlayLayer) { targetMap.removeLayer(mainGeoJsonOverlayLayer); mainGeoJsonOverlayLayer = null; }
+                if (savedGeoJsonAsset?.data) {
+                    mainGeoJsonOverlayLayer = buildGeoJsonLayer(savedGeoJsonAsset.data).addTo(targetMap);
+                }
+            }
+        }
+
+        function applySavedOverlaysToAllMaps() {
+            if (mainMap) applySavedOverlaysToMap(mainMap, false);
+            if (gpsPickerMap) applySavedOverlaysToMap(gpsPickerMap, true);
+            updateOverlayStatusBadgesUI();
+            const statusEl = document.getElementById('drive-map-status-text');
+            if (statusEl) {
+                const parts = [];
+                if (savedGeoJsonAsset) parts.push(`ผัง GeoJSON (${savedGeoJsonAsset.featureCount})`);
+                if (savedOverlayImageAsset) parts.push(`ภาพซ้อน: ${savedOverlayImageAsset.name}`);
+                if (parts.length > 0) statusEl.textContent = `ซ้อนทับ: ${parts.join(' + ')}`;
             }
         }
 
@@ -3570,34 +3864,34 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             // 1) ดาวเทียม + เส้นถนน + ชื่อสถานที่ (Esri Hybrid — เห็นหลังคาบ้านทุกหลังพร้อมถนนและชื่อหมู่บ้าน/สถานที่)
             const hybridImagery = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' }
+                { maxNativeZoom: 18, maxZoom: 22, attribution: '© Esri' }
             );
             const hybridRoads = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
-                { maxNativeZoom: 18, maxZoom: 21 }
+                { maxNativeZoom: 18, maxZoom: 22 }
             );
             const hybridLabels = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-                { maxNativeZoom: 18, maxZoom: 21 }
+                { maxNativeZoom: 18, maxZoom: 22 }
             );
             const satHybrid = L.layerGroup([hybridImagery, hybridRoads, hybridLabels]);
 
             // 2) แผนที่ถนน + ชื่อถนน + สถานที่ (Esri World Street Map)
             const esriStreet = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-                { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' }
+                { maxNativeZoom: 18, maxZoom: 22, attribution: '© Esri' }
             );
 
             // 3) แผนที่ถนน + ผังอาคาร (OpenStreetMap)
             const osm = L.tileLayer(
                 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                { maxNativeZoom: 19, maxZoom: 21, attribution: '© OpenStreetMap' }
+                { maxNativeZoom: 19, maxZoom: 22, attribution: '© OpenStreetMap' }
             );
 
             // 4) ภาพดาวเทียมล้วน (สำหรับซูมดูหลังคาบ้านแบบไม่มีป้ายชื่อบัง)
             const satOnly = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' }
+                { maxNativeZoom: 18, maxZoom: 22, attribution: '© Esri' }
             );
 
             const layers = { satHybrid, esriStreet, osm, satOnly };
@@ -3610,8 +3904,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
             // 5) Google Maps (เมื่อผู้ใช้ใส่ Google Maps API Key)
             if (googleMapsReady && window.google?.maps && window.L?.gridLayer?.googleMutant) {
-                layers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 });
-                layers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 });
+                layers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 22 });
+                layers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 22 });
                 controlMap['📍 Google ดาวเทียม + ชื่อถนน'] = layers.googleHybrid;
                 controlMap['🏠 Google ถนน + ผังบ้านเรือน'] = layers.googleRoad;
             }
@@ -3678,8 +3972,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         function attachGoogleLayersToExistingMaps() {
             if (!googleMapsReady || !window.L?.gridLayer?.googleMutant) return;
             if (mainMap && mainMapBaseLayers && !mainMapBaseLayers.googleHybrid) {
-                mainMapBaseLayers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 });
-                mainMapBaseLayers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 });
+                mainMapBaseLayers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 22 });
+                mainMapBaseLayers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 22 });
                 if (mainMapLayerControl) {
                     mainMapLayerControl.addBaseLayer(mainMapBaseLayers.googleHybrid, '📍 Google ดาวเทียม + ชื่อถนน');
                     mainMapLayerControl.addBaseLayer(mainMapBaseLayers.googleRoad, '🏠 Google ถนน + ผังบ้านเรือน');
@@ -3689,8 +3983,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 }
             }
             if (gpsPickerMap && gpsPickerBaseLayers && !gpsPickerBaseLayers.googleHybrid) {
-                gpsPickerBaseLayers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 });
-                gpsPickerBaseLayers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 });
+                gpsPickerBaseLayers.googleHybrid = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 22 });
+                gpsPickerBaseLayers.googleRoad = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 22 });
                 if (gpsPickerLayerControl) {
                     gpsPickerLayerControl.addBaseLayer(gpsPickerBaseLayers.googleHybrid, '📍 Google ดาวเทียม + ชื่อถนน');
                     gpsPickerLayerControl.addBaseLayer(gpsPickerBaseLayers.googleRoad, '🏠 Google ถนน + ผังบ้านเรือน');
@@ -3707,7 +4001,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             mainMap = L.map('leaflet-map', {
                 center: DONTRO_CENTER,
                 zoom: 16,
-                maxZoom: 21,
+                maxZoom: 22,
                 layers: [mainMapBaseLayers[initialKey]]
             });
 
@@ -3731,6 +4025,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 { color: '#38bdf8', weight: 1.5, dashArray: '6,6', fillColor: '#38bdf8', fillOpacity: 0.04 }
             ).addTo(mainMap);
 
+            applySavedOverlaysToMap(mainMap, false);
             mainMapMarkersLayer = L.layerGroup().addTo(mainMap);
             setMainMapBaseLayer(initialKey, false);
             renderMapMarkers();
@@ -3827,21 +4122,99 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
-        window.openGpsPickerForCode = function (code) {
+        function clearPickerMobileRefLayers() {
+            if (!gpsPickerMap) return;
+            if (gpsPickerMobileDot) { gpsPickerMap.removeLayer(gpsPickerMobileDot); gpsPickerMobileDot = null; }
+            if (gpsPickerAccuracyCircle) { gpsPickerMap.removeLayer(gpsPickerAccuracyCircle); gpsPickerAccuracyCircle = null; }
+            if (gpsPickerOffsetLine) { gpsPickerMap.removeLayer(gpsPickerOffsetLine); gpsPickerOffsetLine = null; }
+        }
+
+        function drawPickerMobileReference(fix) {
+            if (!gpsPickerMap || !fix) return;
+            clearPickerMobileRefLayers();
+            const color = fix.accuracy <= 10 ? '#059669' : (fix.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M ? '#0284c7' : '#e11d48');
+            gpsPickerAccuracyCircle = L.circle([fix.lat, fix.lng], {
+                radius: Math.max(fix.accuracy, 2),
+                color,
+                weight: 1.5,
+                dashArray: '4,4',
+                fillColor: color,
+                fillOpacity: 0.14,
+                interactive: false
+            }).addTo(gpsPickerMap);
+            gpsPickerMobileDot = L.circleMarker([fix.lat, fix.lng], {
+                radius: 6,
+                color: '#ffffff',
+                weight: 2,
+                fillColor: '#2563eb',
+                fillOpacity: 1,
+                interactive: false
+            }).addTo(gpsPickerMap);
+        }
+
+        function updatePickerOffsetLine(centerLatLng) {
+            if (!gpsPickerMap || !gpsPickerMobileFix || !centerLatLng) return;
+            if (gpsPickerOffsetLine) {
+                gpsPickerMap.removeLayer(gpsPickerOffsetLine);
+                gpsPickerOffsetLine = null;
+            }
+            const dist = haversineDistanceMeters(gpsPickerMobileFix.lat, gpsPickerMobileFix.lng, centerLatLng.lat, centerLatLng.lng);
+            if (dist >= 0.4) {
+                gpsPickerOffsetLine = L.polyline(
+                    [[gpsPickerMobileFix.lat, gpsPickerMobileFix.lng], [centerLatLng.lat, centerLatLng.lng]],
+                    { color: '#ef4444', weight: 1.8, dashArray: '4,4', opacity: 0.85, interactive: false }
+                ).addTo(gpsPickerMap);
+            }
+            return dist;
+        }
+
+        window.openGpsPickerForCode = function (code, opts = {}) {
             if (!isAdminMode && !allowReaderGpsEdit) {
-                showToast('โหมดคนจดมิเตอร์ไม่ได้รับอนุญาตให้แก้ไขพิกัด GPS', 'warning');
+                showToast('โหมดคนจดมิเตอร์ยังไม่ได้เปิดสิทธิ์ปักหมุด (แอดมินเปิดได้ที่แท็บเชื่อมต่อชีต)', 'warning');
                 return;
             }
             const m = metersData.find(item => item.code === code);
             if (!m) return;
             gpsPickerTargetCode = code;
             document.getElementById('gps-picker-subtitle').textContent = `มิเตอร์ ${m.code} — ${m.owner}`;
-            const lat = (m.lat && !isNaN(Number(m.lat))) ? Number(m.lat) : DONTRO_CENTER[0];
-            const lng = (m.lng && !isNaN(Number(m.lng))) ? Number(m.lng) : DONTRO_CENTER[1];
-            gpsPickerCurrentAccuracy = m.gpsAccuracy ?? null;
+
+            const hasSavedCoords = Boolean(m.lat && m.lng && !isNaN(Number(m.lat)) && !isNaN(Number(m.lng)));
+            const freshFieldGps = capturedPhotoGps && (Date.now() - capturedPhotoGps.timestamp <= GPS_CONFIG.MAX_FIX_AGE_MS)
+                ? capturedPhotoGps : null;
+
+            let lat = DONTRO_CENTER[0];
+            let lng = DONTRO_CENTER[1];
+            let initialZoom = 17;
+            gpsPickerMobileFix = null;
+
+            if (hasSavedCoords) {
+                lat = Number(m.lat);
+                lng = Number(m.lng);
+                initialZoom = 19;
+                gpsPickerCurrentAccuracy = m.gpsAccuracy ?? null;
+                if (freshFieldGps) {
+                    gpsPickerMobileFix = { lat: freshFieldGps.lat, lng: freshFieldGps.lng, accuracy: freshFieldGps.accuracy };
+                }
+            } else if (freshFieldGps) {
+                lat = freshFieldGps.lat;
+                lng = freshFieldGps.lng;
+                initialZoom = 19;
+                gpsPickerCurrentAccuracy = freshFieldGps.accuracy;
+                gpsPickerMobileFix = { lat: freshFieldGps.lat, lng: freshFieldGps.lng, accuracy: freshFieldGps.accuracy };
+            } else {
+                gpsPickerCurrentAccuracy = null;
+            }
+
             document.getElementById('gps-picker-lat').value = lat.toFixed(6);
             document.getElementById('gps-picker-lng').value = lng.toFixed(6);
-            updateGpsPickerAccuracyUI(gpsPickerCurrentAccuracy, m.lat && m.lng ? 'พิกัดเดิมในฐานข้อมูล (ลากหมุดบนภาพดาวเทียมเพื่อปรับละเอียด)' : 'ยังไม่มีพิกัด — แตะบนหลังคาบ้านหรือกดจับพิกัด GPS');
+            updateGpsPickerAccuracyUI(
+                gpsPickerCurrentAccuracy,
+                hasSavedCoords
+                    ? 'ซูมและเลื่อนแผนที่ให้เป้าสีแดงตรงตู้มิเตอร์เพื่อล็อกความแม่นยำ ≤ 1 ม.'
+                    : (freshFieldGps
+                        ? `ซูมมาที่พิกัด GPS หน้างาน (±${Math.round(freshFieldGps.accuracy)} ม.) แล้ว — เลื่อนเป้าแดงลงจุดตู้มิเตอร์ได้เลย`
+                        : 'ยังไม่มีพิกัด — กดปุ่ม "1. ดึง GPS มือถือ" แล้วเลื่อนเป้าสีแดงให้ตรงตู้มิเตอร์')
+            );
             document.getElementById('modal-gps-picker')?.classList.remove('hidden');
 
             setTimeout(() => {
@@ -3849,7 +4222,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     const pickerBundle = createBaseLayersBundle();
                     gpsPickerBaseLayers = pickerBundle.layers;
                     const initPickerKey = gpsPickerBaseLayers[preferredMapMode] ? preferredMapMode : 'satHybrid';
-                    gpsPickerMap = L.map('gps-picker-map', { center: [lat, lng], zoom: 18, maxZoom: 21, layers: [gpsPickerBaseLayers[initPickerKey]] });
+                    gpsPickerMap = L.map('gps-picker-map', { center: [lat, lng], zoom: initialZoom, maxZoom: 22, layers: [gpsPickerBaseLayers[initPickerKey]] });
                     gpsPickerLayerControl = L.control.layers(pickerBundle.controlMap).addTo(gpsPickerMap);
                     gpsPickerMap.on('baselayerchange', (ev) => {
                         const matchedKey = Object.keys(gpsPickerBaseLayers).find(k => gpsPickerBaseLayers[k] === ev.layer);
@@ -3867,34 +4240,52 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         });
                     }
 
-                    gpsPickerMarker = L.marker([lat, lng], { draggable: true }).addTo(gpsPickerMap);
-                    gpsPickerMarker.on('dragend', () => {
-                        const pos = gpsPickerMarker.getLatLng();
-                        document.getElementById('gps-picker-lat').value = pos.lat.toFixed(6);
-                        document.getElementById('gps-picker-lng').value = pos.lng.toFixed(6);
+                    // Center-Crosshair Reticle sync: เลื่อนแผนที่แล้วอัปเดตพิกัดใต้เป้าสีแดงแบบเรียลไทม์
+                    gpsPickerMap.on('move', () => {
+                        const center = gpsPickerMap.getCenter();
+                        document.getElementById('gps-picker-lat').value = center.lat.toFixed(6);
+                        document.getElementById('gps-picker-lng').value = center.lng.toFixed(6);
+                    });
+                    gpsPickerMap.on('moveend', () => {
+                        if (gpsPickerProgrammaticMove) {
+                            gpsPickerProgrammaticMove = false;
+                            return;
+                        }
+                        const center = gpsPickerMap.getCenter();
+                        document.getElementById('gps-picker-lat').value = center.lat.toFixed(6);
+                        document.getElementById('gps-picker-lng').value = center.lng.toFixed(6);
                         gpsPickerCurrentAccuracy = 1;
-                        if (gpsPickerAccuracyCircle) { gpsPickerMap.removeLayer(gpsPickerAccuracyCircle); gpsPickerAccuracyCircle = null; }
-                        updateGpsPickerAccuracyUI(1, 'ปรับตำแหน่งด้วยตนเองบนแผนที่แล้ว');
+                        const dist = updatePickerOffsetLine(center);
+                        const distInfo = (dist !== undefined && dist >= 0.4)
+                            ? ` (ปรับละเอียดจาก GPS มือถือ ${dist < 100 ? dist.toFixed(1) + ' ม.' : Math.round(dist) + ' ม.'})`
+                            : '';
+                        updateGpsPickerAccuracyUI(1, `ล็อกตำแหน่งตามเป้าสีแดงแล้ว${distInfo}`);
                     });
                     gpsPickerMap.on('click', (ev) => {
-                        gpsPickerMarker.setLatLng(ev.latlng);
-                        document.getElementById('gps-picker-lat').value = ev.latlng.lat.toFixed(6);
-                        document.getElementById('gps-picker-lng').value = ev.latlng.lng.toFixed(6);
-                        gpsPickerCurrentAccuracy = 1;
-                        if (gpsPickerAccuracyCircle) { gpsPickerMap.removeLayer(gpsPickerAccuracyCircle); gpsPickerAccuracyCircle = null; }
-                        updateGpsPickerAccuracyUI(1, 'ปักหมุดด้วยตนเองบนแผนที่แล้ว');
+                        gpsPickerMap.panTo(ev.latlng, { animate: true });
                     });
                 } else if (gpsPickerMap) {
                     gpsPickerMap.invalidateSize();
-                    gpsPickerMap.setView([lat, lng], 18);
-                    gpsPickerMarker.setLatLng([lat, lng]);
-                    if (gpsPickerAccuracyCircle) { gpsPickerMap.removeLayer(gpsPickerAccuracyCircle); gpsPickerAccuracyCircle = null; }
+                    gpsPickerProgrammaticMove = true;
+                    gpsPickerMap.setView([lat, lng], initialZoom);
                 }
-                if (gpsPickerMap && gpsPickerCurrentAccuracy && Number(gpsPickerCurrentAccuracy) > 1) {
+
+                applySavedOverlaysToMap(gpsPickerMap, true);
+                clearPickerMobileRefLayers();
+
+                if (gpsPickerMobileFix) {
+                    drawPickerMobileReference(gpsPickerMobileFix);
+                    updatePickerOffsetLine({ lat, lng });
+                } else if (hasSavedCoords && gpsPickerCurrentAccuracy && Number(gpsPickerCurrentAccuracy) > 1) {
                     gpsPickerAccuracyCircle = L.circle([lat, lng], {
                         radius: Number(gpsPickerCurrentAccuracy),
-                        color: '#0284c7', weight: 1.5, fillColor: '#38bdf8', fillOpacity: 0.16
+                        color: '#0284c7', weight: 1.5, dashArray: '4,4', fillColor: '#38bdf8', fillOpacity: 0.14, interactive: false
                     }).addTo(gpsPickerMap);
+                }
+
+                // ถ้ายังไม่มีพิกัดเลยและเปิดมาจากหน้างาน ให้เริ่มจับ GPS อัตโนมัติทันที
+                if (!hasSavedCoords && !freshFieldGps && opts.autoLocateIfEmpty) {
+                    document.getElementById('btn-gps-picker-use-current')?.click();
                 }
             }, 120);
         };
@@ -4382,6 +4773,16 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 }
             });
 
+            // Quick Precision Pin Picker directly from Tab 1 (Approach 2: GPS + Satellite Crosshair <= 1m)
+            document.getElementById('btn-scan-open-gps-picker')?.addEventListener('click', () => {
+                if (!selectedMeter) {
+                    showToast('กรุณาเลือกรหัสมิเตอร์ก่อนเปิดหน้าปักหมุดละเอียด', 'warning');
+                    document.getElementById('scan-meter-search')?.focus();
+                    return;
+                }
+                window.openGpsPickerForCode(selectedMeter.code, { autoLocateIfEmpty: true });
+            });
+
             // Camera, Gallery & Simulate Photo
             document.getElementById('btn-open-camera')?.addEventListener('click', () => {
                 // อุ่นเครื่องจับพิกัดตั้งแต่ตอนกดเปิดกล้องหน้าตู้มิเตอร์
@@ -4487,6 +4888,55 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             });
             document.getElementById('btn-open-drive-map')?.addEventListener('click', () => document.getElementById('modal-drive-map')?.classList.remove('hidden'));
             document.getElementById('btn-close-drive-map')?.addEventListener('click', () => document.getElementById('modal-drive-map')?.classList.add('hidden'));
+            // GeoJSON Building Footprints / LTAX Overlay upload (persisted in IndexedDB)
+            document.getElementById('input-local-geojson')?.addEventListener('change', async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    const parsed = JSON.parse(text);
+                    if (!parsed || (parsed.type !== 'FeatureCollection' && parsed.type !== 'Feature' && !parsed.coordinates)) {
+                        throw new Error('รูปแบบไฟล์ไม่ใช่ GeoJSON ที่ถูกต้อง');
+                    }
+                    const count = parsed.type === 'FeatureCollection'
+                        ? (parsed.features?.length || 0)
+                        : 1;
+                    savedGeoJsonAsset = { name: file.name, data: parsed, featureCount: count };
+                    await saveMapAssetToDb('geojson_overlay', savedGeoJsonAsset);
+                    if (!mainMap) initMainMap();
+                    applySavedOverlaysToAllMaps();
+                    if (mainMap && mainGeoJsonOverlayLayer) {
+                        const b = mainGeoJsonOverlayLayer.getBounds();
+                        if (b && b.isValid()) mainMap.fitBounds(b, { maxZoom: 18 });
+                    }
+                    document.getElementById('modal-drive-map')?.classList.add('hidden');
+                    showToast(`ซ้อนผัง GeoJSON (${count} รายการ) เรียบร้อย — แสดงทั้งแผนที่หลักและหน้าปักหมุด`, 'success');
+                } catch (err) {
+                    showToast('เปิดไฟล์ GeoJSON ไม่สำเร็จ: ' + err.message, 'error');
+                } finally {
+                    e.target.value = '';
+                }
+            });
+            document.getElementById('btn-clear-geojson')?.addEventListener('click', async () => {
+                savedGeoJsonAsset = null;
+                await deleteMapAssetFromDb('geojson_overlay');
+                applySavedOverlaysToAllMaps();
+                if (!savedOverlayImageAsset) {
+                    document.getElementById('drive-map-status-text').textContent = 'แสดงภาพบ้านเรือน + เส้นถนน + ชื่อสถานที่ (แตะสลับโหมดแผนที่ได้)';
+                }
+                showToast('ล้างชั้นผังอาคาร GeoJSON แล้ว', 'info');
+            });
+
+            // Drone Orthophoto / Georeferenced Image Overlay upload (persisted in IndexedDB)
+            document.getElementById('input-map-image-opacity')?.addEventListener('input', async (e) => {
+                const op = Number(e.target.value) || 0.88;
+                if (savedOverlayImageAsset) {
+                    savedOverlayImageAsset.opacity = op;
+                    if (cachedMapOverlayLayer) cachedMapOverlayLayer.setOpacity(op);
+                    if (pickerImageOverlayLayer) pickerImageOverlayLayer.setOpacity(op);
+                    await saveMapAssetToDb('image_overlay', savedOverlayImageAsset);
+                }
+            });
             document.getElementById('input-local-map-image')?.addEventListener('change', (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
@@ -4494,38 +4944,43 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     [Number(document.getElementById('input-map-south').value) || DONTRO_BOUNDS.south, Number(document.getElementById('input-map-west').value) || DONTRO_BOUNDS.west],
                     [Number(document.getElementById('input-map-north').value) || DONTRO_BOUNDS.north, Number(document.getElementById('input-map-east').value) || DONTRO_BOUNDS.east]
                 ];
-                if (!mainMap) initMainMap();
-                const objUrl = URL.createObjectURL(file);
-                if (cachedMapOverlayLayer) mainMap.removeLayer(cachedMapOverlayLayer);
-                cachedMapOverlayLayer = L.imageOverlay(objUrl, bounds, { opacity: 0.85 }).addTo(mainMap);
-                document.getElementById('drive-map-status-text').textContent = `กำลังซ้อนภาพแผนที่: ${file.name}`;
-                document.getElementById('modal-drive-map')?.classList.add('hidden');
-                showToast('ซ้อนภาพแผนที่เรียบร้อย', 'success');
+                const opacity = Number(document.getElementById('input-map-image-opacity')?.value) || 0.88;
+                const reader = new FileReader();
+                reader.onload = async (ev) => {
+                    savedOverlayImageAsset = { name: file.name, dataUrl: ev.target.result, bounds, opacity };
+                    await saveMapAssetToDb('image_overlay', savedOverlayImageAsset);
+                    if (!mainMap) initMainMap();
+                    applySavedOverlaysToAllMaps();
+                    document.getElementById('modal-drive-map')?.classList.add('hidden');
+                    showToast(`ซ้อนภาพโดรน "${file.name}" เรียบร้อย — แสดงทั้งแผนที่หลักและหน้าปักหมุด`, 'success');
+                };
+                reader.readAsDataURL(file);
                 e.target.value = '';
             });
-            document.getElementById('btn-clear-cached-map')?.addEventListener('click', () => {
-                if (mainMap && cachedMapOverlayLayer) {
-                    mainMap.removeLayer(cachedMapOverlayLayer);
-                    cachedMapOverlayLayer = null;
+            document.getElementById('btn-clear-cached-map')?.addEventListener('click', async () => {
+                savedOverlayImageAsset = null;
+                await deleteMapAssetFromDb('image_overlay');
+                applySavedOverlaysToAllMaps();
+                if (!savedGeoJsonAsset) {
+                    document.getElementById('drive-map-status-text').textContent = 'แสดงภาพบ้านเรือน + เส้นถนน + ชื่อสถานที่ (แตะสลับโหมดแผนที่ได้)';
                 }
-                document.getElementById('drive-map-status-text').textContent = 'แสดงภาพบ้านเรือน + เส้นถนน + ชื่อสถานที่ (แตะสลับโหมดแผนที่ได้)';
                 document.getElementById('modal-drive-map')?.classList.add('hidden');
-                showToast('ล้างภาพแผนที่ซ้อนทับแล้ว', 'info');
+                showToast('ล้างภาพโดรน / แผนที่ซ้อนทับแล้ว', 'info');
             });
 
-            // GPS Picker Modal
+            // GPS Picker Modal (Center-Crosshair Reticle Mode)
             document.getElementById('btn-close-gps-picker')?.addEventListener('click', () => document.getElementById('modal-gps-picker')?.classList.add('hidden'));
             document.getElementById('btn-gps-picker-cancel')?.addEventListener('click', () => document.getElementById('modal-gps-picker')?.classList.add('hidden'));
 
             const syncPickerInputsToMap = () => {
                 const lat = Number(document.getElementById('gps-picker-lat')?.value);
                 const lng = Number(document.getElementById('gps-picker-lng')?.value);
-                if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && gpsPickerMap && gpsPickerMarker) {
-                    gpsPickerMarker.setLatLng([lat, lng]);
-                    gpsPickerMap.panTo([lat, lng]);
+                if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && gpsPickerMap) {
+                    gpsPickerProgrammaticMove = true;
+                    gpsPickerMap.setView([lat, lng], Math.max(gpsPickerMap.getZoom(), 19));
                     gpsPickerCurrentAccuracy = 1;
-                    if (gpsPickerAccuracyCircle) { gpsPickerMap.removeLayer(gpsPickerAccuracyCircle); gpsPickerAccuracyCircle = null; }
-                    updateGpsPickerAccuracyUI(1, 'กำหนดค่าพิกัดด้วยตนเอง');
+                    updatePickerOffsetLine({ lat, lng });
+                    updateGpsPickerAccuracyUI(1, 'กำหนดค่าพิกัดด้วยตนเองแล้ว');
                 }
             };
             document.getElementById('gps-picker-lat')?.addEventListener('change', syncPickerInputsToMap);
@@ -4534,30 +4989,24 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('btn-gps-picker-use-current')?.addEventListener('click', async () => {
                 const btn = document.getElementById('btn-gps-picker-use-current');
                 if (btn) btn.disabled = true;
-                updateGpsPickerAccuracyUI(null, 'กำลังจับสัญญาณดาวเทียม (กรุณายืนนิ่งใกล้ตู้มิเตอร์)...');
+                updateGpsPickerAccuracyUI(null, 'กำลังจับสัญญาณดาวเทียม (กรุณายืนนิ่งหน้าบ้าน 2-5 วินาที)...');
 
                 const renderPickerFix = (fix, isFinal) => {
                     document.getElementById('gps-picker-lat').value = fix.lat.toFixed(6);
                     document.getElementById('gps-picker-lng').value = fix.lng.toFixed(6);
                     gpsPickerCurrentAccuracy = fix.accuracy;
-                    if (gpsPickerMap && gpsPickerMarker) {
-                        gpsPickerMap.setView([fix.lat, fix.lng], fix.accuracy <= 20 ? 19 : 17);
-                        gpsPickerMarker.setLatLng([fix.lat, fix.lng]);
-                        if (gpsPickerAccuracyCircle) gpsPickerMap.removeLayer(gpsPickerAccuracyCircle);
-                        gpsPickerAccuracyCircle = L.circle([fix.lat, fix.lng], {
-                            radius: fix.accuracy,
-                            color: fix.accuracy <= 10 ? '#059669' : (fix.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M ? '#d97706' : '#e11d48'),
-                            weight: 1.5,
-                            fillColor: fix.accuracy <= 10 ? '#34d399' : (fix.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M ? '#fbbf24' : '#fb7185'),
-                            fillOpacity: 0.2
-                        }).addTo(gpsPickerMap);
+                    gpsPickerMobileFix = { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy };
+                    if (gpsPickerMap) {
+                        gpsPickerProgrammaticMove = true;
+                        gpsPickerMap.setView([fix.lat, fix.lng], fix.accuracy <= 25 ? 20 : 18);
+                        drawPickerMobileReference(fix);
                     }
                     const outNote = fix.withinBounds ? '' : ' • นอกเขต ทต.ดอนตรอ';
                     updateGpsPickerAccuracyUI(
                         fix.accuracy,
                         isFinal
-                            ? `ล็อกพิกัดเสร็จสิ้น (เฉลี่ย ${fix.samples} ตัวอย่าง${outNote}) — ลากหมุดปรับละเอียดได้`
-                            : `กำลังปรับความแม่นยำ... (${fix.samples} ตัวอย่าง${outNote})`
+                            ? `ซูมเข้าหน้าบ้านแล้ว (±${Math.round(fix.accuracy)} ม.${outNote}) — เลื่อนเป้าสีแดงให้ตรงจุดติดตั้งมิเตอร์แล้วกดยืนยัน`
+                            : `กำลังปรับสัญญาณ GPS... (${fix.samples} ตัวอย่าง${outNote})`
                     );
                 };
 
@@ -4568,12 +5017,12 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 });
                 if (btn) btn.disabled = false;
                 if (!pos) {
-                    updateGpsPickerAccuracyUI(null, 'ไม่สามารถดึงพิกัด GPS ได้ กรุณาอนุญาตสิทธิ์ตำแหน่งที่ตั้ง');
+                    updateGpsPickerAccuracyUI(null, 'ไม่สามารถดึงพิกัด GPS ได้ — สามารถซูมและเลื่อนแผนที่ปักหมุดเองได้ทันที');
                     showToast('ไม่สามารถดึงพิกัด GPS ได้', 'warning');
                     return;
                 }
                 renderPickerFix(pos, true);
-                showToast(`จับพิกัดได้ ±${Math.round(pos.accuracy)} ม. (${pos.samples} ตัวอย่าง)`, pos.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M ? 'success' : 'warning');
+                showToast(`ซูมมาที่ตำแหน่งคุณ (±${Math.round(pos.accuracy)} ม.) เลื่อนเป้าสีแดงให้ตรงตู้มิเตอร์ได้เลย`, pos.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M ? 'success' : 'warning');
             });
 
             document.getElementById('btn-gps-picker-save')?.addEventListener('click', async () => {
@@ -4588,16 +5037,39 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     target.lat = Number(lat.toFixed(6));
                     target.lng = Number(lng.toFixed(6));
                     target.gpsAccuracy = gpsPickerCurrentAccuracy !== null ? Number(gpsPickerCurrentAccuracy) : 1;
+                    if (selectedMeter && selectedMeter.code === target.code) {
+                        selectedMeter.lat = target.lat;
+                        selectedMeter.lng = target.lng;
+                        selectedMeter.gpsAccuracy = target.gpsAccuracy;
+                        updateScanGpsStatusUI('locked', {
+                            lat: target.lat,
+                            lng: target.lng,
+                            accuracy: target.gpsAccuracy,
+                            samples: 1,
+                            withinBounds: isWithinServiceBounds(target.lat, target.lng),
+                            timestamp: Date.now()
+                        });
+                    }
                     saveMetersLocal();
                     refreshAllViews();
-                    if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
-                        fetchWithTimeout(appsScriptUrl, {
-                            method: 'POST',
-                            body: JSON.stringify({ action: 'update_gps', ...target, gpsSheetName })
-                        }, 12000).catch(() => {});
-                    }
+
+                    const gpsPayload = { action: 'update_gps', ...target, gpsSheetName };
                     const accTxt = formatGpsAccuracyLabel(target.gpsAccuracy);
-                    showToast(`อัปเดตพิกัดมิเตอร์ ${target.code} (${accTxt || 'บันทึกแล้ว'}) เรียบร้อย`, 'success');
+                    if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                        try {
+                            const res = await fetchWithTimeout(appsScriptUrl, {
+                                method: 'POST',
+                                body: JSON.stringify(gpsPayload)
+                            }, 12000);
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            showToast(`บันทึกพิกัดมิเตอร์ ${target.code} (${accTxt || '≤ 1 ม.'}) ขึ้นชีตเรียบร้อย`, 'success');
+                        } catch (_) {
+                            await enqueueOfflinePayload(gpsPayload);
+                            showToast(`บันทึกพิกัด ${target.code} ในเครื่องแล้ว (เก็บเข้าคิวออฟไลน์รอส่งขึ้นชีต)`, 'warning');
+                        }
+                    } else {
+                        showToast(`อัปเดตพิกัดมิเตอร์ ${target.code} (${accTxt || '≤ 1 ม.'}) ในเครื่องเรียบร้อย`, 'success');
+                    }
                 }
                 document.getElementById('modal-gps-picker')?.classList.add('hidden');
             });
@@ -4789,6 +5261,18 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 bindAllEvents();
                 setupPreviewGestures();
                 colabQueue = await loadOfflineQueueFromDb();
+                savedGeoJsonAsset = await loadMapAssetFromDb('geojson_overlay');
+                savedOverlayImageAsset = await loadMapAssetFromDb('image_overlay');
+                updateOverlayStatusBadgesUI();
+                if (savedOverlayImageAsset?.bounds) {
+                    document.getElementById('input-map-south').value = savedOverlayImageAsset.bounds[0][0];
+                    document.getElementById('input-map-west').value = savedOverlayImageAsset.bounds[0][1];
+                    document.getElementById('input-map-north').value = savedOverlayImageAsset.bounds[1][0];
+                    document.getElementById('input-map-east').value = savedOverlayImageAsset.bounds[1][1];
+                    if (savedOverlayImageAsset.opacity) {
+                        document.getElementById('input-map-image-opacity').value = savedOverlayImageAsset.opacity;
+                    }
+                }
                 refreshAllViews();
                 if (window.lucide) lucide.createIcons();
                 window.syncFromGoogleSheets(false);
