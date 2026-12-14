@@ -513,16 +513,11 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div>
                         <button type="button" id="btn-confirm-save"
-                            class="py-3.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-xs sm:text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
-                            <i data-lucide="check-circle-2" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
+                            class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                            <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
                             <span>ยืนยันข้อมูล</span>
-                        </button>
-                        <button type="button" id="btn-confirm-save-next"
-                            class="py-3.5 px-3 rounded-2xl premium-gradient text-white font-display font-bold text-xs sm:text-sm shadow-lg shadow-sky-600/25 flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
-                            <i data-lucide="arrow-right-circle" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
-                            <span>บันทึก &amp; หลังถัดไป</span>
                         </button>
                     </div>
                 </div>
@@ -3424,7 +3419,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
-        // ==================== SAVE READING & SAVE + NEXT ====================
+        // ==================== SAVE READING ====================
         function clearCapturedPhotoState() {
             currentPhotoBase64 = '';
             currentPhotoAiBase64 = '';
@@ -3439,7 +3434,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('ai-slots-preview')?.classList.add('hidden');
         }
 
-        async function handleConfirmSave(advanceToNext = false) {
+        async function handleConfirmSave() {
             if (!selectedMeter) {
                 showToast('กรุณาเลือกรหัสมิเตอร์หรือชื่อผู้ใช้น้ำก่อนบันทึก', 'warning');
                 document.getElementById('scan-meter-search')?.focus();
@@ -3579,25 +3574,6 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
             clearCapturedPhotoState();
             refreshAllViews();
-
-            if (advanceToNext) {
-                advanceToNextPendingMeter(savedCode, savedZone);
-            }
-        }
-
-        function advanceToNextPendingMeter(justSavedCode, sameZone) {
-            const isPending = (m) => !isFieldIssueStatus(m.fieldStatus) && (m.currReading === null || m.currReading === '') && m.code !== justSavedCode;
-            const nextMeter =
-                metersData.find(m => m.zone === sameZone && isPending(m)) ||
-                metersData.find(m => isPending(m));
-
-            if (nextMeter) {
-                selectMeterForScan(nextMeter);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                showToast(`เลื่อนไปยังหลังถัดไป: ${nextMeter.code} (${nextMeter.owner})`, 'info');
-            } else {
-                showToast('จดมิเตอร์ครบทุกหลังในรายการแล้ว!', 'success');
-            }
         }
 
         async function retrySyncColabQueue() {
@@ -4840,9 +4816,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 currentFieldNote = e.target.value;
             });
 
-            // Confirm Save & Save+Next
-            document.getElementById('btn-confirm-save')?.addEventListener('click', () => handleConfirmSave(false));
-            document.getElementById('btn-confirm-save-next')?.addEventListener('click', () => handleConfirmSave(true));
+            // Confirm Save
+            document.getElementById('btn-confirm-save')?.addEventListener('click', () => handleConfirmSave());
 
             // Tab 2: DB Filters & Actions
             document.getElementById('db-search')?.addEventListener('input', renderDbList);
