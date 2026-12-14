@@ -689,7 +689,10 @@
                         </h2>
                         <p id="drive-map-status-text" class="text-[11px] text-slate-500">แสดงภาพบ้านเรือน + เส้นถนน + ชื่อสถานที่ (แตะสลับโหมดแผนที่ได้)</p>
                     </div>
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" id="btn-fit-map-pins" title="ซูมไปยังหมุดมิเตอร์ทั้งหมดบนแผนที่" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-display font-semibold flex items-center gap-1 active:scale-95 transition">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> รวมหมุด
+                        </button>
                         <button type="button" id="btn-locate-me" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-display font-semibold flex items-center gap-1 active:scale-95 transition">
                             <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> ตำแหน่งฉัน
                         </button>
@@ -1445,16 +1448,45 @@ function findHeaderRowIndex_(displayRows) {
   return bestScore >= 2 ? bestIdx : 0;
 }
 
-function parseGpsFromCells_(latRaw, lngRaw) {
-  const latStr = String(latRaw || '').trim();
-  const lngStr = String(lngRaw || '').trim();
-  if (latStr && !lngStr) {
-    const m = latStr.match(/(-?\\d+\\.\\d+)\\s*[,\\s]\\s*(-?\\d+\\.\\d+)/);
-    if (m) return { lat: Number(m[1]), lng: Number(m[2]) };
+function parseGpsFromCells_(latRaw, lngRaw, urlRaw) {
+  const latStr = String(latRaw || '').replace(/,/g, ' ').trim();
+  const lngStr = String(lngRaw || '').replace(/,/g, ' ').trim();
+  const urlStr = String(urlRaw || '').trim();
+  let lat = null;
+  let lng = null;
+
+  const numA = latStr !== '' && !isNaN(Number(latStr)) ? Number(latStr) : null;
+  const numB = lngStr !== '' && !isNaN(Number(lngStr)) ? Number(lngStr) : null;
+  if (numA !== null && numB !== null) {
+    lat = numA;
+    lng = numB;
+  } else {
+    const combined = [String(latRaw || ''), String(lngRaw || ''), urlStr].join(' ');
+    const patterns = [
+      /[?&](?:q|ll|query|destination)=\\s*(-?\\d+\\.\\d+)\\s*,\\s*(-?\\d+\\.\\d+)/i,
+      /@(-?\\d+\\.\\d+)\\s*,\\s*(-?\\d+\\.\\d+)/,
+      /!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/,
+      /(-?\\d+\\.\\d+)\\s*[,\\s]\\s*(-?\\d+\\.\\d+)/
+    ];
+    for (let i = 0; i < patterns.length; i++) {
+      const m = combined.match(patterns[i]);
+      if (m) {
+        lat = Number(m[1]);
+        lng = Number(m[2]);
+        break;
+      }
+    }
   }
-  const latNum = latStr !== '' && !isNaN(Number(latStr)) ? Number(latStr) : null;
-  const lngNum = lngStr !== '' && !isNaN(Number(lngStr)) ? Number(lngStr) : null;
-  return { lat: latNum, lng: lngNum };
+
+  if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) return { lat: null, lng: null };
+  // สลับค่าให้อัตโนมัติหากกรอกลองจิจูด (97-106) ไว้ช่องละติจูด (5-21)
+  if (lat >= 97 && lat <= 106 && lng >= 5 && lng <= 21) {
+    const tmp = lat; lat = lng; lng = tmp;
+  }
+  if ((lat === 0 && lng === 0) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return { lat: null, lng: null };
+  }
+  return { lat: lat, lng: lng };
 }
 
 function buildJsonResponse_(obj, callbackName) {
@@ -1496,8 +1528,10 @@ function doGet(e) {
     const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
     const idxLat = detectColIdx_(headers, ['ละติจูด', 'พิกัด', 'lat', 'gps'], -1);
     const idxLng = detectColIdx_(headers, ['ลองจิจูด', 'lng', 'lon'], -1);
+    const idxMapUrl = detectColIdx_(headers, ['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], -1);
 
-    const gpsMap = loadGpsLookup_(ss);
+    const requestedGpsSheet = e && e.parameter && e.parameter.gpsSheet ? String(e.parameter.gpsSheet).trim() : '';
+    const gpsMap = loadGpsLookup_(ss, requestedGpsSheet);
     const data = [];
 
     for (let i = headerRowIdx + 1; i < rows.length; i++) {
@@ -1509,7 +1543,13 @@ function doGet(e) {
 
       const savedGps = gpsMap[normalizeMeterCode_(code)] || gpsMap[code] || {};
       const currRaw = idxCurr >= 0 ? String(d[idxCurr] || r[idxCurr] || '').replace(/,/g, '').trim() : '';
-      const parsedGps = (idxLat >= 0) ? parseGpsFromCells_(d[idxLat] || r[idxLat], idxLng >= 0 ? (d[idxLng] || r[idxLng]) : '') : { lat: null, lng: null };
+      const parsedGps = (idxLat >= 0 || idxMapUrl >= 0)
+        ? parseGpsFromCells_(
+            idxLat >= 0 ? (d[idxLat] || r[idxLat]) : '',
+            idxLng >= 0 ? (d[idxLng] || r[idxLng]) : '',
+            idxMapUrl >= 0 ? (d[idxMapUrl] || r[idxMapUrl]) : ''
+          )
+        : { lat: null, lng: null };
 
       data.push({
         zone: idxZone >= 0 ? String(d[idxZone] || r[idxZone] || '').trim() : '',
@@ -1673,17 +1713,45 @@ function getOrCreateFolder_(folderName) {
   return folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
 }
 
-function loadGpsLookup_(ss) {
-  const sheet = ss.getSheetByName(SHEET_GPS_DB);
+function loadGpsLookup_(ss, preferredSheetName) {
+  let sheet = (preferredSheetName && ss.getSheetByName(preferredSheetName))
+    || ss.getSheetByName(SHEET_GPS_DB);
+  if (!sheet) {
+    const all = ss.getSheets();
+    for (let s = 0; s < all.length; s++) {
+      const n = String(all[s].getName() || '').toLowerCase();
+      if (n.indexOf('google_map') !== -1 || n.indexOf('gps') !== -1 || n.indexOf('พิกัด') !== -1) {
+        sheet = all[s];
+        break;
+      }
+    }
+  }
   if (!sheet) return {};
   const rows = sheet.getDataRange().getDisplayValues();
+  if (!rows || rows.length <= 1) return {};
+
+  const headerRowIdx = findHeaderRowIndex_(rows);
+  const headers = rows[headerRowIdx] || [];
+  const idxCode = detectColIdx_(headers, ['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'รหัส', 'มิเตอร์', 'code', 'meter'], 0);
+  const idxLat = detectColIdx_(headers, ['ละติจูด', 'พิกัด', 'lat', 'gps'], 4);
+  const idxLng = detectColIdx_(headers, ['ลองจิจูด', 'lng', 'lon'], 5);
+  const idxUrl = detectColIdx_(headers, ['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], 6);
+  const idxAcc = detectColIdx_(headers, ['ความแม่นยำ', 'accuracy', 'acc'], 8);
+
   const map = {};
-  for (let i = 1; i < rows.length; i++) {
-    const code = String(rows[i][0] || '').trim();
-    if (code && rows[i][4] && rows[i][5]) {
-      const accRaw = String(rows[i][8] || '').trim();
+  for (let i = headerRowIdx + 1; i < rows.length; i++) {
+    const row = rows[i] || [];
+    const code = idxCode >= 0 ? String(row[idxCode] || '').trim() : '';
+    if (!code) continue;
+    const parsed = parseGpsFromCells_(
+      idxLat >= 0 ? row[idxLat] : '',
+      idxLng >= 0 ? row[idxLng] : '',
+      idxUrl >= 0 ? row[idxUrl] : ''
+    );
+    if (parsed.lat !== null && parsed.lng !== null) {
+      const accRaw = idxAcc >= 0 ? String(row[idxAcc] || '').replace(/[^0-9.]/g, '').trim() : '';
       const accNum = accRaw !== '' && !isNaN(Number(accRaw)) ? Number(accRaw) : null;
-      const coords = { lat: Number(rows[i][4]), lng: Number(rows[i][5]), gpsAccuracy: accNum };
+      const coords = { lat: parsed.lat, lng: parsed.lng, gpsAccuracy: accNum };
       map[code] = coords;
       map[normalizeMeterCode_(code)] = coords;
     }
@@ -1796,6 +1864,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let googleMapsLoadPromise = null;
         let preferredMapMode = 'satHybrid'; // 'satHybrid' | 'esriStreet' | 'osm' | 'satOnly' | 'googleHybrid' | 'googleRoad'
         let mainMap = null;
+        let pendingAutoFitMapBounds = true;
         let mainMapBaseLayers = null;
         let mainMapActiveBaseKey = 'satHybrid';
         let mainMapLayerControl = null;
@@ -1829,6 +1898,57 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+
+        function normalizeMeterCode(code) {
+            const s = String(code ?? '').trim();
+            const digits = s.replace(/\D/g, '');
+            return (digits || s).replace(/^0+/, '') || '0';
+        }
+
+        function parseFlexibleLatLng(latRaw, lngRaw = '', urlRaw = '') {
+            const latStr = String(latRaw ?? '').replace(/,/g, ' ').trim();
+            const lngStr = String(lngRaw ?? '').replace(/,/g, ' ').trim();
+            const urlStr = String(urlRaw ?? '').trim();
+            let lat = null;
+            let lng = null;
+
+            const numA = latStr !== '' && !isNaN(Number(latStr)) ? Number(latStr) : null;
+            const numB = lngStr !== '' && !isNaN(Number(lngStr)) ? Number(lngStr) : null;
+            if (numA !== null && numB !== null) {
+                lat = numA;
+                lng = numB;
+            } else {
+                const combined = `${latRaw ?? ''} ${lngRaw ?? ''} ${urlStr}`;
+                const patterns = [
+                    /[?&](?:q|ll|query|destination)=\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/i,
+                    /@(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/,
+                    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+                    /(-?\d+\.\d+)\s*[,\s]\s*(-?\d+\.\d+)/
+                ];
+                for (const re of patterns) {
+                    const m = combined.match(re);
+                    if (m) {
+                        lat = Number(m[1]);
+                        lng = Number(m[2]);
+                        break;
+                    }
+                }
+            }
+
+            if (lat === null || lng === null || !isFinite(lat) || !isFinite(lng)) {
+                return { lat: null, lng: null };
+            }
+            // สลับให้อัตโนมัติกรณีกรอกลองจิจูด (97-106) ไว้ในช่องละติจูด (5-21)
+            if (lat >= 97 && lat <= 106 && lng >= 5 && lng <= 21) {
+                const tmp = lat;
+                lat = lng;
+                lng = tmp;
+            }
+            if ((lat === 0 && lng === 0) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+                return { lat: null, lng: null };
+            }
+            return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
         }
 
         function showToast(message, type = 'info') {
@@ -4071,16 +4191,62 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
-        function renderMapMarkers() {
+        function getFilteredMapPinCoords() {
+            const zoneF = document.getElementById('map-zone-filter')?.value || 'all';
+            const statusF = document.getElementById('map-status-filter')?.value || 'all';
+            const coords = [];
+            metersData.forEach(m => {
+                const parsed = parseFlexibleLatLng(m.lat, m.lng);
+                if (parsed.lat === null || parsed.lng === null) return;
+                if (zoneF !== 'all' && m.zone !== zoneF) return;
+                const isIssue = isFieldIssueStatus(m.fieldStatus);
+                const isRec = (m.currReading !== null && m.currReading !== '') && !isIssue;
+                if (statusF === 'recorded' && !isRec) return;
+                if (statusF === 'pending' && (isRec || isIssue)) return;
+                if (statusF === 'issue' && !isIssue) return;
+                coords.push([parsed.lat, parsed.lng]);
+            });
+            return coords;
+        }
+
+        function fitMapToVisiblePins(showFeedback = false) {
+            if (!mainMap) return;
+            const coords = getFilteredMapPinCoords();
+            if (coords.length === 0) {
+                if (showFeedback) {
+                    showToast('ยังไม่พบมิเตอร์ที่มีพิกัด GPS ตามตัวกรองที่เลือก', 'warning');
+                }
+                return;
+            }
+            if (coords.length === 1) {
+                mainMap.setView(coords[0], 18);
+            } else {
+                const bounds = L.latLngBounds(coords);
+                if (bounds.isValid()) {
+                    mainMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 18 });
+                }
+            }
+            pendingAutoFitMapBounds = false;
+            if (showFeedback) {
+                showToast(`ซูมแสดงพิกัดมิเตอร์ทั้งหมด ${coords.length} จุดแล้ว`, 'info');
+            }
+        }
+
+        function renderMapMarkers(autoFit = false) {
             if (!mainMap || !mainMapMarkersLayer) return;
             mainMapMarkersLayer.clearLayers();
 
             const zoneF = document.getElementById('map-zone-filter')?.value || 'all';
             const statusF = document.getElementById('map-status-filter')?.value || 'all';
 
+            let totalWithGps = 0;
             let count = 0;
+            const visibleCoords = [];
+
             metersData.forEach(m => {
-                if (!m.lat || !m.lng || isNaN(Number(m.lat)) || isNaN(Number(m.lng))) return;
+                const parsed = parseFlexibleLatLng(m.lat, m.lng);
+                if (parsed.lat === null || parsed.lng === null) return;
+                totalWithGps++;
                 if (zoneF !== 'all' && m.zone !== zoneF) return;
 
                 const isIssue = isFieldIssueStatus(m.fieldStatus);
@@ -4090,6 +4256,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 if (statusF === 'issue' && !isIssue) return;
 
                 count++;
+                visibleCoords.push([parsed.lat, parsed.lng]);
                 const badgeClass = isIssue ? 'status-issue' : (isRec ? 'status-recorded' : 'status-pending');
                 const statusLabel = isIssue ? (m.fieldStatus || 'ติดปัญหา') : (isRec ? 'จดแล้ว' : 'รอจด');
                 const statusColor = isIssue ? 'text-orange-600' : (isRec ? 'text-emerald-600' : 'text-amber-600');
@@ -4117,7 +4284,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         <div class="grid grid-cols-2 gap-1.5 pt-1">
                             <button type="button" onclick="window.jumpToScanMeter('${escapeHtml(m.code)}')"
                                 class="py-1.5 px-2 rounded-lg bg-sky-600 text-white text-xs font-bold text-center">จดมิเตอร์นี้</button>
-                            <a href="https://www.google.com/maps?q=${m.lat},${m.lng}" target="_blank" rel="noopener"
+                            <a href="https://www.google.com/maps?q=${parsed.lat},${parsed.lng}" target="_blank" rel="noopener"
                                 class="leaflet-nav-btn py-1.5 px-2 rounded-lg bg-emerald-600 text-white text-xs font-bold text-center">นำทาง Maps</a>
                         </div>
                         ${(isAdminMode || allowReaderGpsEdit) ? `<button type="button" onclick="window.openGpsPickerForCode('${escapeHtml(m.code)}')"
@@ -4126,13 +4293,30 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         </button>` : ''}
                     </div>`;
 
-                L.marker([Number(m.lat), Number(m.lng)], { icon })
+                L.marker([parsed.lat, parsed.lng], { icon })
                     .bindPopup(popupHtml)
                     .addTo(mainMapMarkersLayer);
             });
 
             const countEl = document.getElementById('map-pin-count');
-            if (countEl) countEl.textContent = `แสดง ${count} จุด`;
+            if (countEl) {
+                countEl.textContent = `แสดง ${count.toLocaleString()} จุด (มีพิกัด ${totalWithGps.toLocaleString()}/${metersData.length.toLocaleString()} หลัง)`;
+            }
+
+            if ((autoFit || pendingAutoFitMapBounds) && visibleCoords.length > 0) {
+                const tabMapEl = document.getElementById('tab-map');
+                if (tabMapEl && !tabMapEl.classList.contains('hidden')) {
+                    if (visibleCoords.length === 1) {
+                        mainMap.setView(visibleCoords[0], 18);
+                    } else {
+                        const bounds = L.latLngBounds(visibleCoords);
+                        if (bounds.isValid()) {
+                            mainMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 18 });
+                        }
+                    }
+                    pendingAutoFitMapBounds = false;
+                }
+            }
         }
 
         function updateGpsPickerAccuracyUI(acc, message = '') {
@@ -4393,6 +4577,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             const iAddr = findCol(['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
             const iLat = findCol(['ละติจูด', 'พิกัด', 'lat', 'gps'], -1);
             const iLng = findCol(['ลองจิจูด', 'lng', 'lon'], -1);
+            const iMapUrl = findCol(['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], -1);
+            const iAcc = findCol(['ความแม่นยำ', 'accuracy', 'acc'], -1);
 
             const parsed = [];
             for (let r = startIdx; r < matrix.length; r++) {
@@ -4401,19 +4587,15 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 const owner = iOwner >= 0 ? String(row[iOwner] ?? '').trim() : '';
                 if (!code && !owner) continue;
 
-                let lat = null;
-                let lng = null;
-                if (iLat >= 0) {
-                    const latStr = String(row[iLat] ?? '').trim();
-                    const lngStr = iLng >= 0 ? String(row[iLng] ?? '').trim() : '';
-                    if (latStr && !lngStr) {
-                        const m = latStr.match(/(-?\d+\.\d+)\s*[,\s]\s*(-?\d+\.\d+)/);
-                        if (m) { lat = Number(m[1]); lng = Number(m[2]); }
-                    } else {
-                        if (latStr !== '' && !isNaN(Number(latStr))) lat = Number(latStr);
-                        if (lngStr !== '' && !isNaN(Number(lngStr))) lng = Number(lngStr);
-                    }
-                }
+                const parsedGps = (iLat >= 0 || iMapUrl >= 0)
+                    ? parseFlexibleLatLng(
+                        iLat >= 0 ? row[iLat] : '',
+                        iLng >= 0 ? row[iLng] : '',
+                        iMapUrl >= 0 ? row[iMapUrl] : ''
+                    )
+                    : { lat: null, lng: null };
+                const accRaw = iAcc >= 0 ? String(row[iAcc] ?? '').replace(/[^0-9.]/g, '').trim() : '';
+                const accNum = accRaw !== '' && !isNaN(Number(accRaw)) ? Number(accRaw) : null;
 
                 const prevNum = iPrev >= 0 ? (Number(String(row[iPrev] ?? '0').replace(/,/g, '')) || 0) : 0;
                 const currStr = iCurr >= 0 ? String(row[iCurr] ?? '').replace(/,/g, '').trim() : '';
@@ -4428,8 +4610,9 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     currReading: currNum,
                     photoFileName: iPhotoName >= 0 ? String(row[iPhotoName] ?? '').trim() : '',
                     driveFileId: iDriveFileId >= 0 ? String(row[iDriveFileId] ?? '').trim() : '',
-                    lat,
-                    lng,
+                    lat: parsedGps.lat,
+                    lng: parsedGps.lng,
+                    gpsAccuracy: accNum,
                     fieldStatus: 'ปกติ',
                     fieldNote: ''
                 });
@@ -4509,56 +4692,181 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             });
         }
 
+        function parseGpsLookupMatrix(matrix) {
+            const map = new Map();
+            if (!Array.isArray(matrix) || matrix.length <= 1) return map;
+
+            const maxScan = Math.min(matrix.length, 10);
+            const clues = ['รหัส', 'มิเตอร์', 'ละติจูด', 'ลองจิจูด', 'พิกัด', 'google_maps', 'lat', 'lng', 'gps', 'code'];
+            let bestRow = 0;
+            let bestScore = -1;
+            for (let r = 0; r < maxScan; r++) {
+                const row = matrix[r] || [];
+                let score = 0;
+                for (let c = 0; c < row.length; c++) {
+                    const cell = String(row[c] ?? '').trim().toLowerCase();
+                    if (cell && clues.some(k => cell.includes(k))) score++;
+                }
+                if (score > bestScore) { bestScore = score; bestRow = r; }
+            }
+            const hasHeader = bestScore >= 2;
+            const headers = hasHeader ? (matrix[bestRow] || []).map(v => String(v ?? '').trim().toLowerCase()) : [];
+            const startIdx = hasHeader ? bestRow + 1 : 0;
+
+            const findCol = (keywords, fallback) => {
+                for (let i = 0; i < headers.length; i++) {
+                    if (headers[i] && keywords.some(k => headers[i].includes(k))) return i;
+                }
+                return fallback;
+            };
+
+            const iCode = findCol(['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'รหัส', 'มิเตอร์', 'code', 'meter'], 0);
+            const iLat = findCol(['ละติจูด', 'พิกัด', 'lat', 'gps'], 4);
+            const iLng = findCol(['ลองจิจูด', 'lng', 'lon'], 5);
+            const iUrl = findCol(['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], 6);
+            const iAcc = findCol(['ความแม่นยำ', 'accuracy', 'acc'], 8);
+
+            for (let r = startIdx; r < matrix.length; r++) {
+                const row = matrix[r] || [];
+                const code = iCode >= 0 ? String(row[iCode] ?? '').trim() : '';
+                if (!code) continue;
+                const parsed = parseFlexibleLatLng(
+                    iLat >= 0 ? row[iLat] : '',
+                    iLng >= 0 ? row[iLng] : '',
+                    iUrl >= 0 ? row[iUrl] : ''
+                );
+                if (parsed.lat !== null && parsed.lng !== null) {
+                    const accRaw = iAcc >= 0 ? String(row[iAcc] ?? '').replace(/[^0-9.]/g, '').trim() : '';
+                    const accNum = accRaw !== '' && !isNaN(Number(accRaw)) ? Number(accRaw) : null;
+                    const entry = { lat: parsed.lat, lng: parsed.lng, gpsAccuracy: accNum };
+                    map.set(code, entry);
+                    map.set(normalizeMeterCode(code), entry);
+                }
+            }
+            return map;
+        }
+
+        async function fetchGpsLookupFromPublicSheet(sheetId, targetGpsTab) {
+            if (!sheetId || !targetGpsTab) return new Map();
+            // 1) ลองดึงแท็บพิกัดผ่าน CSV Export ก่อน
+            try {
+                const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(targetGpsTab)}`;
+                const res = await fetchWithTimeout(csvUrl, {}, 10000);
+                if (res.ok) {
+                    const text = await res.text();
+                    if (!text.trim().startsWith('<')) {
+                        const lookup = parseGpsLookupMatrix(parseDelimitedTextToMatrix(text));
+                        if (lookup.size > 0) return lookup;
+                    }
+                }
+            } catch (_) {}
+
+            // 2) สำรองด้วย GViz JSONP
+            try {
+                const matrix = await loadGvizJsonp(sheetId, targetGpsTab, '');
+                return parseGpsLookupMatrix(matrix);
+            } catch (_) {
+                return new Map();
+            }
+        }
+
+        function mergeGpsLookupIntoMeters(list, gpsLookup) {
+            if (!Array.isArray(list) || !gpsLookup || gpsLookup.size === 0) return list;
+            return list.map(item => {
+                const codeStr = String(item.code ?? '').trim();
+                const hit = gpsLookup.get(codeStr) || gpsLookup.get(normalizeMeterCode(codeStr));
+                if (!hit) return item;
+                return {
+                    ...item,
+                    lat: hit.lat,
+                    lng: hit.lng,
+                    gpsAccuracy: hit.gpsAccuracy !== null && hit.gpsAccuracy !== undefined
+                        ? hit.gpsAccuracy
+                        : (item.gpsAccuracy ?? null)
+                };
+            });
+        }
+
         function applySyncedMeters(incomingList, sourceLabel) {
             if (!incomingList || incomingList.length === 0) {
                 throw new Error('ไม่พบแถวข้อมูลมิเตอร์ในตาราง');
             }
-            const localMap = new Map(metersData.map(m => [m.code, m]));
+            const localExactMap = new Map();
+            const localNormMap = new Map();
+            metersData.forEach(m => {
+                const c = String(m.code ?? '').trim();
+                if (c) {
+                    localExactMap.set(c, m);
+                    localNormMap.set(normalizeMeterCode(c), m);
+                }
+            });
+
             metersData = incomingList.map(item => {
-                const prevLocal = localMap.get(item.code);
+                const c = String(item.code ?? '').trim();
+                const prevLocal = localExactMap.get(c) || localNormMap.get(normalizeMeterCode(c));
+                const incomingGps = parseFlexibleLatLng(item.lat, item.lng);
+                const prevGps = prevLocal ? parseFlexibleLatLng(prevLocal.lat, prevLocal.lng) : { lat: null, lng: null };
+                const useIncomingGps = incomingGps.lat !== null && incomingGps.lng !== null;
+
                 if (prevLocal) {
                     return {
                         ...item,
                         currReading: item.currReading !== null ? item.currReading : prevLocal.currReading,
-                        lat: item.lat || prevLocal.lat,
-                        lng: item.lng || prevLocal.lng,
-                        gpsAccuracy: item.lat && item.lng
+                        lat: useIncomingGps ? incomingGps.lat : prevGps.lat,
+                        lng: useIncomingGps ? incomingGps.lng : prevGps.lng,
+                        gpsAccuracy: useIncomingGps
                             ? (item.gpsAccuracy !== undefined && item.gpsAccuracy !== null ? item.gpsAccuracy : (prevLocal.gpsAccuracy ?? null))
                             : (prevLocal.gpsAccuracy ?? null),
                         fieldStatus: prevLocal.fieldStatus || item.fieldStatus || 'ปกติ',
                         fieldNote: prevLocal.fieldNote || item.fieldNote || ''
                     };
                 }
-                return item;
+                return {
+                    ...item,
+                    lat: incomingGps.lat,
+                    lng: incomingGps.lng
+                };
             });
 
+            const gpsCount = metersData.filter(m => parseFlexibleLatLng(m.lat, m.lng).lat !== null).length;
+            pendingAutoFitMapBounds = true;
+
             saveMetersLocal();
-            const nowStr = `${new Date().toLocaleTimeString('th-TH')} (${sourceLabel})`;
+            const nowStr = `${new Date().toLocaleTimeString('th-TH')} (${sourceLabel} • GPS ${gpsCount})`;
             localStorage.setItem(STORAGE_KEYS.LAST_SYNC, nowStr);
             const lastSyncEl = document.getElementById('sheets-last-sync');
             if (lastSyncEl) lastSyncEl.textContent = nowStr;
             showSyncDiagnostics([]);
             setHeaderSyncState('ok', `ซิงก์แล้ว (${metersData.length})`);
             refreshAllViews();
-            showToast(`ดึงข้อมูลสำเร็จ ${metersData.length} หลัง (${sourceLabel})`, 'success');
+            showToast(`ดึงข้อมูลสำเร็จ ${metersData.length} หลัง • พบพิกัด GPS ${gpsCount} จุด (${sourceLabel})`, 'success');
         }
 
         window.syncFromGoogleSheets = async function (showToastOnFail = true) {
             setHeaderSyncState('loading', 'กำลังซิงก์...');
             const errors = [];
+            const targetGpsTab = (gpsSheetName || 'ฐานข้อมูล_Google_Map').trim();
 
             // Channel 1: Apps Script URL
             if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
                 try {
                     const sep = appsScriptUrl.includes('?') ? '&' : '?';
-                    const url = sheetTabName ? `${appsScriptUrl}${sep}sheet=${encodeURIComponent(sheetTabName)}` : appsScriptUrl;
+                    const params = [];
+                    if (sheetTabName) params.push(`sheet=${encodeURIComponent(sheetTabName)}`);
+                    if (targetGpsTab) params.push(`gpsSheet=${encodeURIComponent(targetGpsTab)}`);
+                    const url = params.length > 0 ? `${appsScriptUrl}${sep}${params.join('&')}` : appsScriptUrl;
                     const res = await fetchWithTimeout(url, {}, 20000);
                     const txt = await res.text();
                     if (txt.trim().startsWith('<')) throw new Error('ตอบกลับเป็น HTML (เช็กสิทธิ์ Deploy เป็น ทุกคน)');
                     const json = JSON.parse(txt);
                     if (json.status === 'error') throw new Error(json.message);
-                    const rows = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+                    let rows = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
                     if (rows.length > 0) {
+                        const hasAnyGps = rows.some(r => parseFlexibleLatLng(r.lat, r.lng).lat !== null);
+                        if (!hasAnyGps && spreadsheetId) {
+                            const gpsLookup = await fetchGpsLookupFromPublicSheet(spreadsheetId, targetGpsTab);
+                            if (gpsLookup.size > 0) rows = mergeGpsLookupIntoMeters(rows, gpsLookup);
+                        }
                         applySyncedMeters(rows, 'Apps Script');
                         return;
                     }
@@ -4568,15 +4876,19 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 }
             }
 
-            // Channel 2: Published CSV URL
+            // Channel 2: Published CSV URL (ผสานพิกัดจากแท็บ GPS ให้ด้วยถ้ามี spreadsheetId)
             if (publishedCsvUrl) {
                 try {
                     const res = await fetchWithTimeout(publishedCsvUrl, {}, 15000);
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const text = await res.text();
                     if (text.trim().startsWith('<')) throw new Error('ลิงก์ส่งกลับเป็น HTML');
-                    const mapped = detectHeaderAndMapRows(parseDelimitedTextToMatrix(text));
+                    let mapped = detectHeaderAndMapRows(parseDelimitedTextToMatrix(text));
                     if (mapped.length > 0) {
+                        if (spreadsheetId) {
+                            const gpsLookup = await fetchGpsLookupFromPublicSheet(spreadsheetId, targetGpsTab);
+                            if (gpsLookup.size > 0) mapped = mergeGpsLookupIntoMeters(mapped, gpsLookup);
+                        }
                         applySyncedMeters(mapped, 'Published CSV');
                         return;
                     }
@@ -4585,8 +4897,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 }
             }
 
-            // Channel 3: Direct CSV Export (Safe fetch before JSONP so HTML redirects never throw SyntaxError)
+            // Channel 3: Direct CSV Export (ดึงทั้งแท็บหลัก + แท็บพิกัด GPS พร้อมกัน)
             if (spreadsheetId) {
+                const gpsLookupPromise = fetchGpsLookupFromPublicSheet(spreadsheetId, targetGpsTab);
+
                 try {
                     const csvQ = sheetTabName
                         ? `&sheet=${encodeURIComponent(sheetTabName)}`
@@ -4596,21 +4910,25 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const text = await res.text();
                     if (text.trim().startsWith('<')) throw new Error('ชีตยังไม่เปิดแชร์สาธารณะ');
-                    const mapped = detectHeaderAndMapRows(parseDelimitedTextToMatrix(text));
+                    let mapped = detectHeaderAndMapRows(parseDelimitedTextToMatrix(text));
                     if (mapped.length > 0) {
-                        applySyncedMeters(mapped, 'CSV Export');
+                        const gpsLookup = await gpsLookupPromise;
+                        if (gpsLookup.size > 0) mapped = mergeGpsLookupIntoMeters(mapped, gpsLookup);
+                        applySyncedMeters(mapped, gpsLookup.size > 0 ? 'CSV + พิกัด GPS' : 'CSV Export');
                         return;
                     }
                 } catch (err) {
                     errors.push('CSV Export: ' + err.message);
                 }
 
-                // Channel 4: GViz JSONP fallback
+                // Channel 4: GViz JSONP fallback (ดึงพร้อมแท็บพิกัด GPS)
                 try {
                     const matrix = await loadGvizJsonp(spreadsheetId, sheetTabName, sheetGid);
-                    const mapped = detectHeaderAndMapRows(matrix);
+                    let mapped = detectHeaderAndMapRows(matrix);
                     if (mapped.length > 0) {
-                        applySyncedMeters(mapped, 'Google Sheets JSONP');
+                        const gpsLookup = await gpsLookupPromise;
+                        if (gpsLookup.size > 0) mapped = mergeGpsLookupIntoMeters(mapped, gpsLookup);
+                        applySyncedMeters(mapped, gpsLookup.size > 0 ? 'Sheets JSONP + GPS' : 'Google Sheets JSONP');
                         return;
                     }
                     throw new Error('ตารางว่างหรือรูปแบบคอลัมน์ไม่ตรง');
@@ -4892,8 +5210,12 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('btn-save-edit-meter')?.addEventListener('click', handleSaveEditMeter);
 
             // Tab 3: Map Controls & Quick Layer Switcher
-            document.getElementById('map-zone-filter')?.addEventListener('change', renderMapMarkers);
-            document.getElementById('map-status-filter')?.addEventListener('change', renderMapMarkers);
+            document.getElementById('map-zone-filter')?.addEventListener('change', () => renderMapMarkers(true));
+            document.getElementById('map-status-filter')?.addEventListener('change', () => renderMapMarkers(true));
+            document.getElementById('btn-fit-map-pins')?.addEventListener('click', () => {
+                if (!mainMap) initMainMap();
+                fitMapToVisiblePins(true);
+            });
             document.querySelectorAll('.main-map-mode-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
                     if (!mainMap) initMainMap();
