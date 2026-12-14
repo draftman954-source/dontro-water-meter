@@ -2111,9 +2111,16 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         }
 
         window.selectMeterByCode = function (code) {
-            const found = metersData.find(m => m.code === code);
-            if (found) selectMeterForScan(found);
-        };
+         const found = metersData.find(m => m.code === code);
+         if (!found) return;
+         const aiReadVal = document.getElementById('input-ai-reading-edit')?.value ?? '';
+         const preserveAiReading = Boolean(currentPhotoDataUrl && aiReadVal !== '');
+         selectMeterForScan(found, { preserveAiReading });
+         const aiCodeEdit = document.getElementById('input-ai-code-edit');
+         if (aiCodeEdit && currentPhotoDataUrl) {
+             aiCodeEdit.value = found.code;
+         }
+     };
 
         window.jumpToScanMeter = function (code) {
             const found = metersData.find(m => m.code === code);
@@ -2228,28 +2235,62 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
-        function handleAiCodeManualInput(rawCode) {
-            const clean = String(rawCode || '').trim();
-            if (!clean) return;
-            const digitsOnly = clean.replace(/\D/g, '');
-            const normalized = (digitsOnly || clean).replace(/^0+/, '');
+       function clearSelectedMeterMismatch(rawCode) {
+         selectedMeter = null;
+         const searchInput = document.getElementById('scan-meter-search');
+         const clearBtn = document.getElementById('btn-clear-search');
+         if (searchInput) searchInput.value = rawCode || '';
+         if (clearBtn) clearBtn.classList.toggle('hidden', !rawCode);
+         document.getElementById('selected-meter-card')?.classList.add('hidden');
+         const pill = document.getElementById('matched-status-pill');
+         if (pill) {
+             pill.textContent = rawCode ? `ไม่พบรหัส "${rawCode}" ในฐานข้อมูล` : 'รอเลือกมิเตอร์';
+             pill.className = rawCode
+                 ? 'text-xs px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold'
+                 : 'text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium';
+         }
+         recalculateScanBill();
+     }
 
-            const found = metersData.find(m => {
-                const mc = String(m.code || '').trim();
-                const mcDigits = mc.replace(/\D/g, '');
-                const mcNorm = (mcDigits || mc).replace(/^0+/, '');
-                if (mc === clean || (digitsOnly && mcDigits === digitsOnly) || (normalized && mcNorm === normalized)) {
-                    return true;
-                }
-                if (digitsOnly.length >= 3 && mcDigits.length >= 3) {
-                    return mcDigits.endsWith(digitsOnly) || digitsOnly.endsWith(mcDigits);
-                }
-                return false;
-            });
-            if (found) {
-                selectMeterForScan(found, { preserveAiReading: true });
-            }
-        }
+     function handleAiCodeManualInput(rawCode, opts = {}) {
+         const clean = String(rawCode || '').trim();
+         if (!clean) {
+             clearSelectedMeterMismatch('');
+             return false;
+         }
+         const digitsOnly = clean.replace(/\D/g, '');
+         const normalized = (digitsOnly || clean).replace(/^0+/, '') || '0';
+
+         // 1. จับคู่เฉพาะรหัสที่ตรงกันจริง (ตัดเฉพาะเลข 0 นำหน้า เช่น 390 -> 00390 แต่ไม่จับคู่ 01390)
+         const exactFound = metersData.find(m => {
+             const mc = String(m.code || '').trim();
+             const mcDigits = mc.replace(/\D/g, '');
+             const mcNorm = (mcDigits || mc).replace(/^0+/, '') || '0';
+             return mc === clean
+                 || (digitsOnly && mcDigits === digitsOnly)
+                 || (normalized && mcNorm === normalized);
+         });
+
+         if (exactFound) {
+             selectMeterForScan(exactFound, { preserveAiReading: true });
+             return true;
+         }
+
+         // 2. หากไม่ตรงรหัสใดเลย ให้ล้างบ้านเดิมออก ป้องกันเผลอบันทึกทับบ้านอื่น
+         clearSelectedMeterMismatch(clean);
+
+         // 3. เปิดรายการรหัสที่ใกล้เคียงในช่องค้นหาด้านบน ให้เจ้าหน้าที่กดเลือกยืนยันเอง
+         if (digitsOnly.length >= 2 && opts.showSuggestions) {
+             const candidates = metersData.filter(m => {
+                 const mcDigits = String(m.code || '').replace(/\D/g, '');
+                 return mcDigits.includes(digitsOnly);
+             });
+             if (candidates.length > 0) {
+                 renderMeterDropdown(candidates);
+             }
+         }
+         return false;
+     }
 
         // ==================== PHOTO RESIZING, SIMULATION, ZOOM & LOUPE ====================
         function resizeImageFile(file, maxDim, quality) {
@@ -2628,7 +2669,11 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 4. แยกอ่านทีละช่องใส่ใน slot_1, slot_2, slot_3, slot_4 (ช่องละ 1 ตัวเลข "0"-"9" เท่านั้น ถ้ามองไม่เห็นใส่ "") จากนั้นค่อยนำ 4 ช่องมารวมเป็น reading_4digits และแปลงเป็นจำนวนเต็ม reading (ช่วง 0-9999 เท่านั้น)
 
 กฎการอ่านรหัสมิเตอร์:
-- อ่านเลขปากกาเคมี (หมึกดำหรือหมึกขาว) ที่เขียนบนฝาปิดด้านใน (lid_code) และบนกระจกหน้าปัด (glass_code) ส่งเฉพาะตัวเลขล้วน ตัดช่องว่าง/ขีดคั่นออก และสรุปรหัสที่ชัดเจนที่สุดใน meter_code (ไม่นำเลขซีเรียลสลักบนขอบทองเหลืองมาปนถ้าเห็นเลขปากกาเคมีชัดเจน)`;
+- อ่านเลขปากกาเคมี (หมึกดำหรือหมึกขาว) ที่เขียนบนฝาปิดด้านใน (lid_code) และบนกระจกหน้าปัด (glass_code) ส่งเฉพาะตัวเลขล้วน ตัดช่องว่าง/ขีดคั่นออก และสรุปรหัสที่ชัดเจนที่สุดใน meter_code
+
+- สังเกตเส้นขีดใต้ตัวเลข (ถ้ามี) และยึดทิศทางเดียวกับช่องตัวเลขหน่วยน้ำ/คำว่า "m³" เพื่อไม่ให้อ่านรหัสกลับหัว (เช่น เลขที่มีขีดเส้นใต้ให้ยึดฝั่งขีดเส้นเป็นด้านล่างเสมอ ป้องกันสลับเลข 6 กับ 9 หรืออ่าน 390 เป็น 063)
+
+- ห้ามเดาหรือเติมเลข 0 ข้างหน้าเองเกินจากที่เขียนจริง และห้ามนำเลขซีเรียลที่สลักบนขอบทองเหลืองมาปนถ้าเห็นเลขปากกาเคมีชัดเจน `;
 
             try {
                 const { model, data } = await callGeminiApiWithFallback({
@@ -2734,11 +2779,17 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     notesEl.textContent = `${codeCompare ? '[' + codeCompare + '] ' : ''}สภาพ: ${parsed.condition || 'ปกติ'}${halfInfo}${parsed.notes ? ' — ' + parsed.notes : ''}`;
                 }
 
-                if (detectedCode) {
-                    handleAiCodeManualInput(detectedCode);
-                }
-                recalculateScanBill();
-                showToast(detectedReading !== '' ? `AI อ่านค่าได้ ${reading4Str} (${detectedReading} หน่วย)` : 'AI วิเคราะห์ภาพแล้ว กรุณาตรวจสอบตัวเลข', 'success');
+                let codeMatched = true;
+             if (detectedCode) {
+                 codeMatched = handleAiCodeManualInput(detectedCode, { showSuggestions: true });
+             }
+             recalculateScanBill();
+
+             if (detectedCode && !codeMatched) {
+                 showToast(`อ่านหน่วยได้ ${reading4Str || '-'} แต่ไม่พบรหัส "${detectedCode}" ในฐานข้อมูล เลื่อนขึ้นด้านบนเพื่อเลือกบ้านหรือแก้รหัสเอง`, 'warning');
+             } else {
+                 showToast(detectedReading !== '' ? `AI อ่านค่าได้ ${reading4Str} (${detectedReading} หน่วย)` : 'AI วิเคราะห์ภาพแล้ว กรุณาตรวจสอบตัวเลข', 'success');
+             }
             } catch (err) {
                 showToast('AI อ่านภาพไม่สำเร็จ: ' + err.message, 'error');
             } finally {
@@ -3710,7 +3761,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('btn-analyze-ai')?.addEventListener('click', analyzePhotoWithGemini);
 
             // Sync AI Editable Inputs <-> Reading Input
-            document.getElementById('input-ai-code-edit')?.addEventListener('input', (e) => handleAiCodeManualInput(e.target.value));
+            document.getElementById('input-ai-code-edit')?.addEventListener('input', (e) => handleAiCodeManualInput(e.target.value, { showSuggestions: true }));
             document.getElementById('input-ai-reading-edit')?.addEventListener('input', (e) => {
                 const currInput = document.getElementById('input-current-reading');
                 if (currInput) currInput.value = e.target.value;
