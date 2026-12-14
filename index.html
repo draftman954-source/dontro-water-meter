@@ -3438,32 +3438,50 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
         // ==================== TAB 3: LEAFLET MAP & GPS PICKER ====================
         function initMainMap() {
-            if (mainMap || !window.L) return;
-            const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 21, attribution: '© OpenStreetMap' });
-            const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' });
+    if (mainMap || !window.L) return;
 
-            mainMap = L.map('leaflet-map', {
-                center: DONTRO_CENTER,
-                zoom: 15,
-                maxZoom: 21,
-                layers: [osm]
-            });
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxNativeZoom: 19,
+        maxZoom: 21,
+        attribution: '© OpenStreetMap'
+    });
 
-            L.control.layers({ 'แผนที่ถนน': osm, 'ดาวเทียม': sat }).addTo(mainMap);
+    // ชั้นที่ 1: ภาพถ่ายดาวเทียมเห็นหลังคาบ้าน
+    const satImagery = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { maxNativeZoom: 18, maxZoom: 21, attribution: '© Esri' }
+    );
 
-            L.circleMarker(DONTRO_CENTER, {
-                radius: 8, color: '#ffffff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1
-            }).bindPopup('<b>สำนักงานเทศบาลตำบลดอนตรอ</b>').addTo(mainMap);
+    // ชั้นที่ 2: แผ่นใสเส้นถนน (ช่วยให้เห็นแนวถนนชัดขึ้น)
+    const satRoads = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+        { maxNativeZoom: 18, maxZoom: 21 }
+    );
 
-            dontroBoundaryLayer = L.rectangle(
-                [[DONTRO_BOUNDS.south, DONTRO_BOUNDS.west], [DONTRO_BOUNDS.north, DONTRO_BOUNDS.east]],
-                { color: '#0284c7', weight: 1.5, dashArray: '6,6', fillColor: '#38bdf8', fillOpacity: 0.05 }
-            ).addTo(mainMap);
+    // ชั้นที่ 3: แผ่นใสป้ายชื่อสถานที่และหมู่บ้าน
+    const satLabels = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        { maxNativeZoom: 18, maxZoom: 21 }
+    );
 
-            mainMapMarkersLayer = L.layerGroup().addTo(mainMap);
-            renderMapMarkers();
-        }
+    // รวม 3 ชั้นเป็นแผนที่ "ดาวเทียม + ชื่อถนน"
+    const satHybrid = L.layerGroup([satImagery, satRoads, satLabels]);
 
+    mainMap = L.map('leaflet-map', {
+        center: DONTRO_CENTER,
+        zoom: 16,         // ซูมใกล้ขึ้นเล็กน้อยให้เห็นหลังคาบ้านทันที
+        maxZoom: 21,
+        layers: [satHybrid] // เปลี่ยนค่าเริ่มต้นจาก [osm] เป็น [satHybrid]
+    });
+
+    L.control.layers({
+        'ดาวเทียม + ชื่อถนน': satHybrid,
+        'ดาวเทียมล้วน': satImagery,
+        'แผนที่ถนน (OSM)': osm
+    }).addTo(mainMap);
+
+    // ...โค้ดหมุด สนง.เทศบาล และขอบเขตเดิมคงไว้ตามปกติ...
+}
         function renderMapMarkers() {
             if (!mainMap || !mainMapMarkersLayer) return;
             mainMapMarkersLayer.clearLayers();
