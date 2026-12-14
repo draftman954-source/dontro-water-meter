@@ -817,15 +817,19 @@
             <!-- Shared Field Sync & Offline Queue Card (Available to Both Meter Reader & Admin) -->
             <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 border-2 border-emerald-200/80">
                 <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-start gap-3">
+                    <div class="flex items-start gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                             <i data-lucide="refresh-cw" class="w-5 h-5"></i>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <h3 class="font-display font-bold text-slate-800 text-sm sm:text-base">ซิงก์ข้อมูล &amp; คิวส่งงานหน้างาน</h3>
-                            <p class="text-[11px] text-slate-500 mt-0.5">ซิงก์ล่าสุด: <span id="sheets-last-sync" class="font-semibold text-slate-700">ยังไม่ได้ซิงก์</span></p>
+                            <p class="text-[11px] text-slate-500 mt-0.5 truncate">ซิงก์ล่าสุด: <span id="sheets-last-sync" class="font-semibold text-slate-700">ยังไม่ได้ซิงก์</span></p>
                         </div>
                     </div>
+                    <button type="button" id="btn-staff-logout" title="ล็อกหน้าจอและออกจากระบบ"
+                        class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-display font-semibold text-xs flex items-center gap-1 shrink-0 active:scale-95 transition">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i> ล็อกออก
+                    </button>
                 </div>
 
                 <!-- Diagnostic Box -->
@@ -1082,23 +1086,23 @@
                     </div>
 
                     <div class="space-y-2">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <h3 class="font-display font-bold text-slate-800 text-sm flex items-center gap-2">
-                                <i data-lucide="lock" class="w-4 h-4 text-sky-600"></i> รหัส PIN ล็อกหน้าจอเครื่อง (4 หลัก)
+                                <i data-lucide="lock" class="w-4 h-4 text-sky-600"></i> เปลี่ยนรหัสผ่านคนจดมิเตอร์ (READER_PIN)
                             </h3>
-                            <span id="pin-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">ไม่ได้ตั้งรหัส</span>
+                            <span id="pin-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0">บังคับล็อกทุกเครื่อง</span>
                         </div>
-                        <p class="text-[11px] text-slate-500">ตั้งรหัส PIN 4 หลักเพื่อป้องกันบุคคลภายนอกเข้าดูข้อมูลผู้ใช้น้ำ (เว้นว่างเพื่อปิด)</p>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">เก็บบน Google Apps Script Properties • เมื่อเปลี่ยนรหัสใหม่ เครื่องเดิมที่ใช้รหัสเก่าจะถูกดีดออกจากระบบและล้างแคชอัตโนมัติ</p>
                         <div class="flex gap-2">
-                            <input type="password" id="input-staff-pin" inputmode="numeric" maxlength="4" placeholder="เช่น 1234 (เว้นว่างเพื่อปิด)"
+                            <input type="password" id="input-staff-pin" inputmode="numeric" maxlength="6" placeholder="รหัสคนจดมิเตอร์ใหม่ (4-6 หลัก)"
                                 class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 font-display font-bold text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-sky-500">
                             <button type="button" id="btn-save-staff-pin"
                                 class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs active:scale-95 transition">
                                 บันทึก PIN
                             </button>
                         </div>
-                        <button type="button" id="btn-test-lock-pin" class="hidden w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-semibold text-xs transition active:scale-95">
-                            ทดสอบล็อกหน้าจอทันที
+                        <button type="button" id="btn-test-lock-pin" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-semibold text-xs transition active:scale-95">
+                            ล็อกหน้าจอเพื่อทดสอบการเข้าสู่ระบบ
                         </button>
                     </div>
                 </div>
@@ -1155,22 +1159,28 @@
         </div>
     </nav>
 
-    <!-- ==================== OVERLAY: OPTIONAL STAFF PIN LOCK ==================== -->
-    <div id="staff-pin-lock-overlay" class="hidden fixed inset-0 z-[90] premium-gradient text-white flex items-center justify-center p-5">
+    <!-- ==================== OVERLAY: MANDATORY STAFF AUTH GATE ==================== -->
+    <div id="staff-pin-lock-overlay" class="fixed inset-0 z-[90] premium-gradient text-white flex items-center justify-center p-5">
         <div class="bg-white/95 text-slate-800 w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center space-y-4">
             <div class="w-14 h-14 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center mx-auto">
                 <i data-lucide="shield-check" class="w-8 h-8"></i>
             </div>
             <div>
-                <h2 class="font-display font-bold text-lg text-slate-800">ปลดล็อกหน้าจอเจ้าหน้าที่</h2>
-                <p class="text-xs text-slate-500 mt-0.5">กรอกรหัส PIN 4 หลักเพื่อเข้าใช้งาน</p>
+                <h2 class="font-display font-bold text-lg text-slate-800">เข้าสู่ระบบเจ้าหน้าที่ประปา</h2>
+                <p class="text-xs text-slate-500 mt-0.5">เทศบาลตำบลดอนตรอ • ยืนยันรหัสผ่านคนจดมิเตอร์หรือแอดมินก่อนเข้าถึงข้อมูล</p>
             </div>
-            <input type="password" id="input-unlock-pin" inputmode="numeric" maxlength="4" placeholder="••••"
-                class="w-full py-3 rounded-2xl bg-slate-100 border border-slate-200 text-center font-display font-bold text-2xl tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <input type="password" id="input-unlock-pin" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="off"
+                class="w-full py-3 rounded-2xl bg-slate-100 border border-slate-200 text-center font-display font-bold text-2xl tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <label class="flex items-center justify-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none">
+                <input type="checkbox" id="toggle-remember-staff-login" checked class="w-3.5 h-3.5 accent-sky-600 rounded">
+                <span>จำการเข้าสู่ระบบในเครื่องนี้ (รองรับงานออฟไลน์)</span>
+            </label>
+            <p id="staff-login-status" class="hidden text-[11px] font-medium text-rose-600 leading-snug"></p>
             <button type="button" id="btn-unlock-pin-submit"
-                class="w-full py-3 rounded-2xl premium-gradient text-white font-display font-bold text-sm shadow-lg active:scale-95 transition">
-                ปลดล็อกหน้าจอ
+                class="w-full py-3 rounded-2xl premium-gradient text-white font-display font-bold text-sm shadow-lg active:scale-95 transition disabled:opacity-60">
+                เข้าสู่ระบบ
             </button>
+            <p class="text-[10px] text-slate-400">ตรวจสอบรหัสผ่านกับเซิร์ฟเวอร์ Google Apps Script</p>
         </div>
     </div>
 
@@ -1463,23 +1473,21 @@
             GEMINI_API_KEY: 'swm_gemini_api_key_v1',
             SAVE_TO_DEVICE: 'swm_save_camera_to_device_v1',
             BILLING_PERIOD: 'swm_billing_period_v1',
-            STAFF_PIN: 'swm_staff_pin_v1',
+            STAFF_SESSION_PIN: 'swm_staff_session_pin_v1',
             ALLOW_READER_GPS: 'swm_allow_reader_gps_v1',
             GMAPS_API_KEY: 'swm_gmaps_api_key_v1',
             MAP_MODE: 'swm_preferred_map_mode_v1',
             AI_THINKING_LEVEL: 'swm_ai_thinking_level_v1'
         };
 
-        const SAMPLE_METERS = [
-            { zone: '05 - หมู่ที่ 2 สายใน', code: '01324', owner: 'น.ส.ประภัศร ตรีสุข', address: 'หมู่ 2 ต.ดอนตรอ', prevReading: 450, currReading: 476, lat: 8.2162, lng: 100.0448, fieldStatus: 'ปกติ', fieldNote: '' },
-            { zone: '05 - หมู่ที่ 2 สายใน', code: '01296', owner: 'นายปัญญา สอนสาย', address: 'หมู่ 2 ต.ดอนตรอ', prevReading: 285, currReading: null, lat: 8.2171, lng: 100.0462, fieldStatus: 'ปกติ', fieldNote: '' },
-            { zone: '05 - หมู่ที่ 2 สายใน', code: '01286', owner: 'น.ส.อารีย์ บัวใหญ่', address: 'หมู่ 2 ต.ดอนตรอ', prevReading: 220, currReading: 234, lat: 8.2140, lng: 100.0485, fieldStatus: 'ปกติ', fieldNote: '' },
-            { zone: '05 - หมู่ที่ 2 สายใน', code: '01210', owner: 'นางมนฑา ไกรแก้ว', address: 'หมู่ 2 ต.ดอนตรอ', prevReading: 650, currReading: 673, lat: 8.2128, lng: 100.0471, fieldStatus: 'ปกติ', fieldNote: '' },
-            { zone: '05 - หมู่ที่ 2 สายใน', code: '01200', owner: 'กศน.ตำบลดอนตรอ', address: 'หมู่ 2 ต.ดอนตรอ', prevReading: 32, currReading: 48, lat: 8.2192, lng: 100.0422, fieldStatus: 'ปกติ', fieldNote: '' },
-            { zone: '05 - หมู่ที่ 2 สายใน', code: '01134', owner: 'นางอันธิการ์ ใสเกื้อ', address: 'หมู่ 2 ต.ดอนตรอ', prevReading: 310, currReading: null, lat: 8.2185, lng: 100.0410, fieldStatus: 'ปกติ', fieldNote: '' }
-        ];
+        const SAMPLE_METERS = [];
 
-        const APPS_SCRIPT_CODE_TEMPLATE = `const FALLBACK_SPREADSHEET_ID = '${DEFAULT_SPREADSHEET_ID}';
+        const APPS_SCRIPT_CODE_TEMPLATE = `/**
+ * Smart Water Meter — กิจการประปา เทศบาลตำบลดอนตรอ
+ * Google Apps Script Backend API (ล็อกสิทธิ์ทั้งคนจดมิเตอร์ READER_PIN และแอดมิน ADMIN_PIN ผ่าน Script Properties)
+ */
+
+const FALLBACK_SPREADSHEET_ID = '${DEFAULT_SPREADSHEET_ID}';
 const SHEET_MAIN = '${DEFAULT_SHEET_TAB}';
 const SHEET_GPS_DB = 'ฐานข้อมูล_Google_Map';
 const DRIVE_FOLDER_READ = '02_อ่านค่าแล้ว';
@@ -1580,83 +1588,127 @@ function buildJsonResponse_(obj, callbackName) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet(e) {
-  const cb = e && e.parameter ? e.parameter.callback : '';
-  try {
-    const ss = getTargetSpreadsheet_();
-    const requestedSheet = e && e.parameter && e.parameter.sheet ? String(e.parameter.sheet).trim() : '';
-    const sheet = (requestedSheet && ss.getSheetByName(requestedSheet))
-      || ss.getSheetByName(SHEET_MAIN)
-      || ss.getSheets()[0];
-
-    const range = sheet.getDataRange();
-    const rows = range.getValues();
-    const displayRows = range.getDisplayValues();
-    if (!rows || rows.length <= 1) {
-      return buildJsonResponse_({ status: 'ok', sheetName: sheet.getName(), data: [] }, cb);
-    }
-
-    const headerRowIdx = findHeaderRowIndex_(displayRows);
-    const headers = displayRows[headerRowIdx];
-    const idxCode = detectColIdx_(headers, ['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'เลขมิเตอร์', 'รหัส', 'มิเตอร์', 'code', 'meter'], 0);
-    const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ-นามสกุล', 'ชื่อ-สกุล', 'ชื่อ', 'owner', 'name'], 1);
-    const idxZone = detectColIdx_(headers, ['โซน', 'หมู่', 'สาย', 'zone'], 2);
-    const idxPrev = detectColIdx_(headers, ['เดือนก่อน', 'ครั้งก่อน', 'หน่วยก่อน', 'หน่วยเดิม', 'ยอดยกมา', 'prev'], 3);
-    const idxCurr = detectColIdx_(headers, ['เดือนนี้', 'ใช้งานเดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'ครั้งนี้', 'หน่วยใหม่', 'curr'], 4);
-    const idxPhoto = detectColIdx_(headers, ['ชื่อไฟล์รูปภาพ', 'ไฟล์รูป', 'รูปภาพ', 'photo'], -1);
-    const idxFileId = detectColIdx_(headers, ['file id', 'fileid', 'รหัสไฟล์'], -1);
-    const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
-    const idxLat = detectColIdx_(headers, ['ละติจูด', 'พิกัด', 'lat', 'gps'], -1);
-    const idxLng = detectColIdx_(headers, ['ลองจิจูด', 'lng', 'lon'], -1);
-    const idxMapUrl = detectColIdx_(headers, ['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], -1);
-
-    const requestedGpsSheet = e && e.parameter && e.parameter.gpsSheet ? String(e.parameter.gpsSheet).trim() : '';
-    const gpsMap = loadGpsLookup_(ss, requestedGpsSheet);
-    const data = [];
-
-    for (let i = headerRowIdx + 1; i < rows.length; i++) {
-      const r = rows[i];
-      const d = displayRows[i];
-      const code = idxCode >= 0 ? String(d[idxCode] || r[idxCode] || '').trim() : '';
-      const owner = idxOwner >= 0 ? String(d[idxOwner] || r[idxOwner] || '').trim() : '';
-      if (!code && !owner) continue;
-
-      const savedGps = gpsMap[normalizeMeterCode_(code)] || gpsMap[code] || {};
-      const currRaw = idxCurr >= 0 ? String(d[idxCurr] || r[idxCurr] || '').replace(/,/g, '').trim() : '';
-      const parsedGps = (idxLat >= 0 || idxMapUrl >= 0)
-        ? parseGpsFromCells_(
-            idxLat >= 0 ? (d[idxLat] || r[idxLat]) : '',
-            idxLng >= 0 ? (d[idxLng] || r[idxLng]) : '',
-            idxMapUrl >= 0 ? (d[idxMapUrl] || r[idxMapUrl]) : ''
-          )
-        : { lat: null, lng: null };
-
-      data.push({
-        zone: idxZone >= 0 ? String(d[idxZone] || r[idxZone] || '').trim() : '',
-        code: code || ('ROW-' + i),
-        owner: owner || 'ไม่ระบุชื่อ',
-        address: idxAddr >= 0 ? String(d[idxAddr] || r[idxAddr] || '').trim() : '',
-        prevReading: idxPrev >= 0 ? (Number(String(d[idxPrev] || r[idxPrev] || '0').replace(/,/g, '')) || 0) : 0,
-        currReading: currRaw !== '' && !isNaN(Number(currRaw)) ? Number(currRaw) : null,
-        photoFileName: idxPhoto >= 0 ? String(d[idxPhoto] || r[idxPhoto] || '').trim() : '',
-        driveFileId: idxFileId >= 0 ? String(d[idxFileId] || r[idxFileId] || '').trim() : '',
-        lat: savedGps.lat || parsedGps.lat,
-        lng: savedGps.lng || parsedGps.lng,
-        gpsAccuracy: savedGps.gpsAccuracy !== undefined ? savedGps.gpsAccuracy : null
-      });
-    }
-
-    return buildJsonResponse_({ status: 'ok', sheetName: sheet.getName(), count: data.length, data: data }, cb);
-  } catch (err) {
-    return buildJsonResponse_({ status: 'error', message: err.message || String(err) }, cb);
+/**
+ * ตรวจสอบสิทธิ์เจ้าหน้าที่ (ยอมรับทั้ง READER_PIN และ ADMIN_PIN จาก Script Properties)
+ */
+function verifyStaffAccess_(pin) {
+  const props = PropertiesService.getScriptProperties();
+  const readerPin = String(props.getProperty('READER_PIN') || '').trim();
+  const adminPin = String(props.getProperty('ADMIN_PIN') || '').trim();
+  if (!readerPin && !adminPin) {
+    return { configured: false, valid: false, role: '' };
   }
+  const inputPin = String(pin || '').trim();
+  if (!inputPin) return { configured: true, valid: false, role: '' };
+  if (adminPin && inputPin === adminPin) return { configured: true, valid: true, role: 'admin' };
+  if (readerPin && inputPin === readerPin) return { configured: true, valid: true, role: 'reader' };
+  return { configured: true, valid: false, role: '' };
 }
 
+/**
+ * อ่านข้อมูลมิเตอร์และผสานพิกัด GPS จากแท็บ ฐานข้อมูล_Google_Map
+ */
+function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet) {
+  const sheet = (requestedSheet && ss.getSheetByName(requestedSheet))
+    || ss.getSheetByName(SHEET_MAIN)
+    || ss.getSheets()[0];
+
+  const range = sheet.getDataRange();
+  const rows = range.getValues();
+  const displayRows = range.getDisplayValues();
+  if (!rows || rows.length <= 1) {
+    return { status: 'ok', sheetName: sheet.getName(), count: 0, data: [] };
+  }
+
+  const headerRowIdx = findHeaderRowIndex_(displayRows);
+  const headers = displayRows[headerRowIdx];
+  const idxCode = detectColIdx_(headers, ['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'เลขมิเตอร์', 'รหัส', 'มิเตอร์', 'code', 'meter'], 0);
+  const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ-นามสกุล', 'ชื่อ-สกุล', 'ชื่อ', 'owner', 'name'], 1);
+  const idxZone = detectColIdx_(headers, ['โซน', 'หมู่', 'สาย', 'zone'], 2);
+  const idxPrev = detectColIdx_(headers, ['เดือนก่อน', 'ครั้งก่อน', 'หน่วยก่อน', 'หน่วยเดิม', 'ยอดยกมา', 'prev'], 3);
+  const idxCurr = detectColIdx_(headers, ['เดือนนี้', 'ใช้งานเดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'ครั้งนี้', 'หน่วยใหม่', 'curr'], 4);
+  const idxPhoto = detectColIdx_(headers, ['ชื่อไฟล์รูปภาพ', 'ไฟล์รูป', 'รูปภาพ', 'photo'], -1);
+  const idxFileId = detectColIdx_(headers, ['file id', 'fileid', 'รหัสไฟล์'], -1);
+  const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
+  const idxLat = detectColIdx_(headers, ['ละติจูด', 'พิกัด', 'lat', 'gps'], -1);
+  const idxLng = detectColIdx_(headers, ['ลองจิจูด', 'lng', 'lon'], -1);
+  const idxMapUrl = detectColIdx_(headers, ['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], -1);
+
+  const gpsMap = loadGpsLookup_(ss, requestedGpsSheet);
+  const data = [];
+
+  for (let i = headerRowIdx + 1; i < rows.length; i++) {
+    const r = rows[i];
+    const d = displayRows[i];
+    const code = idxCode >= 0 ? String(d[idxCode] || r[idxCode] || '').trim() : '';
+    const owner = idxOwner >= 0 ? String(d[idxOwner] || r[idxOwner] || '').trim() : '';
+    if (!code && !owner) continue;
+
+    const savedGps = gpsMap[normalizeMeterCode_(code)] || gpsMap[code] || {};
+    const currRaw = idxCurr >= 0 ? String(d[idxCurr] || r[idxCurr] || '').replace(/,/g, '').trim() : '';
+    const parsedGps = (idxLat >= 0 || idxMapUrl >= 0)
+      ? parseGpsFromCells_(
+          idxLat >= 0 ? (d[idxLat] || r[idxLat]) : '',
+          idxLng >= 0 ? (d[idxLng] || r[idxLng]) : '',
+          idxMapUrl >= 0 ? (d[idxMapUrl] || r[idxMapUrl]) : ''
+        )
+      : { lat: null, lng: null };
+
+    data.push({
+      zone: idxZone >= 0 ? String(d[idxZone] || r[idxZone] || '').trim() : '',
+      code: code || ('ROW-' + i),
+      owner: owner || 'ไม่ระบุชื่อ',
+      address: idxAddr >= 0 ? String(d[idxAddr] || r[idxAddr] || '').trim() : '',
+      prevReading: idxPrev >= 0 ? (Number(String(d[idxPrev] || r[idxPrev] || '0').replace(/,/g, '')) || 0) : 0,
+      currReading: currRaw !== '' && !isNaN(Number(currRaw)) ? Number(currRaw) : null,
+      photoFileName: idxPhoto >= 0 ? String(d[idxPhoto] || r[idxPhoto] || '').trim() : '',
+      driveFileId: idxFileId >= 0 ? String(d[idxFileId] || r[idxFileId] || '').trim() : '',
+      lat: savedGps.lat || parsedGps.lat,
+      lng: savedGps.lng || parsedGps.lng,
+      gpsAccuracy: savedGps.gpsAccuracy !== undefined ? savedGps.gpsAccuracy : null
+    });
+  }
+
+  return { status: 'ok', sheetName: sheet.getName(), count: data.length, data: data };
+}
+
+/**
+ * HTTP GET: ปิดการแจกข้อมูลมิเตอร์ผ่าน GET เพื่อป้องกันบุคคลภายนอกที่รู้ลิงก์ /exec เปิดดูข้อมูลได้โดยตรง
+ */
+function doGet(e) {
+  const cb = e && e.parameter ? e.parameter.callback : '';
+  return buildJsonResponse_({
+    status: 'ok',
+    service: 'Smart Water Meter API',
+    auth_required: true,
+    message: 'API พร้อมใช้งาน (ต้องยืนยันรหัสผ่านเจ้าหน้าที่ผ่าน Web App)'
+  }, cb);
+}
+
+/**
+ * HTTP POST: ตรวจสอบรหัส PIN ทุกคำขอ และจัดการดึง/บันทึกข้อมูลมิเตอร์ รูปภาพ และพิกัด GPS
+ */
 function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents);
 
-    // ตรวจสอบรหัส PIN แอดมินจาก Script Properties (ไม่มีรหัสในไฟล์ HTML หรือ Code.gs)
+    // 1) ตรวจสอบรหัสผ่านเข้าสู่ระบบเจ้าหน้าที่ (คนจดมิเตอร์ READER_PIN หรือ แอดมิน ADMIN_PIN)
+    if (payload.action === 'verify_staff_pin') {
+      const check = verifyStaffAccess_(payload.pin);
+      if (!check.configured) {
+        return buildJsonResponse_({
+          status: 'error',
+          message: 'ยังไม่ได้ตั้งค่า READER_PIN หรือ ADMIN_PIN ใน Script Properties ของ Google Apps Script'
+        });
+      }
+      if (!check.valid) {
+        Utilities.sleep(800);
+        return buildJsonResponse_({ status: 'ok', valid: false });
+      }
+      return buildJsonResponse_({ status: 'ok', valid: true, role: check.role });
+    }
+
+    // 2) ตรวจสอบรหัส PIN แอดมิน
     if (payload.action === 'verify_admin_pin') {
       const savedPin = String(PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '').trim();
       if (!savedPin) {
@@ -1671,7 +1723,7 @@ function doPost(e) {
       return buildJsonResponse_({ status: 'ok', valid: isValid });
     }
 
-    // เปลี่ยนรหัส PIN แอดมินบน Script Properties (ต้องยืนยันด้วย PIN เดิม)
+    // 3) เปลี่ยนรหัส PIN แอดมิน (ต้องยืนยันด้วย ADMIN_PIN เดิม)
     if (payload.action === 'change_admin_pin') {
       const props = PropertiesService.getScriptProperties();
       const savedPin = String(props.getProperty('ADMIN_PIN') || '').trim();
@@ -1679,7 +1731,7 @@ function doPost(e) {
       const newPin = String(payload.newPin || '').replace(/\\D/g, '').trim();
       if (!savedPin || currentPin !== savedPin) {
         Utilities.sleep(800);
-        return buildJsonResponse_({ status: 'error', message: 'รหัส PIN เดิมไม่ถูกต้อง ไม่มีสิทธิ์เปลี่ยนรหัส' });
+        return buildJsonResponse_({ status: 'error', message: 'รหัส PIN แอดมินเดิมไม่ถูกต้อง ไม่มีสิทธิ์เปลี่ยนรหัส' });
       }
       if (newPin.length < 4 || newPin.length > 6) {
         return buildJsonResponse_({ status: 'error', message: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4-6 หลัก' });
@@ -1688,8 +1740,53 @@ function doPost(e) {
       return buildJsonResponse_({ status: 'ok', updated: true });
     }
 
+    // 4) เปลี่ยนรหัส PIN คนจดมิเตอร์ (เฉพาะแอดมินที่ยืนยัน ADMIN_PIN เท่านั้น)
+    if (payload.action === 'change_reader_pin') {
+      const props = PropertiesService.getScriptProperties();
+      const savedAdminPin = String(props.getProperty('ADMIN_PIN') || '').trim();
+      const currentAdminPin = String(payload.currentAdminPin || '').trim();
+      const newPin = String(payload.newPin || '').replace(/\\D/g, '').trim();
+      if (!savedAdminPin || currentAdminPin !== savedAdminPin) {
+        Utilities.sleep(800);
+        return buildJsonResponse_({ status: 'error', message: 'เฉพาะแอดมินเท่านั้นที่มีสิทธิ์เปลี่ยนรหัสคนจดมิเตอร์' });
+      }
+      if (newPin.length < 4 || newPin.length > 6) {
+        return buildJsonResponse_({ status: 'error', message: 'รหัสผ่านคนจดมิเตอร์ต้องเป็นตัวเลข 4-6 หลัก' });
+      }
+      props.setProperty('READER_PIN', newPin);
+      return buildJsonResponse_({ status: 'ok', updated: true });
+    }
+
+    // 5) บังคับตรวจสอบสิทธิ์เจ้าหน้าที่ก่อนดึงข้อมูลหรือบันทึกข้อมูลทุกคำสั่ง
+    const auth = verifyStaffAccess_(payload.pin);
+    if (!auth.configured) {
+      return buildJsonResponse_({
+        status: 'error',
+        unauthorized: true,
+        message: 'ยังไม่ได้ตั้งค่า READER_PIN หรือ ADMIN_PIN ใน Script Properties'
+      });
+    }
+    if (!auth.valid) {
+      Utilities.sleep(800);
+      return buildJsonResponse_({
+        status: 'error',
+        unauthorized: true,
+        message: 'รหัสผ่านเจ้าหน้าที่ไม่ถูกต้องหรือถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่'
+      });
+    }
+
     const ss = getTargetSpreadsheet_();
 
+    // 6) ดึงฐานข้อมูลมิเตอร์ + พิกัด GPS (ต้องผ่านการตรวจ PIN ข้างต้นแล้วเท่านั้น)
+    if (payload.action === 'get_meters') {
+      const requestedSheet = String(payload.sheet || '').trim();
+      const requestedGpsSheet = String(payload.gpsSheet || '').trim();
+      const result = readMetersDatabase_(ss, requestedSheet, requestedGpsSheet);
+      result.role = auth.role;
+      return buildJsonResponse_(result);
+    }
+
+    // 7) อัปเดตพิกัด GPS
     if (payload.action === 'update_gps') {
       const code = String(payload.code || '').trim();
       const lat = payload.lat !== null && payload.lat !== '' ? Number(payload.lat) : null;
@@ -1707,6 +1804,7 @@ function doPost(e) {
       return buildJsonResponse_({ status: 'ok', gps_updated: gpsSaved });
     }
 
+    // 8) บันทึกผลการจดมิเตอร์ + อัปโหลดรูปลง Drive + อัปเดตพิกัด GPS
     const billingLabel = String(payload.billingLabel || '').trim();
     const monthlySheetName = billingLabel ? ('จดมิเตอร์_' + billingLabel.replace('/', '-')) : SHEET_MAIN;
     let sheet = ss.getSheetByName(monthlySheetName);
@@ -1937,7 +2035,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let savePhotoToDevice = true;
         let selectedBillingMonth = String(NOW_DATE.getMonth() + 1).padStart(2, '0');
         let selectedBillingYear = String(NOW_DATE.getFullYear() + 543);
-        let staffPin = '';
+        let isStaffAuthenticated = false;
+        let activeStaffPin = '';
         let isAdminMode = false; // Always start in Meter Reader (read-only DB) mode
         let sessionAdminPin = ''; // เก็บใน RAM เฉพาะตอนปลดล็อกอยู่เท่านั้น (ไม่ลง localStorage)
         let allowReaderGpsEdit = false;
@@ -2713,19 +2812,48 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
         function updatePinStatusUI() {
             const badge = document.getElementById('pin-status-badge');
-            const input = document.getElementById('input-staff-pin');
-            const testBtn = document.getElementById('btn-test-lock-pin');
-            if (input) input.value = staffPin;
-            const hasPin = Boolean(staffPin && staffPin.length === 4);
-            if (testBtn) testBtn.classList.toggle('hidden', !hasPin);
             if (!badge) return;
-            if (hasPin) {
-                badge.textContent = 'เปิดล็อก PIN';
-                badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold';
-            } else {
-                badge.textContent = 'ไม่ได้ตั้งรหัส';
-                badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold';
+            badge.textContent = 'บังคับล็อกทุกเครื่อง';
+            badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0';
+        }
+
+        function setStaffLoginStatus(msg = '', isError = true) {
+            const el = document.getElementById('staff-login-status');
+            if (!el) return;
+            if (!msg) {
+                el.textContent = '';
+                el.classList.add('hidden');
+                return;
             }
+            el.textContent = msg;
+            el.className = `text-[11px] font-medium leading-snug ${isError ? 'text-rose-600' : 'text-sky-700'}`;
+            el.classList.remove('hidden');
+        }
+
+        function showStaffLockOverlay(msg = '') {
+            const overlay = document.getElementById('staff-pin-lock-overlay');
+            const inp = document.getElementById('input-unlock-pin');
+            if (inp) inp.value = '';
+            setStaffLoginStatus(msg, Boolean(msg));
+            overlay?.classList.remove('hidden');
+            setTimeout(() => inp?.focus(), 80);
+        }
+
+        function forceLogoutAndClearSession(reasonMsg = 'ออกจากระบบและล็อกหน้าจอเรียบร้อย', clearLocalMeters = true) {
+            isStaffAuthenticated = false;
+            activeStaffPin = '';
+            isAdminMode = false;
+            sessionAdminPin = '';
+            selectedMeter = null;
+            localStorage.removeItem(STORAGE_KEYS.STAFF_SESSION_PIN);
+            if (clearLocalMeters) {
+                metersData = [];
+                localStorage.removeItem(STORAGE_KEYS.METERS);
+            }
+            document.getElementById('selected-meter-card')?.classList.add('hidden');
+            applyRoleAccessUI();
+            refreshAllViews();
+            showStaffLockOverlay(reasonMsg);
         }
 
         // ==================== ROLE-BASED ACCESS CONTROL (READER VS ADMIN) ====================
@@ -2802,10 +2930,19 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
         function loadLocalSettings() {
             try {
-                const savedMeters = localStorage.getItem(STORAGE_KEYS.METERS);
-                metersData = savedMeters ? JSON.parse(savedMeters) : JSON.parse(JSON.stringify(SAMPLE_METERS));
-                if (!Array.isArray(metersData) || metersData.length === 0) {
-                    metersData = JSON.parse(JSON.stringify(SAMPLE_METERS));
+                localStorage.removeItem('swm_staff_pin_v1'); // ล้างคีย์ PIN เก่าแบบโลคอล
+                localStorage.removeItem('swm_admin_pin_v1'); // ล้างรหัส PIN แอดมินเก่าที่เคยเก็บในเครื่องออก
+                const savedSessionPin = (localStorage.getItem(STORAGE_KEYS.STAFF_SESSION_PIN) || '').trim();
+                if (savedSessionPin) {
+                    activeStaffPin = savedSessionPin;
+                    isStaffAuthenticated = true;
+                    const savedMeters = localStorage.getItem(STORAGE_KEYS.METERS);
+                    metersData = savedMeters ? JSON.parse(savedMeters) : [];
+                    if (!Array.isArray(metersData)) metersData = [];
+                } else {
+                    activeStaffPin = '';
+                    isStaffAuthenticated = false;
+                    metersData = [];
                 }
 
                 const ratesRaw = localStorage.getItem(STORAGE_KEYS.RATES);
@@ -2838,8 +2975,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 aiThinkingLevel = savedThinking === 'MEDIUM' ? 'MEDIUM' : 'LOW';
                 googleMapsApiKey = (localStorage.getItem(STORAGE_KEYS.GMAPS_API_KEY) || '').trim();
                 preferredMapMode = (localStorage.getItem(STORAGE_KEYS.MAP_MODE) || 'satHybrid').trim() || 'satHybrid';
-                staffPin = (localStorage.getItem(STORAGE_KEYS.STAFF_PIN) || '').trim();
-                localStorage.removeItem('swm_admin_pin_v1'); // ล้างรหัส PIN เก่าที่เคยเก็บในเครื่องออก
+                // รหัสผ่านคนจดมิเตอร์และแอดมินตรวจสอบกับ Apps Script Properties เท่านั้น
                 allowReaderGpsEdit = localStorage.getItem(STORAGE_KEYS.ALLOW_READER_GPS) === 'true';
 
                 const pipeRaw = localStorage.getItem(STORAGE_KEYS.PIPELINE_CFG);
@@ -2860,7 +2996,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 }
             } catch (err) {
                 console.warn('loadLocalSettings warning:', err);
-                metersData = JSON.parse(JSON.stringify(SAMPLE_METERS));
+                metersData = [];
             }
 
             // Populate UI inputs
@@ -2904,8 +3040,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             updateBillingBadgeUI();
             applyRoleAccessUI();
 
-            if (staffPin && staffPin.length === 4) {
-                document.getElementById('staff-pin-lock-overlay')?.classList.remove('hidden');
+            if (isStaffAuthenticated && activeStaffPin) {
+                document.getElementById('staff-pin-lock-overlay')?.classList.add('hidden');
+            } else {
+                showStaffLockOverlay('');
             }
         }
 
@@ -3877,8 +4015,13 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 downloadPhotoToDevice(currentPhotoDataUrl, `meter_${selectedMeter.code}_${safeMonth}.jpg`);
             }
 
+            if (!isStaffAuthenticated || !activeStaffPin) {
+                showStaffLockOverlay('กรุณาเข้าสู่ระบบเจ้าหน้าที่ก่อนบันทึกข้อมูล');
+                return;
+            }
             const payload = {
                 action: 'save_reading',
+                pin: activeStaffPin,
                 zone: savedZone,
                 code: savedCode,
                 owner: selectedMeter.owner,
@@ -3910,6 +4053,12 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     const respText = await res.text();
                     if (respText.trim().startsWith('{')) {
                         const parsedResp = JSON.parse(respText);
+                        if (parsedResp.unauthorized) {
+                            await enqueueOfflinePayload(payload);
+                            forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                            showToast('รหัสผ่านถูกเปลี่ยนแล้ว กรุณากรอกรหัสใหม่แล้วกดส่งคิวค้างส่ง', 'error');
+                            return;
+                        }
                         if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
                     }
                     showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ลงชีตเรียบร้อย${gpsSkipNotice}`, 'success');
@@ -3935,15 +4084,35 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 showToast('ไม่มีรายการค้างส่งในคิว', 'info');
                 return;
             }
+            if (!isStaffAuthenticated || !activeStaffPin) {
+                showStaffLockOverlay('กรุณาเข้าสู่ระบบเจ้าหน้าที่ก่อนส่งคิวค้างส่ง');
+                return;
+            }
             const remaining = [];
             let sentCount = 0;
+            let kickedOut = false;
             for (const item of colabQueue) {
+                if (kickedOut) {
+                    remaining.push(item);
+                    continue;
+                }
                 try {
                     const res = await fetchWithTimeout(appsScriptUrl, {
                         method: 'POST',
-                        body: JSON.stringify(item)
+                        body: JSON.stringify({ ...item, pin: activeStaffPin })
                     }, 15000);
                     if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const respText = await res.text();
+                    if (respText.trim().startsWith('{')) {
+                        const parsedResp = JSON.parse(respText);
+                        if (parsedResp.unauthorized) {
+                            kickedOut = true;
+                            remaining.push(item);
+                            forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                            continue;
+                        }
+                        if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
+                    }
                     sentCount++;
                 } catch (_) {
                     remaining.push(item);
@@ -5014,22 +5183,35 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         }
 
         window.syncFromGoogleSheets = async function (showToastOnFail = true) {
+            if (!isStaffAuthenticated || !activeStaffPin) {
+                setHeaderSyncState('error', 'ต้องยืนยันตัวตน');
+                showStaffLockOverlay('กรุณากรอกรหัสผ่านเจ้าหน้าที่ก่อนดึงข้อมูลมิเตอร์');
+                return;
+            }
             setHeaderSyncState('loading', 'กำลังซิงก์...');
             const errors = [];
             const targetGpsTab = (gpsSheetName || 'ฐานข้อมูล_Google_Map').trim();
 
-            // Channel 1: Apps Script URL
+            // Channel 1: Apps Script URL (ส่งแบบ POST พร้อม PIN เพื่อป้องกันคนนอกดึงข้อมูลผ่านลิงก์ตรง)
             if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
                 try {
-                    const sep = appsScriptUrl.includes('?') ? '&' : '?';
-                    const params = [];
-                    if (sheetTabName) params.push(`sheet=${encodeURIComponent(sheetTabName)}`);
-                    if (targetGpsTab) params.push(`gpsSheet=${encodeURIComponent(targetGpsTab)}`);
-                    const url = params.length > 0 ? `${appsScriptUrl}${sep}${params.join('&')}` : appsScriptUrl;
-                    const res = await fetchWithTimeout(url, {}, 20000);
+                    const res = await fetchWithTimeout(appsScriptUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'get_meters',
+                            pin: activeStaffPin,
+                            sheet: sheetTabName || '',
+                            gpsSheet: targetGpsTab
+                        })
+                    }, 22000);
                     const txt = await res.text();
-                    if (txt.trim().startsWith('<')) throw new Error('ตอบกลับเป็น HTML (เช็กสิทธิ์ Deploy เป็น ทุกคน)');
+                    if (txt.trim().startsWith('<')) throw new Error('ตอบกลับเป็น HTML (เช็กการ Deploy เวอร์ชันใหม่และสิทธิ์เป็น ทุกคน)');
                     const json = JSON.parse(txt);
+                    if (json.unauthorized) {
+                        setHeaderSyncState('error', 'รหัสผ่านไม่ถูกต้อง');
+                        forceLogoutAndClearSession(json.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณากรอกรหัสใหม่', true);
+                        return;
+                    }
                     if (json.status === 'error') throw new Error(json.message);
                     let rows = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
                     if (rows.length > 0) {
@@ -5274,7 +5456,14 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     if (json.status === 'error') {
                         throw new Error(json.message || 'เปลี่ยนรหัส PIN ไม่สำเร็จ');
                     }
+                    const oldAdminPin = sessionAdminPin;
                     sessionAdminPin = rawPin;
+                    if (activeStaffPin === oldAdminPin) {
+                        activeStaffPin = rawPin;
+                        if (localStorage.getItem(STORAGE_KEYS.STAFF_SESSION_PIN)) {
+                            localStorage.setItem(STORAGE_KEYS.STAFF_SESSION_PIN, rawPin);
+                        }
+                    }
                     document.getElementById('input-admin-pin-setting').value = '';
                     showToast('อัปเดตรหัส PIN แอดมินบน Google Apps Script เรียบร้อย (มีผลทุกเครื่องทันที)', 'success');
                 } catch (err) {
@@ -5681,7 +5870,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     saveMetersLocal();
                     refreshAllViews();
 
-                    const gpsPayload = { action: 'update_gps', ...target, gpsSheetName };
+                    const gpsPayload = { action: 'update_gps', pin: activeStaffPin, ...target, gpsSheetName };
                     const accTxt = formatGpsAccuracyLabel(target.gpsAccuracy);
                     if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
                         try {
@@ -5690,6 +5879,17 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                                 body: JSON.stringify(gpsPayload)
                             }, 12000);
                             if (!res.ok) throw new Error('HTTP ' + res.status);
+                            const respText = await res.text();
+                            if (respText.trim().startsWith('{')) {
+                                const parsedResp = JSON.parse(respText);
+                                if (parsedResp.unauthorized) {
+                                    await enqueueOfflinePayload(gpsPayload);
+                                    document.getElementById('modal-gps-picker')?.classList.add('hidden');
+                                    forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                                    return;
+                                }
+                                if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
+                            }
                             showToast(`บันทึกพิกัดมิเตอร์ ${target.code} (${accTxt || '≤ 1 ม.'}) ขึ้นชีตเรียบร้อย`, 'success');
                         } catch (_) {
                             await enqueueOfflinePayload(gpsPayload);
@@ -5840,32 +6040,133 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 showToast(`เปิดรอบบิลใหม่ ${getBillingLabel()} และยกยอด ${recordedCount} หลังเรียบร้อย`, 'success');
             });
 
-            // Staff PIN
-            document.getElementById('btn-save-staff-pin')?.addEventListener('click', () => {
+            // Staff Logout / Lock Button
+            document.getElementById('btn-staff-logout')?.addEventListener('click', () => {
+                forceLogoutAndClearSession('ออกจากระบบเรียบร้อย กรุณากรอกรหัสผ่านเพื่อเข้าใช้งานใหม่', true);
+                showToast('ล็อกหน้าจอและล้างข้อมูลแคชออกจากเครื่องแล้ว', 'info');
+            });
+
+            // Admin: Change Reader PIN on Apps Script Properties (READER_PIN)
+            document.getElementById('btn-save-staff-pin')?.addEventListener('click', async () => {
+                if (!requireAdminAccess('เปลี่ยนรหัสผ่านคนจดมิเตอร์')) return;
                 const rawPin = (document.getElementById('input-staff-pin')?.value || '').replace(/\D/g, '');
-                if (rawPin !== '' && rawPin.length !== 4) {
-                    showToast('กรุณากำหนดรหัส PIN เป็นตัวเลข 4 หลัก', 'warning');
+                if (rawPin.length < 4 || rawPin.length > 6) {
+                    showToast('กรุณากำหนดรหัสผ่านคนจดมิเตอร์เป็นตัวเลข 4-6 หลัก', 'warning');
                     return;
                 }
-                staffPin = rawPin;
-                localStorage.setItem(STORAGE_KEYS.STAFF_PIN, staffPin);
-                updatePinStatusUI();
-                showToast(staffPin ? 'เปิดใช้งานรหัส PIN 4 หลักเรียบร้อย' : 'ปิดการใช้งานรหัส PIN แล้ว', 'success');
-            });
-            document.getElementById('btn-test-lock-pin')?.addEventListener('click', () => {
-                if (staffPin && staffPin.length === 4) {
-                    document.getElementById('staff-pin-lock-overlay')?.classList.remove('hidden');
-                    document.getElementById('input-unlock-pin')?.focus();
+                if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) {
+                    showToast('กรุณาเชื่อมต่อ Apps Script Web App URL ก่อนเปลี่ยนรหัสผ่าน', 'warning');
+                    return;
+                }
+                const btn = document.getElementById('btn-save-staff-pin');
+                if (btn) btn.disabled = true;
+                try {
+                    const res = await fetchWithTimeout(appsScriptUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'change_reader_pin',
+                            currentAdminPin: sessionAdminPin,
+                            newPin: rawPin
+                        })
+                    }, 15000);
+                    const text = await res.text();
+                    if (text.trim().startsWith('<')) {
+                        throw new Error('Apps Script ตอบกลับเป็น HTML (เช็กการ Deploy เวอร์ชันใหม่)');
+                    }
+                    const json = JSON.parse(text);
+                    if (json.status === 'error') {
+                        throw new Error(json.message || 'เปลี่ยนรหัสผ่านคนจดมิเตอร์ไม่สำเร็จ');
+                    }
+                    document.getElementById('input-staff-pin').value = '';
+                    showToast('อัปเดตรหัสผ่านคนจดมิเตอร์ (READER_PIN) เรียบร้อย (มีผลทุกเครื่องทันที)', 'success');
+                } catch (err) {
+                    showToast('เปลี่ยนรหัสผ่านคนจดมิเตอร์ไม่สำเร็จ: ' + (err.message || err), 'error');
+                } finally {
+                    if (btn) btn.disabled = false;
                 }
             });
-            document.getElementById('btn-unlock-pin-submit')?.addEventListener('click', () => {
+
+            document.getElementById('btn-test-lock-pin')?.addEventListener('click', () => {
+                forceLogoutAndClearSession('ทดสอบล็อกหน้าจอ — กรอกรหัสผ่านคนจดมิเตอร์หรือแอดมินเพื่อเข้าสู่ระบบ', false);
+            });
+
+            // Staff Login Gate Submit (verifies READER_PIN or ADMIN_PIN via Apps Script)
+            document.getElementById('btn-unlock-pin-submit')?.addEventListener('click', async () => {
+                const submitBtn = document.getElementById('btn-unlock-pin-submit');
                 const entered = (document.getElementById('input-unlock-pin')?.value || '').trim();
-                if (entered === staffPin) {
-                    document.getElementById('staff-pin-lock-overlay')?.classList.add('hidden');
-                    document.getElementById('input-unlock-pin').value = '';
-                    showToast('ปลดล็อกหน้าจอสำเร็จ', 'success');
-                } else {
-                    showToast('รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่', 'error');
+                const remember = Boolean(document.getElementById('toggle-remember-staff-login')?.checked);
+
+                if (!entered) {
+                    setStaffLoginStatus('กรุณากรอกรหัสผ่านเจ้าหน้าที่ (4-6 หลัก)');
+                    document.getElementById('input-unlock-pin')?.focus();
+                    return;
+                }
+                if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) {
+                    setStaffLoginStatus('ไม่พบลิงก์ Google Apps Script Web App URL ในระบบ');
+                    return;
+                }
+
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'กำลังตรวจสอบ...';
+                }
+                setStaffLoginStatus('กำลังยืนยันรหัสผ่านกับ Google Apps Script...', false);
+
+                try {
+                    const res = await fetchWithTimeout(appsScriptUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'verify_staff_pin', pin: entered })
+                    }, 15000);
+                    const text = await res.text();
+                    if (text.trim().startsWith('<')) {
+                        throw new Error('Apps Script ตอบกลับเป็น HTML (กรุณาอัปเดต Code.gs และ Deploy เวอร์ชันใหม่สิทธิ์ "ทุกคน")');
+                    }
+                    const json = JSON.parse(text);
+                    if (json.status === 'error') {
+                        throw new Error(json.message || 'ตรวจสอบรหัสผ่านไม่สำเร็จ');
+                    }
+                    if (json.valid === true) {
+                        isStaffAuthenticated = true;
+                        activeStaffPin = entered;
+                        if (remember) {
+                            localStorage.setItem(STORAGE_KEYS.STAFF_SESSION_PIN, entered);
+                        } else {
+                            localStorage.removeItem(STORAGE_KEYS.STAFF_SESSION_PIN);
+                        }
+                        if (json.role === 'admin') {
+                            isAdminMode = true;
+                            sessionAdminPin = entered;
+                        } else {
+                            isAdminMode = false;
+                            sessionAdminPin = '';
+                        }
+                        try {
+                            const savedMeters = localStorage.getItem(STORAGE_KEYS.METERS);
+                            if (savedMeters) {
+                                const parsedMeters = JSON.parse(savedMeters);
+                                if (Array.isArray(parsedMeters)) metersData = parsedMeters;
+                            }
+                        } catch (_) {}
+
+                        document.getElementById('staff-pin-lock-overlay')?.classList.add('hidden');
+                        document.getElementById('input-unlock-pin').value = '';
+                        setStaffLoginStatus('');
+                        applyRoleAccessUI();
+                        refreshAllViews();
+                        showToast(json.role === 'admin' ? 'เข้าสู่ระบบสำเร็จ (สิทธิ์แอดมิน)' : 'เข้าสู่ระบบสำเร็จ (สิทธิ์คนจดมิเตอร์)', 'success');
+                        window.syncFromGoogleSheets(true);
+                    } else {
+                        setStaffLoginStatus('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+                        showToast('รหัสผ่านไม่ถูกต้อง', 'error');
+                    }
+                } catch (err) {
+                    setStaffLoginStatus(err.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ (ต้องมีอินเทอร์เน็ตตอนเข้าสู่ระบบครั้งแรก)');
+                    showToast('เข้าสู่ระบบไม่สำเร็จ: ' + (err.message || err), 'error');
+                } finally {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'เข้าสู่ระบบ';
+                    }
                 }
             });
             document.getElementById('input-unlock-pin')?.addEventListener('keydown', (e) => {
@@ -5903,7 +6204,9 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 }
                 refreshAllViews();
                 if (window.lucide) lucide.createIcons();
-                window.syncFromGoogleSheets(false);
+                if (isStaffAuthenticated && activeStaffPin) {
+                    window.syncFromGoogleSheets(false);
+                }
             } catch (err) {
                 console.error('Init error:', err);
                 showToast('เกิดข้อผิดพลาดระหว่างเริ่มระบบ: ' + (err.message || err), 'error');
