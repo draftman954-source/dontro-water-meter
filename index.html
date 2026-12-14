@@ -899,17 +899,18 @@
                         <input type="checkbox" id="toggle-allow-reader-gps" class="w-4 h-4 accent-sky-600 rounded shrink-0">
                     </label>
 
-                    <!-- Change Admin PIN -->
+                    <!-- Change Admin PIN (Stored securely in Apps Script Properties) -->
                     <div class="space-y-1.5">
-                        <label for="input-admin-pin-setting" class="block text-[11px] font-semibold text-slate-600">เปลี่ยนรหัส PIN แอดมิน (ตัวเลข 4-6 หลัก • ค่าเริ่มต้น 2569)</label>
+                        <label for="input-admin-pin-setting" class="block text-[11px] font-semibold text-slate-600">เปลี่ยนรหัส PIN แอดมิน (เก็บที่ Google Apps Script Properties • มีผลทุกเครื่อง)</label>
                         <div class="flex gap-2">
                             <input type="password" id="input-admin-pin-setting" inputmode="numeric" maxlength="6" placeholder="รหัส PIN แอดมินใหม่ (4-6 หลัก)"
                                 class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 font-display font-bold text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-500">
                             <button type="button" id="btn-save-admin-pin"
                                 class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-display font-semibold text-xs active:scale-95 transition">
-                                บันทึก PIN แอดมิน
+                                บันทึก PIN
                             </button>
                         </div>
+                        <p class="text-[10px] text-slate-500">รหัส PIN ไม่ถูกเก็บในหน้าเว็บหรือโค้ด HTML แต่ตรวจผ่านเซิร์ฟเวอร์ Google Apps Script โดยตรง</p>
                     </div>
                 </div>
 
@@ -1400,13 +1401,19 @@
             </div>
             <div>
                 <h3 class="font-display font-bold text-slate-800 text-base">เข้าสู่โหมดแอดมิน</h3>
-                <p class="text-xs text-slate-500 mt-0.5">กรอกรหัส PIN แอดมินเพื่อปลดล็อกสิทธิ์แก้ไขฐานข้อมูลและตั้งค่าระบบ</p>
+                <p class="text-xs text-slate-500 mt-0.5">ตรวจสอบรหัส PIN ผ่าน Google Apps Script (Script Properties)</p>
+            </div>
+            <div id="admin-login-script-url-wrap" class="hidden text-left space-y-1">
+                <label for="input-admin-login-script-url" class="block text-[11px] font-semibold text-slate-600">ลิงก์ Apps Script Web App URL (ตั้งค่าครั้งแรก)</label>
+                <input type="url" id="input-admin-login-script-url" placeholder="https://script.google.com/macros/s/.../exec"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
             </div>
             <input type="password" id="input-admin-unlock-pin" inputmode="numeric" maxlength="6" placeholder="••••"
                 class="w-full py-3 rounded-2xl bg-slate-100 border border-slate-200 text-center font-display font-bold text-2xl tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <p id="admin-login-status" class="hidden text-[11px] font-medium text-rose-600 leading-snug"></p>
             <div class="flex gap-2">
                 <button type="button" id="btn-cancel-admin-login" class="flex-1 py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-display font-semibold text-sm">ยกเลิก</button>
-                <button type="button" id="btn-submit-admin-login" class="flex-1 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-display font-bold text-sm shadow">ปลดล็อก</button>
+                <button type="button" id="btn-submit-admin-login" class="flex-1 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-display font-bold text-sm shadow disabled:opacity-60">ปลดล็อก</button>
             </div>
         </div>
     </div>
@@ -1420,7 +1427,7 @@
         const DEFAULT_SHEET_TAB = 'ฐานข้อมูลมิเตอร์';
         const DEFAULT_SHEET_GID = '1861249414';
         const LEGACY_SPREADSHEET_ID = '1iT2x3c69jV1h0kT9902iN7B4Y1G0lW_m2oE0z5M7n4s';
-        const DEFAULT_ADMIN_PIN = '2569';
+        const DEFAULT_APPS_SCRIPT_URL = ''; // (ไม่บังคับ) วางลิงก์ Web App URL (/exec) เพื่อให้ทุกเครื่องเชื่อมอัตโนมัติ
         const DONTRO_CENTER = [8.2156, 100.0456];
         const DONTRO_BOUNDS = { north: 8.2450, south: 8.1850, west: 100.0100, east: 100.0800 };
         const GPS_CONFIG = {
@@ -1457,7 +1464,6 @@
             SAVE_TO_DEVICE: 'swm_save_camera_to_device_v1',
             BILLING_PERIOD: 'swm_billing_period_v1',
             STAFF_PIN: 'swm_staff_pin_v1',
-            ADMIN_PIN: 'swm_admin_pin_v1',
             ALLOW_READER_GPS: 'swm_allow_reader_gps_v1',
             GMAPS_API_KEY: 'swm_gmaps_api_key_v1',
             MAP_MODE: 'swm_preferred_map_mode_v1',
@@ -1649,6 +1655,39 @@ function doGet(e) {
 function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents);
+
+    // ตรวจสอบรหัส PIN แอดมินจาก Script Properties (ไม่มีรหัสในไฟล์ HTML หรือ Code.gs)
+    if (payload.action === 'verify_admin_pin') {
+      const savedPin = String(PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '').trim();
+      if (!savedPin) {
+        return buildJsonResponse_({
+          status: 'error',
+          message: 'ยังไม่ได้ตั้งค่า ADMIN_PIN ใน Script Properties ของ Google Apps Script'
+        });
+      }
+      const inputPin = String(payload.pin || '').trim();
+      const isValid = inputPin !== '' && inputPin === savedPin;
+      if (!isValid) Utilities.sleep(800);
+      return buildJsonResponse_({ status: 'ok', valid: isValid });
+    }
+
+    // เปลี่ยนรหัส PIN แอดมินบน Script Properties (ต้องยืนยันด้วย PIN เดิม)
+    if (payload.action === 'change_admin_pin') {
+      const props = PropertiesService.getScriptProperties();
+      const savedPin = String(props.getProperty('ADMIN_PIN') || '').trim();
+      const currentPin = String(payload.currentPin || '').trim();
+      const newPin = String(payload.newPin || '').replace(/\\D/g, '').trim();
+      if (!savedPin || currentPin !== savedPin) {
+        Utilities.sleep(800);
+        return buildJsonResponse_({ status: 'error', message: 'รหัส PIN เดิมไม่ถูกต้อง ไม่มีสิทธิ์เปลี่ยนรหัส' });
+      }
+      if (newPin.length < 4 || newPin.length > 6) {
+        return buildJsonResponse_({ status: 'error', message: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4-6 หลัก' });
+      }
+      props.setProperty('ADMIN_PIN', newPin);
+      return buildJsonResponse_({ status: 'ok', updated: true });
+    }
+
     const ss = getTargetSpreadsheet_();
 
     if (payload.action === 'update_gps') {
@@ -1900,7 +1939,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let selectedBillingYear = String(NOW_DATE.getFullYear() + 543);
         let staffPin = '';
         let isAdminMode = false; // Always start in Meter Reader (read-only DB) mode
-        let adminPin = DEFAULT_ADMIN_PIN;
+        let sessionAdminPin = ''; // เก็บใน RAM เฉพาะตอนปลดล็อกอยู่เท่านั้น (ไม่ลง localStorage)
         let allowReaderGpsEdit = false;
         let currentFieldStatus = 'ปกติ';
         let currentFieldNote = '';
@@ -2718,16 +2757,36 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             if (gpsToggle) gpsToggle.checked = allowReaderGpsEdit;
         }
 
+        function setAdminLoginStatus(msg = '', isError = true) {
+            const el = document.getElementById('admin-login-status');
+            if (!el) return;
+            if (!msg) {
+                el.textContent = '';
+                el.classList.add('hidden');
+                return;
+            }
+            el.textContent = msg;
+            el.className = `text-[11px] font-medium leading-snug ${isError ? 'text-rose-600' : 'text-sky-700'}`;
+            el.classList.remove('hidden');
+        }
+
         function openAdminLoginModal() {
             const modal = document.getElementById('modal-admin-login');
             const inp = document.getElementById('input-admin-unlock-pin');
+            const urlWrap = document.getElementById('admin-login-script-url-wrap');
+            const urlInp = document.getElementById('input-admin-login-script-url');
             if (inp) inp.value = '';
+            setAdminLoginStatus('');
+            const hasScript = Boolean(appsScriptUrl && appsScriptUrl.startsWith('http'));
+            if (urlWrap) urlWrap.classList.toggle('hidden', hasScript);
+            if (urlInp) urlInp.value = appsScriptUrl || '';
             modal?.classList.remove('hidden');
-            setTimeout(() => inp?.focus(), 60);
+            setTimeout(() => (hasScript ? inp : urlInp)?.focus(), 60);
         }
 
         function lockAdminMode() {
             isAdminMode = false;
+            sessionAdminPin = '';
             applyRoleAccessUI();
             renderDbList();
             if (mainMap) renderMapMarkers();
@@ -2773,14 +2832,14 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     }
                 }
 
-                appsScriptUrl = (localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || '').trim();
+                appsScriptUrl = (localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || DEFAULT_APPS_SCRIPT_URL || '').trim();
                 geminiApiKey = (localStorage.getItem(STORAGE_KEYS.GEMINI_API_KEY) || '').trim();
                 const savedThinking = (localStorage.getItem(STORAGE_KEYS.AI_THINKING_LEVEL) || 'LOW').trim().toUpperCase();
                 aiThinkingLevel = savedThinking === 'MEDIUM' ? 'MEDIUM' : 'LOW';
                 googleMapsApiKey = (localStorage.getItem(STORAGE_KEYS.GMAPS_API_KEY) || '').trim();
                 preferredMapMode = (localStorage.getItem(STORAGE_KEYS.MAP_MODE) || 'satHybrid').trim() || 'satHybrid';
                 staffPin = (localStorage.getItem(STORAGE_KEYS.STAFF_PIN) || '').trim();
-                adminPin = (localStorage.getItem(STORAGE_KEYS.ADMIN_PIN) || DEFAULT_ADMIN_PIN).trim() || DEFAULT_ADMIN_PIN;
+                localStorage.removeItem('swm_admin_pin_v1'); // ล้างรหัส PIN เก่าที่เคยเก็บในเครื่องออก
                 allowReaderGpsEdit = localStorage.getItem(STORAGE_KEYS.ALLOW_READER_GPS) === 'true';
 
                 const pipeRaw = localStorage.getItem(STORAGE_KEYS.PIPELINE_CFG);
@@ -5116,33 +5175,113 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('btn-cancel-admin-login')?.addEventListener('click', () => {
                 document.getElementById('modal-admin-login')?.classList.add('hidden');
             });
-            document.getElementById('btn-submit-admin-login')?.addEventListener('click', () => {
+            document.getElementById('btn-submit-admin-login')?.addEventListener('click', async () => {
+                const submitBtn = document.getElementById('btn-submit-admin-login');
                 const entered = (document.getElementById('input-admin-unlock-pin')?.value || '').trim();
-                if (entered === adminPin) {
-                    isAdminMode = true;
-                    document.getElementById('modal-admin-login')?.classList.add('hidden');
-                    applyRoleAccessUI();
-                    renderDbList();
-                    if (mainMap) renderMapMarkers();
-                    showToast('ปลดล็อกโหมดแอดมินเรียบร้อย (สามารถแก้ไขฐานข้อมูลและตั้งค่าระบบได้)', 'success');
-                } else {
-                    showToast('รหัส PIN แอดมินไม่ถูกต้อง กรุณาลองใหม่', 'error');
+                const modalScriptUrl = (document.getElementById('input-admin-login-script-url')?.value || '').trim();
+                const targetUrl = (appsScriptUrl && appsScriptUrl.startsWith('http')) ? appsScriptUrl : modalScriptUrl;
+
+                if (!targetUrl || !targetUrl.startsWith('http')) {
+                    document.getElementById('admin-login-script-url-wrap')?.classList.remove('hidden');
+                    setAdminLoginStatus('กรุณาวางลิงก์ Google Apps Script Web App URL (/exec) ก่อนปลดล็อก');
+                    document.getElementById('input-admin-login-script-url')?.focus();
+                    return;
+                }
+                if (!entered) {
+                    setAdminLoginStatus('กรุณากรอกรหัส PIN แอดมิน');
+                    document.getElementById('input-admin-unlock-pin')?.focus();
+                    return;
+                }
+
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'กำลังตรวจ...';
+                }
+                setAdminLoginStatus('กำลังตรวจสอบรหัสผ่านกับ Google Apps Script...', false);
+
+                try {
+                    const res = await fetchWithTimeout(targetUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'verify_admin_pin', pin: entered })
+                    }, 15000);
+                    const text = await res.text();
+                    if (text.trim().startsWith('<')) {
+                        throw new Error('Apps Script ตอบกลับเป็น HTML (เช็กการ Deploy เวอร์ชันใหม่และสิทธิ์เป็น ทุกคน)');
+                    }
+                    const json = JSON.parse(text);
+                    if (json.status === 'error') {
+                        throw new Error(json.message || 'ตรวจสอบรหัสไม่สำเร็จ');
+                    }
+                    if (json.valid === true) {
+                        if (!appsScriptUrl && modalScriptUrl) {
+                            appsScriptUrl = modalScriptUrl;
+                            localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, appsScriptUrl);
+                            const scriptInp = document.getElementById('input-apps-script-url');
+                            if (scriptInp) scriptInp.value = appsScriptUrl;
+                        }
+                        isAdminMode = true;
+                        sessionAdminPin = entered;
+                        document.getElementById('modal-admin-login')?.classList.add('hidden');
+                        setAdminLoginStatus('');
+                        applyRoleAccessUI();
+                        renderDbList();
+                        if (mainMap) renderMapMarkers();
+                        showToast('ปลดล็อกโหมดแอดมินเรียบร้อย (ยืนยันผ่าน Apps Script แล้ว)', 'success');
+                    } else {
+                        setAdminLoginStatus('รหัส PIN แอดมินไม่ถูกต้อง กรุณาลองใหม่');
+                        showToast('รหัส PIN แอดมินไม่ถูกต้อง', 'error');
+                    }
+                } catch (err) {
+                    setAdminLoginStatus(err.message || 'ไม่สามารถเชื่อมต่อ Apps Script ได้ (ต้องมีอินเทอร์เน็ต)');
+                    showToast('ตรวจสอบ PIN ไม่สำเร็จ: ' + (err.message || err), 'error');
+                } finally {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'ปลดล็อก';
+                    }
                 }
             });
             document.getElementById('input-admin-unlock-pin')?.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') document.getElementById('btn-submit-admin-login')?.click();
             });
-            document.getElementById('btn-save-admin-pin')?.addEventListener('click', () => {
+            document.getElementById('btn-save-admin-pin')?.addEventListener('click', async () => {
                 if (!requireAdminAccess('เปลี่ยนรหัส PIN แอดมิน')) return;
                 const rawPin = (document.getElementById('input-admin-pin-setting')?.value || '').replace(/\D/g, '');
                 if (rawPin.length < 4 || rawPin.length > 6) {
                     showToast('กรุณากำหนดรหัส PIN แอดมินเป็นตัวเลข 4-6 หลัก', 'warning');
                     return;
                 }
-                adminPin = rawPin;
-                localStorage.setItem(STORAGE_KEYS.ADMIN_PIN, adminPin);
-                document.getElementById('input-admin-pin-setting').value = '';
-                showToast('บันทึกรหัส PIN แอดมินใหม่เรียบร้อยแล้ว', 'success');
+                if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) {
+                    showToast('กรุณาเชื่อมต่อ Apps Script Web App URL ก่อนเปลี่ยนรหัส PIN', 'warning');
+                    return;
+                }
+                const btn = document.getElementById('btn-save-admin-pin');
+                if (btn) btn.disabled = true;
+                try {
+                    const res = await fetchWithTimeout(appsScriptUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'change_admin_pin',
+                            currentPin: sessionAdminPin,
+                            newPin: rawPin
+                        })
+                    }, 15000);
+                    const text = await res.text();
+                    if (text.trim().startsWith('<')) {
+                        throw new Error('Apps Script ตอบกลับเป็น HTML (เช็กการ Deploy เวอร์ชันใหม่)');
+                    }
+                    const json = JSON.parse(text);
+                    if (json.status === 'error') {
+                        throw new Error(json.message || 'เปลี่ยนรหัส PIN ไม่สำเร็จ');
+                    }
+                    sessionAdminPin = rawPin;
+                    document.getElementById('input-admin-pin-setting').value = '';
+                    showToast('อัปเดตรหัส PIN แอดมินบน Google Apps Script เรียบร้อย (มีผลทุกเครื่องทันที)', 'success');
+                } catch (err) {
+                    showToast('เปลี่ยนรหัส PIN ไม่สำเร็จ: ' + (err.message || err), 'error');
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
             });
             document.getElementById('toggle-allow-reader-gps')?.addEventListener('change', (e) => {
                 if (!requireAdminAccess('ตั้งค่าสิทธิ์ปักหมุด GPS')) {
