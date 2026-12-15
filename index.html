@@ -660,51 +660,26 @@
                             </button>
                         </div>
                     </div>
-                </div>
 
-                <!-- Gemini AI Result Card -->
-                <div id="ai-result-card" class="hidden rounded-2xl p-3.5 bg-gradient-to-br from-emerald-50 to-sky-50 border-2 border-emerald-200/90 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <p class="font-display font-bold text-emerald-900 text-xs sm:text-sm flex items-center gap-1.5">
-                            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-600"></i>
-                            <span>ผลการอ่านค่าจาก Gemini AI</span>
-                        </p>
-                        <span id="ai-model-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white text-sky-700 border border-sky-200 font-mono font-semibold">AI</span>
-                    </div>
-
-                    <!-- Single-Call Enhanced Center-Crop Preview -->
-                    <div id="ai-zoom-crop-box" class="hidden rounded-xl p-2 bg-white/95 border border-emerald-200 space-y-1.5">
-                        <div class="flex items-center justify-between gap-2 text-[10px]">
-                            <span id="ai-zoom-crop-title" class="font-display font-bold text-emerald-800 flex items-center gap-1 truncate">
-                                <i data-lucide="zoom-in" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-                                <span>ภาพครอปกลางเร่งคมชัด (ส่งคู่ใน 1 คำขอ)</span>
-                            </span>
-                            <span id="ai-zoom-crop-meta" class="font-mono text-slate-500 shrink-0">1-Call</span>
-                        </div>
-                        <div class="w-full h-28 rounded-lg bg-slate-900 overflow-hidden flex items-center justify-center p-1">
-                            <img id="ai-zoom-crop-img" src="" alt="ภาพครอปซูมหน้าปัดมิเตอร์" class="max-h-full max-w-full object-contain rounded">
+                    <!-- Quick Editable Meter Code & Reading (Directly Below Real Photo for Side-by-Side Verification) -->
+                    <div id="ai-quick-edit-box" class="rounded-2xl p-2.5 bg-gradient-to-br from-emerald-50/90 to-sky-50/90 border-2 border-emerald-200/90">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label for="input-ai-code-edit" class="block text-[11px] font-semibold text-slate-700 mb-1">รหัสมิเตอร์ (AI / แก้ไขได้)</label>
+                                <input type="text" id="input-ai-code-edit" placeholder="เช่น 01286"
+                                    class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-300 font-display font-bold text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label for="input-ai-reading-edit" class="block text-[11px] font-semibold text-slate-700 mb-1">เลขหน่วยน้ำ (AI / แก้ไขได้)</label>
+                                <input type="number" id="input-ai-reading-edit" inputmode="numeric" placeholder="0"
+                                    class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-300 font-display font-bold text-base text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
                         </div>
                     </div>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label for="input-ai-code-edit" class="block text-[11px] font-semibold text-slate-600 mb-1">รหัสมิเตอร์ (AI / แก้ไขได้)</label>
-                            <input type="text" id="input-ai-code-edit" placeholder="เช่น 01286"
-                                class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-300 font-display font-bold text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                        </div>
-                        <div>
-                            <label for="input-ai-reading-edit" class="block text-[11px] font-semibold text-slate-600 mb-1">เลขหน่วยน้ำ (AI / แก้ไขได้)</label>
-                            <input type="number" id="input-ai-reading-edit" inputmode="numeric" placeholder="0"
-                                class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-300 font-display font-bold text-base text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                        </div>
-                    </div>
-
-                    <p id="ai-result-notes" class="text-[11px] text-slate-600 leading-relaxed"></p>
-                    <div id="ai-slots-preview" class="hidden flex items-center gap-1.5 flex-wrap text-[11px]"></div>
                 </div>
 
                 <!-- ==================== QUICK CONFIRM BAR ==================== -->
-                <div class="pt-1 space-y-2.5">
+                <div class="pt-0.5 space-y-2">
                     <div id="confirm-summary-strip" class="hidden rounded-2xl px-3.5 py-2.5 bg-sky-50 border border-sky-200 flex items-center justify-between gap-2 text-xs">
                         <div class="min-w-0">
                             <p class="font-bold text-sky-900 truncate" id="confirm-strip-owner">-</p>
@@ -778,6 +753,34 @@
                             </button>
                         </div>
                     </div>
+                </div>
+
+                <!-- Gemini AI Result Detail Card (Bottom Section) -->
+                <div id="ai-result-card" class="hidden rounded-2xl p-3.5 bg-gradient-to-br from-emerald-50 to-sky-50 border border-emerald-200/90 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <p class="font-display font-bold text-emerald-900 text-xs sm:text-sm flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-600"></i>
+                            <span>ผลการอ่านค่าจาก Gemini AI</span>
+                        </p>
+                        <span id="ai-model-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white text-sky-700 border border-sky-200 font-mono font-semibold">AI</span>
+                    </div>
+
+                    <!-- Auto-Zoomed & Rotated Dial Crop Preview -->
+                    <div id="ai-zoom-crop-box" class="hidden rounded-xl p-2 bg-white/95 border border-emerald-200 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2 text-[10px]">
+                            <span id="ai-zoom-crop-title" class="font-display font-bold text-emerald-800 flex items-center gap-1 truncate">
+                                <i data-lucide="zoom-in" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                                <span>ภาพครอปกลางเร่งคมชัด (ส่งคู่ใน 1 คำขอ)</span>
+                            </span>
+                            <span id="ai-zoom-crop-meta" class="font-mono text-slate-500 shrink-0">1-Call</span>
+                        </div>
+                        <div class="w-full h-28 rounded-lg bg-slate-900 overflow-hidden flex items-center justify-center p-1">
+                            <img id="ai-zoom-crop-img" src="" alt="ภาพครอปซูมหน้าปัดมิเตอร์" class="max-h-full max-w-full object-contain rounded">
+                        </div>
+                    </div>
+
+                    <p id="ai-result-notes" class="text-[11px] text-slate-600 leading-relaxed"></p>
+                    <div id="ai-slots-preview" class="hidden flex items-center gap-1.5 flex-wrap text-[11px]"></div>
                 </div>
             </div>
         </section>
@@ -5114,6 +5117,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 } else {
                     document.getElementById('ai-result-card')?.classList.add('hidden');
                     document.getElementById('ai-slots-preview')?.classList.add('hidden');
+                    const aiCodeEdit = document.getElementById('input-ai-code-edit');
+                    const aiReadEdit = document.getElementById('input-ai-reading-edit');
+                    if (aiCodeEdit) aiCodeEdit.value = item.detectedCode || '';
+                    if (aiReadEdit) aiReadEdit.value = item.reading ?? '';
                 }
             } catch (err) {
                 showToast('ไม่สามารถเปิดรูปในคิวได้: ' + err.message, 'error');
@@ -6481,6 +6488,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             document.getElementById('photo-preview-wrapper')?.classList.add('hidden');
             document.getElementById('ai-result-card')?.classList.add('hidden');
             document.getElementById('ai-slots-preview')?.classList.add('hidden');
+            const aiCodeEdit = document.getElementById('input-ai-code-edit');
+            const aiReadEdit = document.getElementById('input-ai-reading-edit');
+            if (aiCodeEdit) aiCodeEdit.value = '';
+            if (aiReadEdit) aiReadEdit.value = '';
         }
 
         async function handleConfirmSave() {
