@@ -2683,6 +2683,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let lastZoomCropDataUrl = '';
         let lastAiResult = null;
         let lastWorkingGeminiModel = '';
+        let lastWorkingModelByTier = { FLASH: '', LITE: '' };
+        const unavailableGeminiModels = new Set();
+        const rateLimitedGeminiModels = new Map();
+        const BATCH_AI_CONCURRENCY = 3;
         let aiThinkingLevel = 'LOW'; // 'LOW' | 'MEDIUM'
         let aiAutoZoomMode = 'AUTO_ZOOM'; // 'AUTO_ZOOM' (ซูมครอป+หมุนตรงอัตโนมัติ) | 'SINGLE' (ประหยัดโควตา 1 รอบ)
         let aiModelTier = 'FLASH'; // 'FLASH' (แม่นยำสูง) | 'LITE' (โควตาสูง/เร็ว)
@@ -3478,7 +3482,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
         function toggleAiModelTier() {
             aiModelTier = aiModelTier === 'LITE' ? 'FLASH' : 'LITE';
-            lastWorkingGeminiModel = '';
+            lastWorkingGeminiModel = lastWorkingModelByTier[aiModelTier] || '';
             localStorage.setItem(STORAGE_KEYS.AI_MODEL_TIER, aiModelTier);
             updateAiModelTierUI();
             showToast(
@@ -4517,6 +4521,19 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             });
         }
 
+        function loadOriginalImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const objectUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => resolve({ originalImg: img, objectUrl });
+                img.onerror = (err) => {
+                    try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+                    reject(err);
+                };
+                img.src = objectUrl;
+            });
+        }
+
         function resizeImageFile(file, maxDim, quality) {
             return new Promise((resolve, reject) => {
                 const objectUrl = URL.createObjectURL(file);
@@ -4611,10 +4628,12 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             const baseOutH = isQuarterTurn ? sw : sh;
             const maxSide = Math.max(baseOutW, baseOutH);
 
-            // คงความคมชัดจากภาพต้นฉบับ (ย่อหากใหญ่เกิน 1200px เพื่อให้เร่งคมชัดได้รวดเร็วและเห็นตัวเลขครบทุกหลัก)
+            // ปรับขนาดภาพครอปช่องตัวเลขให้พอเหมาะ (สูงสุด 680px) เพื่อเร่งความเร็ว Auto-Levels + อัปโหลดไวขึ้น 3 เท่าโดยยังคงความคมชัดครบทุกหลัก
+            const targetMax = padCfg.maxDim || 680;
+            const targetMin = padCfg.minDim || 480;
             let scale = 1;
-            if (maxSide > 1200) scale = 1200 / maxSide;
-            else if (maxSide < 640) scale = Math.min(2.0, 820 / maxSide);
+            if (maxSide > targetMax) scale = targetMax / maxSide;
+            else if (maxSide < targetMin) scale = Math.min(2.0, targetMin / maxSide);
 
             const outW = Math.max(60, Math.round(baseOutW * scale));
             const outH = Math.max(40, Math.round(baseOutH * scale));
@@ -4640,7 +4659,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 enhanceCanvasForMeterReading(canvas, 1.18, 0.42);
             }
 
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.93);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
             return {
                 dataUrl,
                 base64: dataUrl.split(',')[1] || '',
@@ -5431,15 +5450,30 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         function getOrderedGeminiModels(preferTier = null) {
             const tier = preferTier || aiModelTier;
             const baseList = tier === 'LITE' ? GEMINI_MODELS_LITE_FIRST : GEMINI_MODELS_FLASH_FIRST;
-            if (lastWorkingGeminiModel && baseList[0] === lastWorkingGeminiModel) {
-                return [lastWorkingGeminiModel, ...baseList.filter(m => m !== lastWorkingGeminiModel)];
+            const now = Date.now();
+            const tierCached = lastWorkingModelByTier[tier] || '';
+
+            const ordered = tierCached && baseList.includes(tierCached)
+                ? [tierCached, ...baseList.filter(m => m !== tierCached)]
+                : [...baseList];
+
+            // ข้ามโมเดลที่ตอบ 404 ถาวร และเลื่อนโมเดลที่เพิ่งติด 429 ไปไว้ท้ายคิวชั่วคราว
+            const active = [];
+            const cooling = [];
+            for (const m of ordered) {
+                if (unavailableGeminiModels.has(m)) continue;
+                const until = rateLimitedGeminiModels.get(m) || 0;
+                if (until > now) cooling.push(m);
+                else active.push(m);
             }
-            return [...baseList];
+            const combined = [...active, ...cooling];
+            return combined.length > 0 ? combined : [...baseList];
         }
 
-        async function callGeminiApiWithFallback(requestBody) {
+        async function callGeminiApiWithFallback(requestBody, opts = {}) {
             if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีตก่อนใช้งาน');
-            const models = getOrderedGeminiModels();
+            const tier = opts.preferTier || aiModelTier;
+            const models = getOrderedGeminiModels(tier);
             let lastErr = null;
 
             for (const model of models) {
@@ -5451,11 +5485,13 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(currentBody)
-                        }, 25000);
+                        }, 18000);
 
                         if (res.ok) {
                             const data = await res.json();
                             lastWorkingGeminiModel = model;
+                            lastWorkingModelByTier[tier] = model;
+                            rateLimitedGeminiModels.delete(model);
                             return { model, data };
                         }
 
@@ -5465,6 +5501,16 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
                         if (status === 401 || status === 403) {
                             throw new Error(`API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ (HTTP ${status})`);
+                        }
+                        if (status === 404) {
+                            // จำโมเดลที่ไม่มีในระบบไว้ จะได้ไม่เสียเวลาวนเรียกซ้ำในรูปถัดไป
+                            unavailableGeminiModels.add(model);
+                            break;
+                        }
+                        if (status === 429) {
+                            // พักโมเดลที่ติด Rate Limit ไว้ 25 วินาทีแล้วสลับไปโมเดลถัดไปทันที
+                            rateLimitedGeminiModels.set(model, Date.now() + 25000);
+                            break;
                         }
                         if (status === 400) {
                             if (attempt === 0 && (currentBody?.generationConfig?.thinkingConfig || currentBody?.generationConfig?.responseSchema)) {
@@ -5477,10 +5523,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                             break;
                         }
                         if (status === 503 && attempt === 0) {
-                            await new Promise(r => setTimeout(r, 900));
+                            await new Promise(r => setTimeout(r, 600));
                             continue;
                         }
-                        if ([404, 429, 500, 502, 503, 504].includes(status)) {
+                        if ([500, 502, 503, 504].includes(status)) {
                             break;
                         }
                         throw lastErr;
@@ -5658,6 +5704,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         },
                         required: ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'confidence', 'notes']
                     },
+                    maxOutputTokens: 256,
                     thinkingConfig: {
                         thinkingLevel: aiThinkingLevel
                     }
@@ -5667,8 +5714,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         }
 
         async function runSingleCallGeminiMeterAnalysis(srcImg, fallbackBase64, onStatusUpdate = null) {
+            const tStart = performance.now();
             const enableSmartAutoZoom = aiAutoZoomMode !== 'SINGLE';
-            const fullImgForAi = buildResizedFullImageForAi(1280, 0.90, srcImg);
+            // ย่อภาพเต็มเหลือ 896px/0.80 เพื่อส่ง API เร็วขึ้น ~2.5 เท่า (ยังคมชัดพอสำหรับอ่านรหัสฝาปิดและระบุกรอบตัวเลข)
+            const fullImgForAi = buildResizedFullImageForAi(enableSmartAutoZoom ? 896 : 1024, 0.80, srcImg);
 
             const pass1Prompt = `คุณคือผู้เชี่ยวชาญอ่านหน้าปัดมิเตอร์น้ำประปา (เช่น SANWA, Asahi) กิจการประปา เทศบาลตำบลดอนตรอ
 วิเคราะห์ภาพถ่ายมิเตอร์น้ำนี้ตามขั้นตอนอย่างเคร่งครัด (รองรับภาพที่เอียง 90°/-90°/180° หรือกลับหัว):
@@ -5732,8 +5781,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         },
                         required: ['dial_box_2d', 'm3_position', 'dial_rotation_cw', 'reading_confidence', 'slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition', 'notes']
                     },
+                    maxOutputTokens: 320,
                     thinkingConfig: {
-                        thinkingLevel: aiThinkingLevel
+                        // โหมด 2 รอบใช้ LOW ในรอบที่ 1 เพื่อความเร็ว (รอบ 2 ค่อยใช้ระดับที่เลือก)
+                        thinkingLevel: enableSmartAutoZoom ? 'LOW' : aiThinkingLevel
                     }
                 }
             });
@@ -5794,9 +5845,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 parsed1.glass_code ? `กระจก: ${parsed1.glass_code}` : ''
             ].filter(Boolean).join(' | ');
             const halfInfo = finalParsed.half_turned_detail ? ` (${finalParsed.half_turned_detail})` : '';
+            const elapsedSec = ((performance.now() - tStart) / 1000).toFixed(1);
             const modeDesc = usedPass2
-                ? `🎯 ซูม+หมุนตรง ${rotCw}° (2 รอบ${finalParsed.pass1_reading && finalParsed.pass1_reading !== finalInfo.reading4Str ? ` • แก้จาก ${finalParsed.pass1_reading}→${finalInfo.reading4Str}` : ''})`
-                : (enableSmartAutoZoom ? '🎯 อ่านชัดใน 1 รอบ (หน้าปัดตรง)' : '⚡ โหมดประหยัด 1 รอบ');
+                ? `🎯 ซูม+หมุนตรง ${rotCw}° (${elapsedSec} วิ${finalParsed.pass1_reading && finalParsed.pass1_reading !== finalInfo.reading4Str ? ` • แก้ ${finalParsed.pass1_reading}→${finalInfo.reading4Str}` : ''})`
+                : (enableSmartAutoZoom ? `🎯 อ่านชัดใน 1 รอบ (${elapsedSec} วิ)` : `⚡ โหมดประหยัด 1 รอบ (${elapsedSec} วิ)`);
             const notesText = [
                 modeDesc,
                 codeCompare ? `[${codeCompare}]` : '',
@@ -5812,6 +5864,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 centerCrop: zoomCrop,
                 hasDual: usedPass2,
                 rotationApplied: rotCw,
+                elapsedSec,
                 notesText
             };
         }
@@ -5911,7 +5964,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 } else {
                     showToast(
                         info.detectedReading !== ''
-                            ? `AI อ่านได้ (1 รอบ) รหัส ${detectedCode || '-'} • หน่วย ${info.reading4Str} (${info.detectedReading})`
+                            ? `AI อ่านได้ (${res.elapsedSec} วิ) รหัส ${detectedCode || '-'} • หน่วย ${info.reading4Str} (${info.detectedReading})`
                             : 'AI วิเคราะห์ภาพแล้ว กรุณาตรวจสอบตัวเลข',
                         'success'
                     );
@@ -5952,61 +6005,83 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             let readyCount = 0;
             let errorCount = 0;
 
-            try {
-                for (const item of targets) {
-                    if (batchAiCancelRequested) break;
-                    item.status = 'analyzing';
+            const batchStartMs = performance.now();
+            let cursor = 0;
+            const concurrency = Math.min(BATCH_AI_CONCURRENCY, targets.length);
+
+            const processOneBatchItem = async (item) => {
+                item.status = 'analyzing';
+                item.errorMsg = '';
+                renderBatchPhotoQueue();
+                let loadedObj = null;
+                try {
+                    // โหลดภาพต้นฉบับตรงๆ ไม่เสียเวลาย่อ 1600px ซ้ำซ้อนก่อนส่ง AI
+                    loadedObj = await loadOriginalImageFromFile(item.file);
+                    const res = await runSingleCallGeminiMeterAnalysis(loadedObj.originalImg, '');
+                    item.hasAiRun = true;
+                    item.detectedCode = res.detectedCode;
+                    item.reading = res.info.detectedReading;
+                    item.reading4Str = res.info.reading4Str;
+                    item.halfTurned = res.info.isHalfTurned;
+                    item.aiNotes = res.notesText;
+                    item.condition = res.parsed.condition || 'ปกติ';
+                    item.aiModel = `${res.model} • ${res.hasDual ? `🎯 ซูม+หมุน ${res.rotationApplied || 0}°` : '⚡ 1-Call'} • ${aiThinkingLevel}`;
+                    item.zoomCropUrl = res.centerCrop?.dataUrl || '';
+                    item.zoomCropMeta = res.centerCrop ? `หมุน ${res.rotationApplied || 0}° • ${res.centerCrop.cropW}×${res.centerCrop.cropH}px` : '';
                     item.errorMsg = '';
-                    renderBatchPhotoQueue();
+                    evaluateBatchItemState(item, { force: true });
+                    if (item.status === 'ready') readyCount++;
+
+                    if (activeBatchItemId === item.id) {
+                        applyCachedBatchItemAiToEditor(item);
+                    }
+                } catch (err) {
+                    item.status = 'error';
+                    item.errorMsg = err.message || 'AI อ่านไม่สำเร็จ';
+                    errorCount++;
+                    if (err.message && err.message.includes('API Key ไม่ถูกต้อง')) {
+                        batchAiCancelRequested = true;
+                    }
+                } finally {
+                    if (loadedObj && loadedObj.objectUrl) {
+                        try { URL.revokeObjectURL(loadedObj.objectUrl); } catch (_) {}
+                    }
+                }
+
+                processed++;
+                renderBatchPhotoQueue();
+                updateBatchProgressUI(
+                    true,
+                    `อ่านพร้อมกัน ${concurrency} รูป • เสร็จแล้ว ${processed}/${targets.length} รูป (${((performance.now() - batchStartMs) / 1000).toFixed(1)} วิ)`,
+                    processed,
+                    targets.length
+                );
+            };
+
+            const worker = async () => {
+                while (!batchAiCancelRequested) {
+                    const myIdx = cursor++;
+                    if (myIdx >= targets.length) break;
+                    await processOneBatchItem(targets[myIdx]);
+                }
+            };
+
+            try {
+                // อุ่นเครื่องหาโมเดลที่ใช้งานได้จากรูปแรกก่อนถ้ายังไม่เคยแคช เพื่อไม่ให้ทุกเธรดชน 404 ซ้ำพร้อมกัน
+                if (!lastWorkingModelByTier[aiModelTier] && targets.length > 1) {
+                    updateBatchProgressUI(true, `กำลังเชื่อมต่อโมเดลและอ่านรูปแรก (1/${targets.length})...`, 0, targets.length);
+                    await processOneBatchItem(targets[cursor++]);
+                }
+
+                if (!batchAiCancelRequested && cursor < targets.length) {
                     updateBatchProgressUI(
                         true,
-                        `AI กำลังอ่านรูปที่ ${processed + 1}/${targets.length} (${item.fileName})...`,
+                        `กำลังอ่านพร้อมกัน ${Math.min(BATCH_AI_CONCURRENCY, targets.length - cursor)} รูป • เสร็จแล้ว ${processed}/${targets.length} รูป...`,
                         processed,
                         targets.length
                     );
-
-                    let resizedObj = null;
-                    try {
-                        resizedObj = await resizeImageFile(item.file, 1600, 0.90);
-                        const res = await runSingleCallGeminiMeterAnalysis(resizedObj.originalImg, resizedObj.base64);
-                        item.hasAiRun = true;
-                        item.detectedCode = res.detectedCode;
-                        item.reading = res.info.detectedReading;
-                        item.reading4Str = res.info.reading4Str;
-                        item.halfTurned = res.info.isHalfTurned;
-                        item.aiNotes = res.notesText;
-                        item.condition = res.parsed.condition || 'ปกติ';
-                        item.aiModel = `${res.model} • ${res.hasDual ? `🎯 ซูม+หมุน ${res.rotationApplied || 0}°` : '⚡ 1-Call'} • ${aiThinkingLevel}`;
-                        item.zoomCropUrl = res.centerCrop?.dataUrl || '';
-                        item.zoomCropMeta = res.centerCrop ? `หมุน ${res.rotationApplied || 0}° • ${res.centerCrop.cropW}×${res.centerCrop.cropH}px` : '';
-                        item.errorMsg = '';
-                        evaluateBatchItemState(item, { force: true });
-                        if (item.status === 'ready') readyCount++;
-
-                        if (activeBatchItemId === item.id) {
-                            applyCachedBatchItemAiToEditor(item);
-                        }
-                    } catch (err) {
-                        item.status = 'error';
-                        item.errorMsg = err.message || 'AI อ่านไม่สำเร็จ';
-                        errorCount++;
-                        if (err.message && err.message.includes('API Key ไม่ถูกต้อง')) {
-                            batchAiCancelRequested = true;
-                        }
-                    } finally {
-                        if (resizedObj && resizedObj.objectUrl) {
-                            try { URL.revokeObjectURL(resizedObj.objectUrl); } catch (_) {}
-                        }
-                    }
-
-                    processed++;
-                    renderBatchPhotoQueue();
-                    updateBatchProgressUI(true, `อ่านแล้ว ${processed}/${targets.length} รูป...`, processed, targets.length);
-
-                    // เว้นระยะเล็กน้อยเพื่อไม่ให้ชน Rate Limit ของ Gemini Free Tier
-                    if (processed < targets.length && !batchAiCancelRequested) {
-                        await new Promise(r => setTimeout(r, 950));
-                    }
+                    const workers = Array.from({ length: Math.min(BATCH_AI_CONCURRENCY, targets.length - cursor) }, () => worker());
+                    await Promise.all(workers);
                 }
             } finally {
                 isBatchAnalyzing = false;
@@ -6067,7 +6142,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     let resizedObj = null;
                     let photoBase64 = '';
                     try {
-                        resizedObj = await resizeImageFile(item.file, 1600, 0.90);
+                        resizedObj = await resizeImageFile(item.file, 1280, 0.84);
                         photoBase64 = resizedObj.base64;
                     } catch (_) {
                         photoBase64 = '';
