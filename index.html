@@ -321,8 +321,14 @@
                     </div>
                 </div>
 
-                <!-- Right Controls: Role Mode Toggle & Live Sync Badge -->
+                <!-- Right Controls: Background Upload Pill, Role Mode Toggle & Live Sync Badge -->
                 <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="btn-header-upload-badge" title="สถานะการส่งข้อมูลขึ้น Google Sheets อัตโนมัติ (แตะเพื่อส่งคิวทันที)"
+                        class="hidden items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-400/95 hover:bg-amber-400 text-slate-900 text-[11px] font-display font-bold border border-amber-200 shadow active:scale-95 transition">
+                        <i data-lucide="cloud-upload" id="header-upload-icon" class="w-3.5 h-3.5"></i>
+                        <span id="header-upload-text">ค้างส่ง 0</span>
+                    </button>
+
                     <button type="button" id="btn-header-role-toggle" title="สลับโหมดคนจดมิเตอร์ / แอดมิน"
                         class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-900/25 hover:bg-slate-900/35 backdrop-blur-md text-[11px] font-display font-semibold border border-white/25 active:scale-95 transition">
                         <i data-lucide="lock" id="header-role-icon" class="w-3.5 h-3.5 text-amber-200"></i>
@@ -1889,14 +1895,16 @@
             MAP_MODE: 'swm_preferred_map_mode_v1',
             AI_THINKING_LEVEL: 'swm_ai_thinking_level_v1',
             AI_AUTO_ZOOM_MODE: 'swm_ai_auto_zoom_mode_v2',
-            AI_MODEL_TIER: 'swm_ai_model_tier_v1'
+            AI_MODEL_TIER: 'swm_ai_model_tier_v1',
+            SCRIPT_BATCH_CAP: 'swm_script_batch_cap_v1'
         };
 
         const SAMPLE_METERS = [];
 
         const APPS_SCRIPT_CODE_TEMPLATE = `/**
  * Smart Water Meter — กิจการประปา เทศบาลตำบลดอนตรอ
- * Google Apps Script Backend API (ล็อกสิทธิ์ทั้งคนจดมิเตอร์ READER_PIN และแอดมิน ADMIN_PIN ผ่าน Script Properties)
+ * Google Apps Script Backend API (Fast + Atomic LockService + Batch Save + Folder Cache)
+ * ล็อกสิทธิ์ทั้งคนจดมิเตอร์ READER_PIN และแอดมิน ADMIN_PIN ผ่าน Script Properties
  */
 
 const FALLBACK_SPREADSHEET_ID = '${DEFAULT_SPREADSHEET_ID}';
@@ -2029,6 +2037,57 @@ function extractDriveFileId_(urlOrId) {
 }
 
 /**
+ * ค้นหา/สร้างโฟลเดอร์ Google Drive พร้อมแคช Folder ID 6 ชั่วโมง (ลดเวลาค้นหา Drive ลง 1-2 วินาที/ครั้ง)
+ */
+function getOrCreateFolder_(folderName, memoMap) {
+  const name = String(folderName || DRIVE_FOLDER_READ).trim() || DRIVE_FOLDER_READ;
+  if (memoMap && memoMap[name]) return memoMap[name];
+
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'swm_folder_id_' + Utilities.base64EncodeWebSafe(Utilities.newBlob(name).getBytes()).slice(0, 60);
+  try {
+    const cachedId = cache.get(cacheKey);
+    if (cachedId) {
+      const folder = DriveApp.getFolderById(cachedId);
+      if (folder && !folder.isTrashed()) {
+        if (memoMap) memoMap[name] = folder;
+        return folder;
+      }
+    }
+  } catch (_) {}
+
+  const folders = DriveApp.getFoldersByName(name);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(name);
+  try {
+    cache.put(cacheKey, folder.getId(), 21600);
+  } catch (_) {}
+  if (memoMap) memoMap[name] = folder;
+  return folder;
+}
+
+/**
+ * อัปโหลดรูปภาพลง Google Drive (ทำก่อนเข้า Lock เพื่อไม่ให้บล็อกการเขียนชีตของเจ้าหน้าที่คนอื่น)
+ */
+function uploadPhotoToDriveIfPresent_(payload, folderMemo) {
+  if (!payload || !payload.imageBase64) {
+    return { imageUrl: '', fileId: '', savedFileName: '' };
+  }
+  const billingLabel = String(payload.billingLabel || '').trim();
+  const folderName = payload.driveFolderName || DRIVE_FOLDER_READ;
+  const folder = getOrCreateFolder_(folderName, folderMemo);
+  const bytes = Utilities.base64Decode(payload.imageBase64);
+  const safeMonth = billingLabel ? ('_' + billingLabel.replace('/', '-')) : '';
+  const savedFileName = (payload.code || 'unknown') + safeMonth + '_' + Utilities.formatDate(new Date(), 'GMT+7', 'yyyyMMdd_HHmmss') + '.jpg';
+  const blob = Utilities.newBlob(bytes, 'image/jpeg', savedFileName);
+  const file = folder.createFile(blob);
+  return {
+    imageUrl: file.getUrl(),
+    fileId: file.getId(),
+    savedFileName: savedFileName
+  };
+}
+
+/**
  * โหลดข้อมูลการจดมิเตอร์จากแท็บรายเดือน (เช่น จดมิเตอร์_12-2569) เพื่อยึดเป็นแหล่งข้อมูลหลักของรอบบิลนั้น
  */
 function loadMonthlyReadingsLookup_(ss, billingLabel) {
@@ -2067,7 +2126,6 @@ function loadMonthlyReadingsLookup_(ss, billingLabel) {
     const fieldStatus = (idxStatus >= 0 ? String(d[idxStatus] || r[idxStatus] || '').trim() : '') || 'ปกติ';
     const isIssue = issueStatuses.indexOf(fieldStatus) !== -1;
 
-    // หากไม่มีทั้งเลขหน่วยปัจจุบันและไม่ได้เป็นสถานะติดปัญหา ให้ถือว่ายังไม่จด
     if (currNum === null && !isIssue) continue;
 
     const rawNote = idxNote >= 0 ? String(d[idxNote] || r[idxNote] || '').trim() : '';
@@ -2094,7 +2152,7 @@ function loadMonthlyReadingsLookup_(ss, billingLabel) {
 
 /**
  * อ่านข้อมูลมิเตอร์และผสานพิกัด GPS จากแท็บ ฐานข้อมูล_Google_Map
- * และยึดสถานะการจดจริงจากแท็บรายเดือน จดมิเตอร์_MM-YYYY (ป้องกันเลขเก่าค้างในฐานข้อมูลมิเตอร์)
+ * และยึดสถานะการจดจริงจากแท็บรายเดือน จดมิเตอร์_MM-YYYY
  */
 function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBillingLabel) {
   const sheet = (requestedSheet && ss.getSheetByName(requestedSheet))
@@ -2106,7 +2164,7 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBil
   const displayRows = range.getDisplayValues();
   const billingLabel = String(requestedBillingLabel || '').trim();
   if (!rows || rows.length <= 1) {
-    return { status: 'ok', sheetName: sheet.getName(), billingScoped: Boolean(billingLabel), billingLabel: billingLabel, count: 0, data: [] };
+    return { status: 'ok', supportsBatch: true, sheetName: sheet.getName(), billingScoped: Boolean(billingLabel), billingLabel: billingLabel, count: 0, data: [] };
   }
 
   const headerRowIdx = findHeaderRowIndex_(displayRows);
@@ -2160,7 +2218,6 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBil
 
     if (billingLabel) {
       if (monthlyInfo.exists) {
-        // ยึดแท็บ จดมิเตอร์_MM-YYYY เป็นแหล่งข้อมูลจริงเพียงแหล่งเดียวของรอบบิลนี้
         const mRec = monthlyInfo.map[normCode] || monthlyInfo.map[code];
         if (mRec) {
           currReading = mRec.currReading;
@@ -2171,7 +2228,6 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBil
           if (mRec.isNewMeter) isNewMeter = true;
         }
       } else if (idxMonthlyCol >= 0) {
-        // กรณียังไม่มีแท็บรายเดือน ให้ตรวจเฉพาะคอลัมน์ หน่วย_MM/YYYY ของรอบบิลนั้น
         const mRaw = String(d[idxMonthlyCol] || r[idxMonthlyCol] || '').replace(/,/g, '').trim();
         if (mRaw !== '' && !isNaN(Number(mRaw))) {
           currReading = Number(mRaw);
@@ -2213,12 +2269,376 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBil
 
   return {
     status: 'ok',
+    supportsBatch: true,
     sheetName: sheet.getName(),
     billingScoped: Boolean(billingLabel),
     billingLabel: billingLabel,
     monthlySource: monthlyInfo.exists ? monthlyInfo.sheetName : (idxMonthlyCol >= 0 ? monthlyColName : 'none'),
     count: data.length,
     data: data
+  };
+}
+
+// ==================== FAST SINGLE-COLUMN SHEET CONTEXT BUILDERS ====================
+
+function buildMainSheetContext_(mainSheet, billingLabel) {
+  const lastRow = mainSheet.getLastRow();
+  const lastCol = Math.max(mainSheet.getLastColumn(), 1);
+  if (lastRow === 0) return null;
+
+  const headScanRows = Math.min(lastRow, 5);
+  const headRows = mainSheet.getRange(1, 1, headScanRows, lastCol).getDisplayValues();
+  const headerRowIdx = findHeaderRowIndex_(headRows);
+  const headers = headRows[headerRowIdx] || [];
+
+  const idxCode = detectColIdx_(headers, ['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'รหัส', 'มิเตอร์', 'code'], 0);
+  const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ-นามสกุล', 'ชื่อ-สกุล', 'ชื่อ', 'owner', 'name'], 1);
+  const idxZone = detectColIdx_(headers, ['โซน', 'หมู่', 'สาย', 'zone'], 2);
+  const idxPrev = detectColIdx_(headers, ['เดือนก่อน', 'ครั้งก่อน', 'หน่วยก่อน', 'หน่วยเดิม', 'ยอดยกมา', 'prev'], 3);
+  const idxCurr = detectColIdx_(headers, ['เดือนนี้', 'ใช้งานเดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 4);
+  const idxPhoto = detectColIdx_(headers, ['ชื่อไฟล์รูปภาพ', 'ไฟล์รูป', 'รูปภาพ', 'photo'], -1);
+  const idxFileId = detectColIdx_(headers, ['file id', 'fileid', 'รหัสไฟล์'], -1);
+  const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
+  let idxType = detectColIdx_(headers, ['ประเภทผู้ใช้น้ำ', 'ประเภทข้อมูล', 'แหล่งข้อมูล', 'type', 'source'], -1);
+
+  let targetCol = 0;
+  let totalCols = Math.max(lastCol, headers.length);
+  if (billingLabel) {
+    const colHeader = 'หน่วย_' + billingLabel;
+    targetCol = headers.indexOf(colHeader) + 1;
+    if (targetCol === 0) {
+      targetCol = totalCols + 1;
+      mainSheet.getRange(headerRowIdx + 1, targetCol).setValue(colHeader);
+      totalCols = targetCol;
+    }
+  }
+
+  // อ่านเฉพาะคอลัมน์รหัสมิเตอร์คอลัมน์เดียวแทนการอ่านทุกคอลัมน์ (เร็วกว่า ~10 เท่า)
+  const codeToRow = {};
+  const dataStartRow = headerRowIdx + 2;
+  if (lastRow >= dataStartRow && idxCode >= 0) {
+    const codeColVals = mainSheet.getRange(dataStartRow, idxCode + 1, lastRow - dataStartRow + 1, 1).getDisplayValues();
+    for (let i = 0; i < codeColVals.length; i++) {
+      const c = String(codeColVals[i][0] || '').trim();
+      if (!c) continue;
+      const norm = normalizeMeterCode_(c);
+      if (!codeToRow[norm]) codeToRow[norm] = dataStartRow + i;
+    }
+  }
+
+  return {
+    sheet: mainSheet,
+    headerRowIdx: headerRowIdx,
+    idxCode: idxCode,
+    idxOwner: idxOwner,
+    idxZone: idxZone,
+    idxPrev: idxPrev,
+    idxCurr: idxCurr,
+    idxPhoto: idxPhoto,
+    idxFileId: idxFileId,
+    idxAddr: idxAddr,
+    idxType: idxType,
+    targetCol: targetCol,
+    totalCols: totalCols,
+    codeToRow: codeToRow
+  };
+}
+
+function applyMainSheetUpdateFast_(ctx, payload, savedFileName, fileId) {
+  if (!ctx) return { addedNewRow: false };
+  const mainSheet = ctx.sheet;
+  const targetNorm = normalizeMeterCode_(payload.code);
+  const matchedRow = ctx.codeToRow[targetNorm] || -1;
+
+  if (matchedRow > 0) {
+    // อ่านเฉพาะ 1 แถวที่ตรงกันแล้วเขียนกลับในครั้งเดียว (1 getValues + 1 setValues)
+    const rowWidth = Math.max(ctx.totalCols, ctx.targetCol || 0);
+    const rowVals = mainSheet.getRange(matchedRow, 1, 1, rowWidth).getValues()[0];
+    while (rowVals.length < rowWidth) rowVals.push('');
+    if (ctx.idxCurr >= 0) rowVals[ctx.idxCurr] = payload.currReading || 0;
+    if (ctx.targetCol > 0) rowVals[ctx.targetCol - 1] = payload.currReading || 0;
+    if (savedFileName && ctx.idxPhoto >= 0) rowVals[ctx.idxPhoto] = savedFileName;
+    if (fileId && ctx.idxFileId >= 0) rowVals[ctx.idxFileId] = fileId;
+    if (payload.isNewMeter && ctx.idxType >= 0) {
+      rowVals[ctx.idxType] = '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)';
+    }
+    mainSheet.getRange(matchedRow, 1, 1, rowWidth).setValues([rowVals]);
+    if (payload.isNewMeter && ctx.idxType >= 0) {
+      mainSheet.getRange(matchedRow, ctx.idxType + 1).setFontWeight('bold').setFontColor('#6b21a8');
+      mainSheet.getRange(matchedRow, 1, 1, rowWidth).setBackground('#f3e8ff');
+    }
+    return { addedNewRow: false };
+  }
+
+  // ไม่พบรหัสมิเตอร์ในแท็บ ฐานข้อมูลมิเตอร์ -> เพิ่มแถวใหม่พร้อมไฮไลต์สีม่วง
+  if (ctx.idxType < 0) {
+    const newTypeCol = Math.max(ctx.totalCols, ctx.targetCol || 0) + 1;
+    mainSheet.getRange(ctx.headerRowIdx + 1, newTypeCol).setValue('ประเภทผู้ใช้น้ำ');
+    ctx.idxType = newTypeCol - 1;
+    ctx.totalCols = newTypeCol;
+  }
+
+  const totalCols = Math.max(ctx.totalCols, ctx.targetCol || 0, ctx.idxType + 1);
+  const newRow = new Array(totalCols).fill('');
+  if (ctx.idxCode >= 0) newRow[ctx.idxCode] = String(payload.code || '').trim();
+  if (ctx.idxOwner >= 0) newRow[ctx.idxOwner] = payload.owner || ('ผู้ใช้น้ำใหม่ (รหัส ' + (payload.code || '') + ')');
+  if (ctx.idxZone >= 0) newRow[ctx.idxZone] = payload.zone || 'เพิ่มใหม่หน้างาน';
+  if (ctx.idxAddr >= 0) newRow[ctx.idxAddr] = payload.address || '';
+  if (ctx.idxPrev >= 0) newRow[ctx.idxPrev] = payload.prevReading || 0;
+  if (ctx.idxCurr >= 0) newRow[ctx.idxCurr] = payload.currReading || 0;
+  if (ctx.targetCol > 0) newRow[ctx.targetCol - 1] = payload.currReading || 0;
+  if (savedFileName && ctx.idxPhoto >= 0) newRow[ctx.idxPhoto] = savedFileName;
+  if (fileId && ctx.idxFileId >= 0) newRow[ctx.idxFileId] = fileId;
+  newRow[ctx.idxType] = '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)';
+
+  const appendedRowNum = mainSheet.getLastRow() + 1;
+  mainSheet.getRange(appendedRowNum, 1, 1, totalCols).setValues([newRow]);
+  mainSheet.getRange(appendedRowNum, 1, 1, totalCols).setBackground('#f3e8ff');
+  if (ctx.idxCode >= 0) mainSheet.getRange(appendedRowNum, ctx.idxCode + 1).setFontWeight('bold').setFontColor('#6b21a8');
+  mainSheet.getRange(appendedRowNum, ctx.idxType + 1).setFontWeight('bold').setFontColor('#6b21a8');
+  ctx.codeToRow[targetNorm] = appendedRowNum;
+  return { addedNewRow: true };
+}
+
+function buildMonthlySheetContext_(ss, billingLabel) {
+  const monthlySheetName = billingLabel ? ('จดมิเตอร์_' + billingLabel.replace('/', '-')) : SHEET_MAIN;
+  const MONTHLY_HEADERS = [
+    'โซน/หมู่บ้าน', 'รหัสมิเตอร์', 'ชื่อผู้ใช้น้ำ', 'รอบเดือน',
+    'หน่วยปัจจุบัน', 'ค่าน้ำ (บาท)', 'สถานะหน้างาน',
+    'ละติจูด', 'ลองจิจูด', 'ลิงก์รูปภาพ Drive', 'เวลาบันทึก',
+    'หมายเหตุ AI / หน้างาน', 'ประเภทข้อมูล'
+  ];
+  let sheet = ss.getSheetByName(monthlySheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(monthlySheetName);
+    sheet.appendRow(MONTHLY_HEADERS);
+  } else if (sheet.getLastRow() === 0) {
+    sheet.appendRow(MONTHLY_HEADERS);
+  }
+
+  const lastRow = sheet.getLastRow();
+  const lastCol = Math.max(sheet.getLastColumn(), MONTHLY_HEADERS.length);
+  const monthlyHeaders = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0] || [];
+  let colType = detectColIdx_(monthlyHeaders, ['ประเภทข้อมูล', 'ประเภทผู้ใช้น้ำ', 'แหล่งข้อมูล', 'type', 'source'], -1);
+  let totalCols = lastCol;
+  if (colType < 0) {
+    const nextCol = Math.max(sheet.getLastColumn(), monthlyHeaders.length) + 1;
+    sheet.getRange(1, nextCol).setValue('ประเภทข้อมูล');
+    colType = nextCol - 1;
+    totalCols = Math.max(totalCols, nextCol);
+  }
+
+  const colZone = detectColIdx_(monthlyHeaders, ['โซน/หมู่บ้าน', 'โซน', 'หมู่', 'zone'], 0);
+  const colCode = detectColIdx_(monthlyHeaders, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'รหัส', 'code'], 1);
+  const colOwner = detectColIdx_(monthlyHeaders, ['ชื่อผู้ใช้น้ำ', 'ชื่อ', 'owner'], 2);
+  const colPeriod = detectColIdx_(monthlyHeaders, ['รอบเดือน', 'รอบบิล', 'period'], 3);
+  const colCurr = detectColIdx_(monthlyHeaders, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'curr'], 4);
+  const colBill = detectColIdx_(monthlyHeaders, ['ค่าน้ำ', 'ยอดเงิน', 'bill'], 5);
+  const colStatus = detectColIdx_(monthlyHeaders, ['สถานะหน้างาน', 'สถานะ', 'status'], 6);
+  const colLat = detectColIdx_(monthlyHeaders, ['ละติจูด', 'lat'], 7);
+  const colLng = detectColIdx_(monthlyHeaders, ['ลองจิจูด', 'lng', 'lon'], 8);
+  const colImg = detectColIdx_(monthlyHeaders, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
+  const colTime = detectColIdx_(monthlyHeaders, ['เวลาบันทึก', 'วันที่', 'time'], 10);
+  const colNote = detectColIdx_(monthlyHeaders, ['หมายเหตุ', 'note'], 11);
+
+  const codeToRow = {};
+  if (lastRow > 1 && colCode >= 0) {
+    const codeVals = sheet.getRange(2, colCode + 1, lastRow - 1, 1).getDisplayValues();
+    for (let i = 0; i < codeVals.length; i++) {
+      const c = String(codeVals[i][0] || '').trim();
+      if (!c) continue;
+      const norm = normalizeMeterCode_(c);
+      if (!codeToRow[norm]) codeToRow[norm] = i + 2;
+    }
+  }
+
+  return {
+    sheet: sheet,
+    sheetName: monthlySheetName,
+    billingLabel: billingLabel,
+    totalCols: Math.max(totalCols, colType + 1, MONTHLY_HEADERS.length),
+    colZone: colZone,
+    colCode: colCode,
+    colOwner: colOwner,
+    colPeriod: colPeriod,
+    colCurr: colCurr,
+    colBill: colBill,
+    colStatus: colStatus,
+    colLat: colLat,
+    colLng: colLng,
+    colImg: colImg,
+    colTime: colTime,
+    colNote: colNote,
+    colType: colType,
+    codeToRow: codeToRow
+  };
+}
+
+function buildGpsSheetContext_(ss, gpsSheetName) {
+  const sheetName = gpsSheetName || SHEET_GPS_DB;
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.appendRow(['รหัสมิเตอร์', 'โซน', 'ชื่อผู้ใช้น้ำ', 'ที่อยู่', 'ละติจูด', 'ลองจิจูด', 'Google_Maps_URL', 'วันที่บันทึกพิกัด', 'ความแม่นยำ (ม.)']);
+  } else if (sheet.getLastRow() >= 1 && !String(sheet.getRange(1, 9).getDisplayValue() || '').trim()) {
+    sheet.getRange(1, 9).setValue('ความแม่นยำ (ม.)');
+  }
+  const lastRow = sheet.getLastRow();
+  const codeToRow = {};
+  if (lastRow > 1) {
+    const codeVals = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    for (let i = 0; i < codeVals.length; i++) {
+      const c = String(codeVals[i][0] || '').trim();
+      if (!c) continue;
+      const norm = normalizeMeterCode_(c);
+      if (!codeToRow[norm]) codeToRow[norm] = i + 2;
+    }
+  }
+  return { sheet: sheet, sheetName: sheetName, codeToRow: codeToRow };
+}
+
+function upsertGpsFast_(gpsCtx, payload, forceOverwrite) {
+  if (!gpsCtx || !gpsCtx.sheet) return false;
+  const sheet = gpsCtx.sheet;
+  const code = String(payload.code || '').trim();
+  const codeNorm = normalizeMeterCode_(code);
+  const latNum = payload.lat !== null && payload.lat !== '' ? Number(payload.lat) : NaN;
+  const lngNum = payload.lng !== null && payload.lng !== '' ? Number(payload.lng) : NaN;
+  const hasValidCoords = !isNaN(latNum) && !isNaN(lngNum) && Math.abs(latNum) <= 90 && Math.abs(lngNum) <= 180;
+  const newAcc = (payload.gpsAccuracy !== null && payload.gpsAccuracy !== undefined && payload.gpsAccuracy !== '' && !isNaN(Number(payload.gpsAccuracy)))
+    ? Math.round(Number(payload.gpsAccuracy) * 10) / 10 : '';
+  const mapsUrl = hasValidCoords ? ('https://www.google.com/maps?q=' + latNum + ',' + lngNum) : '';
+
+  const matchedRow = gpsCtx.codeToRow[codeNorm] || -1;
+  if (matchedRow > 0) {
+    if (forceOverwrite) {
+      sheet.getRange(matchedRow, 5, 1, 5).setValues([[
+        hasValidCoords ? latNum : '',
+        hasValidCoords ? lngNum : '',
+        mapsUrl,
+        new Date(),
+        hasValidCoords ? newAcc : ''
+      ]]);
+      return true;
+    }
+    if (!hasValidCoords) return false;
+    const existingCells = sheet.getRange(matchedRow, 5, 1, 5).getDisplayValues()[0] || [];
+    const hasExisting = Boolean(existingCells[0] && existingCells[1]);
+    const existingAccRaw = String(existingCells[4] || '').trim();
+    const existingAcc = existingAccRaw !== '' && !isNaN(Number(existingAccRaw)) ? Number(existingAccRaw) : null;
+    const shouldUpgrade = hasExisting && existingAcc !== null && existingAcc > 1
+      && newAcc !== '' && newAcc <= 15 && newAcc <= (existingAcc - 5);
+    if (hasExisting && !shouldUpgrade) return false;
+
+    sheet.getRange(matchedRow, 5, 1, 5).setValues([[latNum, lngNum, mapsUrl, new Date(), newAcc]]);
+    return true;
+  }
+
+  if (!hasValidCoords) return false;
+  const newRowNum = sheet.getLastRow() + 1;
+  sheet.getRange(newRowNum, 1, 1, 9).setValues([[
+    code, payload.zone || '', payload.owner || '', payload.address || '',
+    latNum, lngNum, mapsUrl, new Date(), newAcc
+  ]]);
+  gpsCtx.codeToRow[codeNorm] = newRowNum;
+  return true;
+}
+
+/**
+ * บันทึก 1 รายการลงแท็บรายเดือน + แท็บหลัก + แท็บ GPS (เรียกใช้ได้ทั้งจาก save_reading และ save_batch ภายใต้ Lock)
+ */
+function writeSingleReadingLocked_(ss, payload, uploadedPhoto, sharedCtx) {
+  const billingLabel = String(payload.billingLabel || '').trim();
+  const monthlyKey = billingLabel || '__MAIN__';
+  if (!sharedCtx.monthlyMap[monthlyKey]) {
+    sharedCtx.monthlyMap[monthlyKey] = buildMonthlySheetContext_(ss, billingLabel);
+  }
+  const mCtx = sharedCtx.monthlyMap[monthlyKey];
+
+  let gpsSaved = false;
+  if (payload.lat && payload.lng) {
+    const gpsName = payload.gpsSheetName || SHEET_GPS_DB;
+    if (!sharedCtx.gpsMap[gpsName]) {
+      sharedCtx.gpsMap[gpsName] = buildGpsSheetContext_(ss, gpsName);
+    }
+    gpsSaved = upsertGpsFast_(sharedCtx.gpsMap[gpsName], payload, false);
+  }
+
+  let mainSyncInfo = { addedNewRow: false };
+  if (billingLabel) {
+    if (!sharedCtx.mainMap[billingLabel]) {
+      const mainSheet = ss.getSheetByName(SHEET_MAIN) || ss.getSheets()[0];
+      sharedCtx.mainMap[billingLabel] = buildMainSheetContext_(mainSheet, billingLabel);
+    }
+    mainSyncInfo = applyMainSheetUpdateFast_(
+      sharedCtx.mainMap[billingLabel],
+      payload,
+      uploadedPhoto.savedFileName,
+      uploadedPhoto.fileId
+    ) || mainSyncInfo;
+  }
+
+  const isNewMeter = Boolean(payload.isNewMeter) || Boolean(mainSyncInfo.addedNewRow);
+  const newMeterPrefix = isNewMeter ? '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' : '';
+  const meterTypeLabel = isNewMeter ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : 'ฐานข้อมูลเดิม';
+
+  const targetNorm = normalizeMeterCode_(payload.code);
+  const updatedRowIndex = mCtx.codeToRow[targetNorm] || -1;
+  let wasAlreadyNew = false;
+  let prevImageUrl = '';
+  if (updatedRowIndex > 0) {
+    const prevRow = mCtx.sheet.getRange(updatedRowIndex, 1, 1, mCtx.totalCols).getDisplayValues()[0] || [];
+    if (mCtx.colImg >= 0 && prevRow[mCtx.colImg]) prevImageUrl = prevRow[mCtx.colImg];
+    if (mCtx.colType >= 0 && String(prevRow[mCtx.colType] || '').indexOf('ใหม่') !== -1) wasAlreadyNew = true;
+  }
+
+  const finalIsNew = isNewMeter || wasAlreadyNew;
+  let finalNote = newMeterPrefix + (payload.fieldNote ? '[' + payload.fieldNote + '] ' : '') + (payload.aiNotes || '') + (payload.condition ? ' [' + payload.condition + ']' : '');
+  if (finalIsNew && String(finalNote).indexOf('ผู้ใช้น้ำใหม่') === -1) {
+    finalNote = '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' + finalNote;
+  }
+
+  const rowValues = new Array(mCtx.totalCols).fill('');
+  if (mCtx.colZone >= 0) rowValues[mCtx.colZone] = payload.zone || '';
+  if (mCtx.colCode >= 0) rowValues[mCtx.colCode] = payload.code || '';
+  if (mCtx.colOwner >= 0) rowValues[mCtx.colOwner] = payload.owner || '';
+  if (mCtx.colPeriod >= 0) rowValues[mCtx.colPeriod] = billingLabel;
+  if (mCtx.colCurr >= 0) rowValues[mCtx.colCurr] = payload.currReading || 0;
+  if (mCtx.colBill >= 0) rowValues[mCtx.colBill] = payload.totalBill || 0;
+  if (mCtx.colStatus >= 0) rowValues[mCtx.colStatus] = payload.fieldStatus || 'ปกติ';
+  if (mCtx.colLat >= 0) rowValues[mCtx.colLat] = payload.lat || '';
+  if (mCtx.colLng >= 0) rowValues[mCtx.colLng] = payload.lng || '';
+  if (mCtx.colImg >= 0) rowValues[mCtx.colImg] = uploadedPhoto.imageUrl || prevImageUrl;
+  if (mCtx.colTime >= 0) rowValues[mCtx.colTime] = new Date();
+  if (mCtx.colNote >= 0) rowValues[mCtx.colNote] = finalNote;
+  if (mCtx.colType >= 0) rowValues[mCtx.colType] = finalIsNew ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : meterTypeLabel;
+
+  let writtenRowNum = -1;
+  if (updatedRowIndex > 0) {
+    mCtx.sheet.getRange(updatedRowIndex, 1, 1, rowValues.length).setValues([rowValues]);
+    writtenRowNum = updatedRowIndex;
+  } else {
+    writtenRowNum = mCtx.sheet.getLastRow() + 1;
+    mCtx.sheet.getRange(writtenRowNum, 1, 1, rowValues.length).setValues([rowValues]);
+    mCtx.codeToRow[targetNorm] = writtenRowNum;
+  }
+
+  if (finalIsNew && writtenRowNum > 1) {
+    mCtx.sheet.getRange(writtenRowNum, 1, 1, rowValues.length).setBackground('#f3e8ff');
+    if (mCtx.colCode >= 0) mCtx.sheet.getRange(writtenRowNum, mCtx.colCode + 1).setFontWeight('bold').setFontColor('#6b21a8');
+    if (mCtx.colType >= 0) mCtx.sheet.getRange(writtenRowNum, mCtx.colType + 1).setFontWeight('bold').setFontColor('#6b21a8');
+  }
+
+  return {
+    ok: true,
+    clientId: payload.clientId || '',
+    code: payload.code || '',
+    upserted: updatedRowIndex > 0,
+    addedNewMeter: finalIsNew,
+    sheetName: mCtx.sheetName,
+    driveFileId: uploadedPhoto.fileId,
+    imageUrl: uploadedPhoto.imageUrl,
+    gps_saved: gpsSaved
   };
 }
 
@@ -2230,19 +2650,20 @@ function doGet(e) {
   return buildJsonResponse_({
     status: 'ok',
     service: 'Smart Water Meter API',
+    supportsBatch: true,
     auth_required: true,
     message: 'API พร้อมใช้งาน (ต้องยืนยันรหัสผ่านเจ้าหน้าที่ผ่าน Web App)'
   }, cb);
 }
 
 /**
- * HTTP POST: ตรวจสอบรหัส PIN ทุกคำขอ และจัดการดึง/บันทึกข้อมูลมิเตอร์ รูปภาพ และพิกัด GPS
+ * HTTP POST: ตรวจสอบรหัส PIN ทุกคำขอ + LockService ป้องกันเขียนชนกัน + รองรับ save_batch
  */
 function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents);
 
-    // 1) ตรวจสอบรหัสผ่านเข้าสู่ระบบเจ้าหน้าที่ (คนจดมิเตอร์ READER_PIN หรือ แอดมิน ADMIN_PIN)
+    // 1) ตรวจสอบรหัสผ่านเข้าสู่ระบบเจ้าหน้าที่ (READER_PIN หรือ ADMIN_PIN)
     if (payload.action === 'verify_staff_pin') {
       const check = verifyStaffAccess_(payload.pin);
       if (!check.configured) {
@@ -2255,7 +2676,7 @@ function doPost(e) {
         Utilities.sleep(800);
         return buildJsonResponse_({ status: 'ok', valid: false });
       }
-      return buildJsonResponse_({ status: 'ok', valid: true, role: check.role });
+      return buildJsonResponse_({ status: 'ok', valid: true, role: check.role, supportsBatch: true });
     }
 
     // 2) ตรวจสอบรหัส PIN แอดมิน
@@ -2273,7 +2694,7 @@ function doPost(e) {
       return buildJsonResponse_({ status: 'ok', valid: isValid });
     }
 
-    // 3) เปลี่ยนรหัส PIN แอดมิน (ต้องยืนยันด้วย ADMIN_PIN เดิม)
+    // 3) เปลี่ยนรหัส PIN แอดมิน
     if (payload.action === 'change_admin_pin') {
       const props = PropertiesService.getScriptProperties();
       const savedPin = String(props.getProperty('ADMIN_PIN') || '').trim();
@@ -2290,7 +2711,7 @@ function doPost(e) {
       return buildJsonResponse_({ status: 'ok', updated: true });
     }
 
-    // 4) เปลี่ยนรหัส PIN คนจดมิเตอร์ (เฉพาะแอดมินที่ยืนยัน ADMIN_PIN เท่านั้น)
+    // 4) เปลี่ยนรหัส PIN คนจดมิเตอร์
     if (payload.action === 'change_reader_pin') {
       const props = PropertiesService.getScriptProperties();
       const savedAdminPin = String(props.getProperty('ADMIN_PIN') || '').trim();
@@ -2307,7 +2728,7 @@ function doPost(e) {
       return buildJsonResponse_({ status: 'ok', updated: true });
     }
 
-    // 5) บังคับตรวจสอบสิทธิ์เจ้าหน้าที่ก่อนดึงข้อมูลหรือบันทึกข้อมูลทุกคำสั่ง
+    // 5) บังคับตรวจสอบสิทธิ์เจ้าหน้าที่ทุกคำสั่ง
     const auth = verifyStaffAccess_(payload.pin);
     if (!auth.configured) {
       return buildJsonResponse_({
@@ -2327,7 +2748,7 @@ function doPost(e) {
 
     const ss = getTargetSpreadsheet_();
 
-    // 6) ดึงฐานข้อมูลมิเตอร์ + พิกัด GPS + สถานะการจดจริงตามรอบบิล จดมิเตอร์_MM-YYYY
+    // 6) ดึงฐานข้อมูลมิเตอร์ + พิกัด GPS + สถานะการจดจริงตามรอบบิล
     if (payload.action === 'get_meters') {
       const requestedSheet = String(payload.sheet || '').trim();
       const requestedGpsSheet = String(payload.gpsSheet || '').trim();
@@ -2337,234 +2758,111 @@ function doPost(e) {
       return buildJsonResponse_(result);
     }
 
-    // 7) อัปเดตพิกัด GPS
+    // 7) อัปเดตพิกัด GPS (ภายใต้ LockService)
     if (payload.action === 'update_gps') {
-      const code = String(payload.code || '').trim();
-      const lat = payload.lat !== null && payload.lat !== '' ? Number(payload.lat) : null;
-      const lng = payload.lng !== null && payload.lng !== '' ? Number(payload.lng) : null;
-      const gpsSaved = upsertGpsLocation_(ss, {
-        code: code,
-        zone: payload.zone || '',
-        owner: payload.owner || '',
-        address: payload.address || '',
-        lat: lat,
-        lng: lng,
-        gpsAccuracy: payload.gpsAccuracy !== undefined ? payload.gpsAccuracy : null,
-        gpsSheetName: payload.gpsSheetName || SHEET_GPS_DB
-      }, true);
-      return buildJsonResponse_({ status: 'ok', gps_updated: gpsSaved });
-    }
-
-    // 8) บันทึกผลการจดมิเตอร์ + อัปโหลดรูปลง Drive + อัปเดตพิกัด GPS + รองรับเพิ่มผู้ใช้น้ำใหม่พร้อมไฮไลต์สีม่วง
-    const billingLabel = String(payload.billingLabel || '').trim();
-    const monthlySheetName = billingLabel ? ('จดมิเตอร์_' + billingLabel.replace('/', '-')) : SHEET_MAIN;
-    const MONTHLY_HEADERS = [
-      'โซน/หมู่บ้าน', 'รหัสมิเตอร์', 'ชื่อผู้ใช้น้ำ', 'รอบเดือน',
-      'หน่วยปัจจุบัน', 'ค่าน้ำ (บาท)', 'สถานะหน้างาน',
-      'ละติจูด', 'ลองจิจูด', 'ลิงก์รูปภาพ Drive', 'เวลาบันทึก',
-      'หมายเหตุ AI / หน้างาน', 'ประเภทข้อมูล'
-    ];
-    let sheet = ss.getSheetByName(monthlySheetName);
-    if (!sheet) {
-      sheet = ss.insertSheet(monthlySheetName);
-      sheet.appendRow(MONTHLY_HEADERS);
-    } else if (sheet.getLastRow() === 0) {
-      sheet.appendRow(MONTHLY_HEADERS);
-    }
-
-    // ตรวจสอบหัวคอลัมน์จริงในแท็บรายเดือน เพื่อให้บันทึกตรงคอลัมน์เสมอ
-    let existingRows = sheet.getDataRange().getDisplayValues();
-    let monthlyHeaders = existingRows[0] || [];
-    let colType = detectColIdx_(monthlyHeaders, ['ประเภทข้อมูล', 'ประเภทผู้ใช้น้ำ', 'แหล่งข้อมูล', 'type', 'source'], -1);
-    if (colType < 0) {
-      const nextCol = Math.max(sheet.getLastColumn(), monthlyHeaders.length) + 1;
-      sheet.getRange(1, nextCol).setValue('ประเภทข้อมูล');
-      colType = nextCol - 1;
-      existingRows = sheet.getDataRange().getDisplayValues();
-      monthlyHeaders = existingRows[0] || [];
-    }
-
-    const colZone = detectColIdx_(monthlyHeaders, ['โซน/หมู่บ้าน', 'โซน', 'หมู่', 'zone'], 0);
-    const colCode = detectColIdx_(monthlyHeaders, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'รหัส', 'code'], 1);
-    const colOwner = detectColIdx_(monthlyHeaders, ['ชื่อผู้ใช้น้ำ', 'ชื่อ', 'owner'], 2);
-    const colPeriod = detectColIdx_(monthlyHeaders, ['รอบเดือน', 'รอบบิล', 'period'], 3);
-    const colCurr = detectColIdx_(monthlyHeaders, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'curr'], 4);
-    const colBill = detectColIdx_(monthlyHeaders, ['ค่าน้ำ', 'ยอดเงิน', 'bill'], 5);
-    const colStatus = detectColIdx_(monthlyHeaders, ['สถานะหน้างาน', 'สถานะ', 'status'], 6);
-    const colLat = detectColIdx_(monthlyHeaders, ['ละติจูด', 'lat'], 7);
-    const colLng = detectColIdx_(monthlyHeaders, ['ลองจิจูด', 'lng', 'lon'], 8);
-    const colImg = detectColIdx_(monthlyHeaders, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
-    const colTime = detectColIdx_(monthlyHeaders, ['เวลาบันทึก', 'วันที่', 'time'], 10);
-    const colNote = detectColIdx_(monthlyHeaders, ['หมายเหตุ', 'note'], 11);
-
-    const folderName = payload.driveFolderName || DRIVE_FOLDER_READ;
-    let imageUrl = '';
-    let fileId = '';
-    let savedFileName = '';
-    if (payload.imageBase64) {
-      const folder = getOrCreateFolder_(folderName);
-      const bytes = Utilities.base64Decode(payload.imageBase64);
-      const safeMonth = billingLabel ? ('_' + billingLabel.replace('/', '-')) : '';
-      savedFileName = (payload.code || 'unknown') + safeMonth + '_' + Utilities.formatDate(new Date(), 'GMT+7', 'yyyyMMdd_HHmmss') + '.jpg';
-      const blob = Utilities.newBlob(bytes, 'image/jpeg', savedFileName);
-      const file = folder.createFile(blob);
-      fileId = file.getId();
-      imageUrl = file.getUrl();
-    }
-
-    let gpsSaved = false;
-    if (payload.lat && payload.lng) {
-      gpsSaved = upsertGpsLocation_(ss, payload, false);
-    }
-
-    const mainSheet = ss.getSheetByName(SHEET_MAIN) || ss.getSheets()[0];
-    let mainSyncInfo = { addedNewRow: false };
-    if (billingLabel) {
-      mainSyncInfo = ensureMonthlyColumnInMainSheet_(mainSheet, payload, billingLabel, savedFileName, fileId) || mainSyncInfo;
-    }
-
-    const isNewMeter = Boolean(payload.isNewMeter) || Boolean(mainSyncInfo.addedNewRow);
-    const newMeterPrefix = isNewMeter ? '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' : '';
-    const meterTypeLabel = isNewMeter ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : 'ฐานข้อมูลเดิม';
-
-    const targetNorm = normalizeMeterCode_(payload.code);
-    let updatedRowIndex = -1;
-    let wasAlreadyNew = false;
-    let prevImageUrl = '';
-    for (let r = 1; r < existingRows.length; r++) {
-      if (colCode >= 0 && normalizeMeterCode_(existingRows[r][colCode]) === targetNorm) {
-        updatedRowIndex = r + 1;
-        if (colImg >= 0 && existingRows[r][colImg]) prevImageUrl = existingRows[r][colImg];
-        if (colType >= 0 && String(existingRows[r][colType] || '').indexOf('ใหม่') !== -1) wasAlreadyNew = true;
-        break;
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(15000)) {
+        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
+      }
+      try {
+        const gpsCtx = buildGpsSheetContext_(ss, payload.gpsSheetName || SHEET_GPS_DB);
+        const gpsSaved = upsertGpsFast_(gpsCtx, {
+          code: String(payload.code || '').trim(),
+          zone: payload.zone || '',
+          owner: payload.owner || '',
+          address: payload.address || '',
+          lat: payload.lat !== null && payload.lat !== '' ? Number(payload.lat) : null,
+          lng: payload.lng !== null && payload.lng !== '' ? Number(payload.lng) : null,
+          gpsAccuracy: payload.gpsAccuracy !== undefined ? payload.gpsAccuracy : null
+        }, true);
+        SpreadsheetApp.flush();
+        return buildJsonResponse_({ status: 'ok', gps_updated: gpsSaved });
+      } finally {
+        lock.releaseLock();
       }
     }
-    const finalIsNew = isNewMeter || wasAlreadyNew;
-    let finalNote = newMeterPrefix + (payload.fieldNote ? '[' + payload.fieldNote + '] ' : '') + (payload.aiNotes || '') + (payload.condition ? ' [' + payload.condition + ']' : '');
-    if (finalIsNew && String(finalNote).indexOf('ผู้ใช้น้ำใหม่') === -1) {
-      finalNote = '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' + finalNote;
+
+    // 8) บันทึกเป็นชุด (save_batch) — อัปโหลดรูปก่อนแล้วเข้า Lock เขียนชีตรวดเดียว เร็วและปลอดภัย 100%
+    if (payload.action === 'save_batch') {
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      if (items.length === 0) {
+        return buildJsonResponse_({ status: 'ok', batch: true, results: [] });
+      }
+
+      // 8.1) อัปโหลดรูปภาพลง Drive นอก Lock (ลดเวลาถือ Lock ของชีตลงมาก)
+      const folderMemo = {};
+      const prepared = [];
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i] || {};
+        try {
+          const uploaded = uploadPhotoToDriveIfPresent_(item, folderMemo);
+          prepared.push({ item: item, uploaded: uploaded, uploadErr: null });
+        } catch (uErr) {
+          prepared.push({ item: item, uploaded: { imageUrl: '', fileId: '', savedFileName: '' }, uploadErr: uErr.message || String(uErr) });
+        }
+      }
+
+      // 8.2) เข้า LockService แล้วเขียนทุกแถวลงชีตรวดเดียวโดยสร้าง index เพียงครั้งเดียว
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(20000)) {
+        return buildJsonResponse_({ status: 'error', retryable: true, message: 'เซิร์ฟเวอร์มีคิวบันทึกพร้อมกันหลายคน ระบบจะลองส่งใหม่ให้อัตโนมัติ' });
+      }
+      const results = [];
+      try {
+        const sharedCtx = { monthlyMap: {}, mainMap: {}, gpsMap: {} };
+        for (let i = 0; i < prepared.length; i++) {
+          const entry = prepared[i];
+          if (entry.uploadErr) {
+            results.push({ ok: false, clientId: entry.item.clientId || '', code: entry.item.code || '', error: entry.uploadErr });
+            continue;
+          }
+          try {
+            const res = writeSingleReadingLocked_(ss, entry.item, entry.uploaded, sharedCtx);
+            results.push(res);
+          } catch (wErr) {
+            results.push({ ok: false, clientId: entry.item.clientId || '', code: entry.item.code || '', error: wErr.message || String(wErr) });
+          }
+        }
+        SpreadsheetApp.flush();
+      } finally {
+        lock.releaseLock();
+      }
+      return buildJsonResponse_({ status: 'ok', batch: true, supportsBatch: true, results: results });
     }
 
-    const totalCols = Math.max(monthlyHeaders.length, colType + 1, MONTHLY_HEADERS.length);
-    const rowValues = new Array(totalCols).fill('');
-    if (colZone >= 0) rowValues[colZone] = payload.zone || '';
-    if (colCode >= 0) rowValues[colCode] = payload.code || '';
-    if (colOwner >= 0) rowValues[colOwner] = payload.owner || '';
-    if (colPeriod >= 0) rowValues[colPeriod] = billingLabel;
-    if (colCurr >= 0) rowValues[colCurr] = payload.currReading || 0;
-    if (colBill >= 0) rowValues[colBill] = payload.totalBill || 0;
-    if (colStatus >= 0) rowValues[colStatus] = payload.fieldStatus || 'ปกติ';
-    if (colLat >= 0) rowValues[colLat] = payload.lat || '';
-    if (colLng >= 0) rowValues[colLng] = payload.lng || '';
-    if (colImg >= 0) rowValues[colImg] = imageUrl || prevImageUrl;
-    if (colTime >= 0) rowValues[colTime] = new Date();
-    if (colNote >= 0) rowValues[colNote] = finalNote;
-    if (colType >= 0) rowValues[colType] = finalIsNew ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : meterTypeLabel;
+    // 9) บันทึกเดี่ยว (save_reading) — คงความเข้ากันได้ 100% พร้อมความเร็วใหม่และ LockService
+    if (payload.action === 'save_reading' || !payload.action) {
+      const folderMemo = {};
+      const uploadedPhoto = uploadPhotoToDriveIfPresent_(payload, folderMemo);
 
-    let writtenRowNum = -1;
-    if (updatedRowIndex > 0) {
-      sheet.getRange(updatedRowIndex, 1, 1, rowValues.length).setValues([rowValues]);
-      writtenRowNum = updatedRowIndex;
-    } else {
-      sheet.appendRow(rowValues);
-      writtenRowNum = sheet.getLastRow();
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(15000)) {
+        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
+      }
+      try {
+        const sharedCtx = { monthlyMap: {}, mainMap: {}, gpsMap: {} };
+        const res = writeSingleReadingLocked_(ss, payload, uploadedPhoto, sharedCtx);
+        SpreadsheetApp.flush();
+        return buildJsonResponse_({
+          status: 'ok',
+          supportsBatch: true,
+          clientId: res.clientId,
+          upserted: res.upserted,
+          addedNewMeter: res.addedNewMeter,
+          sheetName: res.sheetName,
+          driveFileId: res.driveFileId,
+          imageUrl: res.imageUrl,
+          gps_saved: res.gps_saved
+        });
+      } finally {
+        lock.releaseLock();
+      }
     }
 
-    // ไฮไลต์สีม่วงอ่อนทั้งแถวในแท็บรายเดือน เพื่อให้แตกต่างจากรายเดิมชัดเจนทั้งใน Google Sheets และ Excel
-    if (finalIsNew && writtenRowNum > 1) {
-      sheet.getRange(writtenRowNum, 1, 1, rowValues.length).setBackground('#f3e8ff');
-      if (colCode >= 0) sheet.getRange(writtenRowNum, colCode + 1).setFontWeight('bold').setFontColor('#6b21a8');
-      if (colType >= 0) sheet.getRange(writtenRowNum, colType + 1).setFontWeight('bold').setFontColor('#6b21a8');
-    }
-
-    return buildJsonResponse_({
-      status: 'ok',
-      upserted: updatedRowIndex > 0,
-      addedNewMeter: finalIsNew,
-      sheetName: monthlySheetName,
-      driveFileId: fileId,
-      imageUrl: imageUrl,
-      gps_saved: gpsSaved
-    });
+    return buildJsonResponse_({ status: 'error', message: 'ไม่รู้จักคำสั่ง: ' + String(payload.action) });
   } catch (err) {
     return buildJsonResponse_({ status: 'error', message: err.message || String(err) });
   }
-}
-
-function ensureMonthlyColumnInMainSheet_(mainSheet, payload, billingLabel, savedFileName, fileId) {
-  const rows = mainSheet.getDataRange().getDisplayValues();
-  if (!rows || rows.length === 0) return { addedNewRow: false };
-  const headerRowIdx = findHeaderRowIndex_(rows);
-  const headers = rows[headerRowIdx];
-  const idxCode = detectColIdx_(headers, ['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'รหัส', 'มิเตอร์', 'code'], 0);
-  const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ-นามสกุล', 'ชื่อ-สกุล', 'ชื่อ', 'owner', 'name'], 1);
-  const idxZone = detectColIdx_(headers, ['โซน', 'หมู่', 'สาย', 'zone'], 2);
-  const idxPrev = detectColIdx_(headers, ['เดือนก่อน', 'ครั้งก่อน', 'หน่วยก่อน', 'หน่วยเดิม', 'ยอดยกมา', 'prev'], 3);
-  const idxCurr = detectColIdx_(headers, ['เดือนนี้', 'ใช้งานเดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 4);
-  const idxPhoto = detectColIdx_(headers, ['ชื่อไฟล์รูปภาพ', 'ไฟล์รูป', 'รูปภาพ', 'photo'], -1);
-  const idxFileId = detectColIdx_(headers, ['file id', 'fileid', 'รหัสไฟล์'], -1);
-  const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
-  let idxType = detectColIdx_(headers, ['ประเภทผู้ใช้น้ำ', 'ประเภทข้อมูล', 'แหล่งข้อมูล', 'type', 'source'], -1);
-
-  const colHeader = 'หน่วย_' + billingLabel;
-  let targetCol = headers.indexOf(colHeader) + 1;
-  if (targetCol === 0) {
-    targetCol = Math.max(mainSheet.getLastColumn(), headers.length) + 1;
-    mainSheet.getRange(headerRowIdx + 1, targetCol).setValue(colHeader);
-  }
-
-  const targetNorm = normalizeMeterCode_(payload.code);
-  let matchedRow = -1;
-  for (let i = headerRowIdx + 1; i < rows.length; i++) {
-    if (normalizeMeterCode_(rows[i][idxCode]) === targetNorm) {
-      matchedRow = i + 1;
-      break;
-    }
-  }
-
-  if (matchedRow > 0) {
-    if (idxCurr >= 0) mainSheet.getRange(matchedRow, idxCurr + 1).setValue(payload.currReading || 0);
-    mainSheet.getRange(matchedRow, targetCol).setValue(payload.currReading || 0);
-    if (savedFileName && idxPhoto >= 0) mainSheet.getRange(matchedRow, idxPhoto + 1).setValue(savedFileName);
-    if (fileId && idxFileId >= 0) mainSheet.getRange(matchedRow, idxFileId + 1).setValue(fileId);
-    if (payload.isNewMeter && idxType >= 0) {
-      mainSheet.getRange(matchedRow, idxType + 1).setValue('✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)').setFontWeight('bold').setFontColor('#6b21a8');
-      mainSheet.getRange(matchedRow, 1, 1, Math.max(mainSheet.getLastColumn(), targetCol)).setBackground('#f3e8ff');
-    }
-    return { addedNewRow: false };
-  }
-
-  // ไม่พบรหัสมิเตอร์ในแท็บ ฐานข้อมูลมิเตอร์ -> เพิ่มแถวใหม่พร้อมคอลัมน์ "ประเภทผู้ใช้น้ำ" และไฮไลต์สีม่วงอ่อนทั้งแถว
-  if (idxType < 0) {
-    const newTypeCol = Math.max(mainSheet.getLastColumn(), headers.length, targetCol) + 1;
-    mainSheet.getRange(headerRowIdx + 1, newTypeCol).setValue('ประเภทผู้ใช้น้ำ');
-    idxType = newTypeCol - 1;
-  }
-
-  const totalCols = Math.max(mainSheet.getLastColumn(), headers.length, targetCol, idxType + 1);
-  const newRow = new Array(totalCols).fill('');
-  if (idxCode >= 0) newRow[idxCode] = String(payload.code || '').trim();
-  if (idxOwner >= 0) newRow[idxOwner] = payload.owner || ('ผู้ใช้น้ำใหม่ (รหัส ' + (payload.code || '') + ')');
-  if (idxZone >= 0) newRow[idxZone] = payload.zone || 'เพิ่มใหม่หน้างาน';
-  if (idxAddr >= 0) newRow[idxAddr] = payload.address || '';
-  if (idxPrev >= 0) newRow[idxPrev] = payload.prevReading || 0;
-  if (idxCurr >= 0) newRow[idxCurr] = payload.currReading || 0;
-  newRow[targetCol - 1] = payload.currReading || 0;
-  if (savedFileName && idxPhoto >= 0) newRow[idxPhoto] = savedFileName;
-  if (fileId && idxFileId >= 0) newRow[idxFileId] = fileId;
-  newRow[idxType] = '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)';
-
-  mainSheet.appendRow(newRow);
-  const appendedRowNum = mainSheet.getLastRow();
-  mainSheet.getRange(appendedRowNum, 1, 1, totalCols).setBackground('#f3e8ff');
-  if (idxCode >= 0) mainSheet.getRange(appendedRowNum, idxCode + 1).setFontWeight('bold').setFontColor('#6b21a8');
-  mainSheet.getRange(appendedRowNum, idxType + 1).setFontWeight('bold').setFontColor('#6b21a8');
-  return { addedNewRow: true };
-}
-
-function getOrCreateFolder_(folderName) {
-  const folders = DriveApp.getFoldersByName(folderName);
-  return folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
 }
 
 function loadGpsLookup_(ss, preferredSheetName) {
@@ -2611,55 +2909,6 @@ function loadGpsLookup_(ss, preferredSheetName) {
     }
   }
   return map;
-}
-
-function upsertGpsLocation_(ss, payload, forceOverwrite) {
-  const sheetName = payload.gpsSheetName || SHEET_GPS_DB;
-  let sheet = ss.getSheetByName(sheetName);
-  if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
-    sheet.appendRow(['รหัสมิเตอร์', 'โซน', 'ชื่อผู้ใช้น้ำ', 'ที่อยู่', 'ละติจูด', 'ลองจิจูด', 'Google_Maps_URL', 'วันที่บันทึกพิกัด', 'ความแม่นยำ (ม.)']);
-  } else if (sheet.getLastRow() >= 1 && !String(sheet.getRange(1, 9).getDisplayValue() || '').trim()) {
-    sheet.getRange(1, 9).setValue('ความแม่นยำ (ม.)');
-  }
-  const rows = sheet.getDataRange().getDisplayValues();
-  const code = String(payload.code || '').trim();
-  const codeNorm = normalizeMeterCode_(code);
-  const latNum = payload.lat !== null && payload.lat !== '' ? Number(payload.lat) : NaN;
-  const lngNum = payload.lng !== null && payload.lng !== '' ? Number(payload.lng) : NaN;
-  const hasValidCoords = !isNaN(latNum) && !isNaN(lngNum) && Math.abs(latNum) <= 90 && Math.abs(lngNum) <= 180;
-  const newAcc = (payload.gpsAccuracy !== null && payload.gpsAccuracy !== undefined && payload.gpsAccuracy !== '' && !isNaN(Number(payload.gpsAccuracy)))
-    ? Math.round(Number(payload.gpsAccuracy) * 10) / 10 : '';
-  const mapsUrl = hasValidCoords ? ('https://www.google.com/maps?q=' + latNum + ',' + lngNum) : '';
-
-  for (let i = 1; i < rows.length; i++) {
-    if (normalizeMeterCode_(rows[i][0]) === codeNorm) {
-      if (forceOverwrite) {
-        sheet.getRange(i + 1, 5, 1, 5).setValues([[
-          hasValidCoords ? latNum : '',
-          hasValidCoords ? lngNum : '',
-          mapsUrl,
-          new Date(),
-          hasValidCoords ? newAcc : ''
-        ]]);
-        return true;
-      }
-      if (!hasValidCoords) return false;
-      const hasExisting = Boolean(rows[i][4] && rows[i][5]);
-      const existingAccRaw = String(rows[i][8] || '').trim();
-      const existingAcc = existingAccRaw !== '' && !isNaN(Number(existingAccRaw)) ? Number(existingAccRaw) : null;
-      // อัปเกรดพิกัดอัตโนมัติเฉพาะกรณีที่ค่าเดิมไม่ใช่หมุดที่ปักเอง (> 1 ม.) และค่าใหม่แม่นยำ <= 15 ม. และดีกว่าเดิมอย่างน้อย 5 ม.
-      const shouldUpgrade = hasExisting && existingAcc !== null && existingAcc > 1
-        && newAcc !== '' && newAcc <= 15 && newAcc <= (existingAcc - 5);
-      if (hasExisting && !shouldUpgrade) return false;
-
-      sheet.getRange(i + 1, 5, 1, 5).setValues([[latNum, lngNum, mapsUrl, new Date(), newAcc]]);
-      return true;
-    }
-  }
-  if (!hasValidCoords) return false;
-  sheet.appendRow([code, payload.zone || '', payload.owner || '', payload.address || '', latNum, lngNum, mapsUrl, new Date(), newAcc]);
-  return true;
 }`;
 
         // ==================== APP STATE ====================
@@ -2715,6 +2964,13 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let aiModelTier = 'FLASH'; // 'FLASH' (แม่นยำสูง) | 'LITE' (โควตาสูง/เร็ว)
         let editingMeterOriginalCode = null;
         let colabQueue = [];
+        let isBackgroundFlushing = false;
+        let pendingFlushAgain = false;
+        let bgFlushTimerId = null;
+        let appsScriptSupportsBatch = false;
+        const UPLOAD_PHOTO_MAX_DIM = 1024;
+        const UPLOAD_PHOTO_QUALITY = 0.78;
+        const SAVE_BATCH_CHUNK_SIZE = 4;
 
         // Photo Zoom & Loupe State
         let previewZoom = 1;
@@ -3167,17 +3423,82 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
+        function generateUploadClientId() {
+            return 'cid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        }
+
+        function markAppsScriptSupportsBatch(supported) {
+            appsScriptSupportsBatch = Boolean(supported);
+            try {
+                localStorage.setItem(STORAGE_KEYS.SCRIPT_BATCH_CAP, JSON.stringify({
+                    url: appsScriptUrl,
+                    supportsBatch: appsScriptSupportsBatch
+                }));
+            } catch (_) {}
+        }
+
         async function enqueueOfflinePayload(payload) {
+            const clientId = payload.clientId || generateUploadClientId();
+            const targetNorm = normalizeMeterCode(payload.code);
+            const targetPeriod = String(payload.billingLabel || '').trim();
             try {
                 const db = await openOfflineQueueDb();
                 await new Promise((resolve, reject) => {
                     const tx = db.transaction('upload_queue', 'readwrite');
-                    tx.objectStore('upload_queue').add({ ...payload, queuedAt: Date.now() });
+                    const store = tx.objectStore('upload_queue');
+                    const getAllReq = store.getAll();
+                    getAllReq.onsuccess = () => {
+                        const existing = getAllReq.result || [];
+                        let inheritedPhoto = '';
+                        for (const old of existing) {
+                            if (normalizeMeterCode(old.code) === targetNorm && String(old.billingLabel || '').trim() === targetPeriod) {
+                                if (!payload.imageBase64 && old.imageBase64) inheritedPhoto = old.imageBase64;
+                                if (old.queueId !== undefined) store.delete(old.queueId);
+                            }
+                        }
+                        const toStore = {
+                            ...payload,
+                            clientId,
+                            imageBase64: payload.imageBase64 || inheritedPhoto || '',
+                            queuedAt: Date.now()
+                        };
+                        delete toStore.queueId;
+                        store.add(toStore);
+                    };
                     tx.oncomplete = () => resolve();
                     tx.onerror = () => reject(tx.error);
                 });
             } catch (err) {
                 console.warn('enqueueOfflinePayload warning:', err);
+            }
+            colabQueue = await loadOfflineQueueFromDb();
+            renderColabQueue();
+            return clientId;
+        }
+
+        async function deleteOfflineQueueItemsByKeys(queueIds = [], clientIds = []) {
+            const qSet = new Set((queueIds || []).filter(v => v !== undefined && v !== null));
+            const cSet = new Set((clientIds || []).filter(Boolean));
+            if (qSet.size === 0 && cSet.size === 0) return;
+            try {
+                const db = await openOfflineQueueDb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction('upload_queue', 'readwrite');
+                    const store = tx.objectStore('upload_queue');
+                    const getAllReq = store.getAll();
+                    getAllReq.onsuccess = () => {
+                        const all = getAllReq.result || [];
+                        for (const row of all) {
+                            if (qSet.has(row.queueId) || (row.clientId && cSet.has(row.clientId))) {
+                                store.delete(row.queueId);
+                            }
+                        }
+                    };
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (err) {
+                console.warn('deleteOfflineQueueItemsByKeys warning:', err);
             }
             colabQueue = await loadOfflineQueueFromDb();
             renderColabQueue();
@@ -3205,6 +3526,39 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             renderColabQueue();
         }
 
+        function updateHeaderUploadBadgeUI() {
+            const badgeBtn = document.getElementById('btn-header-upload-badge');
+            const textEl = document.getElementById('header-upload-text');
+            const iconEl = document.getElementById('header-upload-icon');
+            if (!badgeBtn || !textEl) return;
+            const len = Array.isArray(colabQueue) ? colabQueue.length : 0;
+
+            if (len === 0 && !isBackgroundFlushing) {
+                badgeBtn.classList.add('hidden');
+                badgeBtn.classList.remove('flex');
+                return;
+            }
+            badgeBtn.classList.remove('hidden');
+            badgeBtn.classList.add('flex');
+
+            if (isBackgroundFlushing) {
+                textEl.textContent = `กำลังส่ง (${len})`;
+                badgeBtn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-400/95 hover:bg-emerald-400 text-slate-900 text-[11px] font-display font-bold border border-emerald-200 shadow active:scale-95 transition';
+                if (iconEl) {
+                    iconEl.setAttribute('data-lucide', 'loader-2');
+                    iconEl.classList.add('spin-slow');
+                }
+            } else {
+                textEl.textContent = `ค้างส่ง (${len})`;
+                badgeBtn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-400/95 hover:bg-amber-400 text-slate-900 text-[11px] font-display font-bold border border-amber-200 shadow active:scale-95 transition';
+                if (iconEl) {
+                    iconEl.setAttribute('data-lucide', 'cloud-upload');
+                    iconEl.classList.remove('spin-slow');
+                }
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
         function renderColabQueue() {
             const countEl = document.getElementById('colab-queue-count');
             const statusEl = document.getElementById('colab-queue-status');
@@ -3213,14 +3567,19 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
             if (countEl) countEl.textContent = String(len);
             if (statusEl) {
-                statusEl.textContent = len > 0
-                    ? `มีข้อมูลพร้อมภาพรอส่งขึ้น Google Sheet/Drive ${len} รายการ`
-                    : 'ไม่มีรายการค้างส่ง ข้อมูลทั้งหมดเป็นปัจจุบันแล้ว';
+                if (isBackgroundFlushing) {
+                    statusEl.textContent = `กำลังทยอยส่งขึ้น Google Sheets อัตโนมัติ (เหลือ ${len} รายการ)...`;
+                } else {
+                    statusEl.textContent = len > 0
+                        ? `มีข้อมูลพร้อมภาพเก็บปลอดภัยในเครื่อง รอส่งขึ้น Google Sheets ${len} รายการ`
+                        : 'ไม่มีรายการค้างส่ง ข้อมูลทั้งหมดบันทึกขึ้น Google Sheets ครบแล้ว';
+                }
             }
             if (btn) {
-                btn.disabled = len === 0;
-                btn.classList.toggle('opacity-50', len === 0);
+                btn.disabled = len === 0 || isBackgroundFlushing;
+                btn.classList.toggle('opacity-50', len === 0 || isBackgroundFlushing);
             }
+            updateHeaderUploadBadgeUI();
         }
 
         // ==================== INDEXEDDB MAP REFERENCE ASSETS (GEOJSON & DRONE IMAGE) ====================
@@ -3726,6 +4085,13 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 }
 
                 appsScriptUrl = (localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || DEFAULT_APPS_SCRIPT_URL || '').trim();
+                try {
+                    const capRaw = localStorage.getItem(STORAGE_KEYS.SCRIPT_BATCH_CAP);
+                    if (capRaw) {
+                        const capObj = JSON.parse(capRaw);
+                        appsScriptSupportsBatch = Boolean(capObj && capObj.url === appsScriptUrl && capObj.supportsBatch === true);
+                    }
+                } catch (_) { appsScriptSupportsBatch = false; }
                 geminiApiKey = (localStorage.getItem(STORAGE_KEYS.GEMINI_API_KEY) || '').trim();
                 const savedThinking = (localStorage.getItem(STORAGE_KEYS.AI_THINKING_LEVEL) || 'LOW').trim().toUpperCase();
                 aiThinkingLevel = savedThinking === 'MEDIUM' ? 'MEDIUM' : 'LOW';
@@ -4550,6 +4916,34 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 w,
                 h
             };
+        }
+
+        function buildUploadPhotoBase64(srcImg = null, fallbackBase64 = '') {
+            const img = srcImg || currentOriginalPhotoImg || document.getElementById('photo-preview-img');
+            if (!img) return fallbackBase64 || '';
+            const origW = img.naturalWidth || img.width || 0;
+            const origH = img.naturalHeight || img.height || 0;
+            if (!origW || !origH) return fallbackBase64 || '';
+            let w = origW;
+            let h = origH;
+            if (w > UPLOAD_PHOTO_MAX_DIM || h > UPLOAD_PHOTO_MAX_DIM) {
+                if (w > h) {
+                    h = Math.round((h * UPLOAD_PHOTO_MAX_DIM) / w);
+                    w = UPLOAD_PHOTO_MAX_DIM;
+                } else {
+                    w = Math.round((w * UPLOAD_PHOTO_MAX_DIM) / h);
+                    h = UPLOAD_PHOTO_MAX_DIM;
+                }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', UPLOAD_PHOTO_QUALITY);
+            return dataUrl.split(',')[1] || fallbackBase64 || '';
         }
 
         function loadImageFromUrl(src) {
@@ -6198,7 +6592,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         async function runBatchSaveReadyPhotos() {
             if (isBatchSaving) {
                 batchSaveCancelRequested = true;
-                showToast('กำลังหยุดการบันทึกแบบกลุ่มหลังจบรูปปัจจุบัน...', 'info');
+                showToast('กำลังหยุดการบันทึกแบบกลุ่มหลังจบชุดปัจจุบัน...', 'info');
                 return;
             }
             if (!isStaffAuthenticated || !activeStaffPin) {
@@ -6216,11 +6610,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             renderBatchPhotoQueue();
 
             const billingLabel = getBillingLabel();
-            let doneCount = 0;
-            let savedOnline = 0;
-            let savedOffline = 0;
+            let stagedCount = 0;
 
             try {
+                // ขั้นตอนที่ 1 (ปลอดภัยสูงสุด): ย่อภาพ 1024px/0.78 แล้วบันทึกลงเครื่อง + IndexedDB ทั้งหมดก่อนส่งขึ้นคลาวด์
                 for (const item of readyItems) {
                     if (batchSaveCancelRequested) break;
                     const meter = findExactMeterByCode(item.matchedMeterCode || item.detectedCode);
@@ -6229,18 +6622,17 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         continue;
                     }
                     item.status = 'saving';
-                    renderBatchPhotoQueue();
                     updateBatchProgressUI(
                         true,
-                        `กำลังบันทึกรหัสมิเตอร์ ${meter.code} (${doneCount + 1}/${readyItems.length})...`,
-                        doneCount,
+                        `กำลังเตรียมข้อมูลและบันทึกปลอดภัยลงเครื่อง (${stagedCount + 1}/${readyItems.length})...`,
+                        stagedCount,
                         readyItems.length
                     );
 
                     let resizedObj = null;
                     let photoBase64 = '';
                     try {
-                        resizedObj = await resizeImageFile(item.file, 1280, 0.84);
+                        resizedObj = await resizeImageFile(item.file, UPLOAD_PHOTO_MAX_DIM, UPLOAD_PHOTO_QUALITY);
                         photoBase64 = resizedObj.base64;
                     } catch (_) {
                         photoBase64 = '';
@@ -6261,11 +6653,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     meter.fieldNote = '';
                     const idx = metersData.findIndex(m => m.code === meter.code);
                     if (idx >= 0) metersData[idx] = { ...meter };
-                    saveMetersLocal();
 
                     const payload = {
                         action: 'save_reading',
-                        pin: activeStaffPin,
+                        clientId: generateUploadClientId(),
                         zone: meter.zone || '',
                         code: meter.code,
                         owner: meter.owner,
@@ -6289,37 +6680,36 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         condition: item.condition || 'ปกติ'
                     };
 
-                    if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
-                        try {
-                            const res = await fetchWithTimeout(appsScriptUrl, {
-                                method: 'POST',
-                                body: JSON.stringify(payload)
-                            }, 20000);
-                            if (!res.ok) throw new Error('HTTP ' + res.status);
-                            const respText = await res.text();
-                            if (respText.trim().startsWith('{')) {
-                                const parsedResp = JSON.parse(respText);
-                                if (parsedResp.unauthorized) {
-                                    await enqueueOfflinePayload(payload);
-                                    forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
-                                    batchSaveCancelRequested = true;
-                                    break;
-                                }
-                                if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
-                            }
-                            savedOnline++;
-                        } catch (_) {
-                            await enqueueOfflinePayload(payload);
-                            savedOffline++;
-                        }
-                    } else {
-                        savedOffline++;
-                    }
-
+                    await enqueueOfflinePayload(payload);
                     item.status = 'saved';
-                    doneCount++;
-                    renderBatchPhotoQueue();
-                    updateBatchProgressUI(true, `บันทึกแล้ว ${doneCount}/${readyItems.length} รูป...`, doneCount, readyItems.length);
+                    stagedCount++;
+                }
+                saveMetersLocal();
+                refreshAllViews();
+                renderBatchPhotoQueue();
+
+                // ขั้นตอนที่ 2: ส่งคิวขึ้น Google Sheets แบบชุด (save_batch ทีละ 4 รูป) พร้อมรายงานความคืบหน้าจริง
+                if (stagedCount > 0 && appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                    const flushResult = await flushPendingUploadQueue({
+                        silent: true,
+                        onProgress: (done, total) => {
+                            updateBatchProgressUI(
+                                true,
+                                `กำลังส่งขึ้น Google Sheets ${appsScriptSupportsBatch ? '(แบบชุด)' : ''} ${done}/${total} รายการ...`,
+                                done,
+                                total
+                            );
+                        }
+                    });
+                    const remaining = Array.isArray(colabQueue) ? colabQueue.length : 0;
+                    if (flushResult.kickedOut) return;
+                    if (remaining === 0) {
+                        showToast(`บันทึกและส่งขึ้น Google Sheets ครบทั้งหมด ${flushResult.sentCount || stagedCount} รายการแล้ว!`, 'success');
+                    } else {
+                        showToast(`เก็บปลอดภัยในเครื่องแล้ว ${stagedCount} รูป • ส่งขึ้นชีตแล้ว ${flushResult.sentCount} (รอส่งต่ออัตโนมัติ ${remaining} รายการ)`, 'warning');
+                    }
+                } else if (stagedCount > 0) {
+                    showToast(`บันทึกข้อมูล ${stagedCount} รูปลงเครื่องเรียบร้อย (รอเชื่อม Web App URL เพื่อส่งขึ้นชีต)`, 'info');
                 }
             } finally {
                 isBatchSaving = false;
@@ -6334,11 +6724,6 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         advanceToNextUnsavedBatchItem(activeObj.id);
                     }
                 }
-
-                const summary = savedOffline > 0
-                    ? `บันทึกสำเร็จ ${savedOnline} รูป (เก็บลงคิวออฟไลน์ ${savedOffline} รูป)`
-                    : `บันทึกข้อมูลพร้อมรูปลง Google Sheets สำเร็จทั้งหมด ${savedOnline} รูป!`;
-                showToast(summary, savedOffline > 0 ? 'warning' : 'success');
             }
         }
 
@@ -6519,9 +6904,9 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 let gpsAccuracy = selectedMeter.gpsAccuracy ?? null;
                 let gpsSkipNotice = '';
 
-                // รอผลจับพิกัดตอนถ่ายภาพหากยังทำงานอยู่ (สูงสุด 2.5 วิ เพื่อไม่ให้หน่วง)
-                if (photoGpsCapturePromise) {
-                    await Promise.race([photoGpsCapturePromise, new Promise(r => setTimeout(r, 2500))]);
+                // ใช้พิกัดที่จับไว้แล้วตอนถ่ายภาพทันที (รอเพิ่มไม่เกิน 350ms ไม่บล็อก 6.5 วินาทีตอนกดบันทึก)
+                if (photoGpsCapturePromise && !capturedPhotoGps) {
+                    await Promise.race([photoGpsCapturePromise, new Promise(r => setTimeout(r, 350))]);
                 }
 
                 const hasFreshPhotoGps = Boolean(
@@ -6532,11 +6917,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 const existingAccNum = (gpsAccuracy !== null && gpsAccuracy !== '' && !isNaN(Number(gpsAccuracy)))
                     ? Number(gpsAccuracy) : null;
 
-                let candidatePos = hasFreshPhotoGps ? capturedPhotoGps : null;
-                if (!candidatePos && !hasExistingCoords && currentPhotoSource !== 'gallery') {
-                    candidatePos = await getDeviceGpsPosition({ timeoutMs: 6500, targetAccuracy: GPS_CONFIG.TARGET_ACCURACY_M });
-                }
-
+                const candidatePos = hasFreshPhotoGps ? capturedPhotoGps : null;
                 if (candidatePos) {
                     const isAccurateEnough = candidatePos.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M;
                     const inArea = candidatePos.withinBounds;
@@ -6558,7 +6939,6 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         candidatePos.accuracy <= GPS_CONFIG.AUTO_UPGRADE_MAX_M &&
                         candidatePos.accuracy <= (existingAccNum - GPS_CONFIG.AUTO_UPGRADE_MARGIN_M)
                     ) {
-                        // อัปเกรดพิกัดอัตโนมัติเมื่อพิกัดใหม่แม่นยำกว่าค่าเดิมอย่างชัดเจน
                         lat = candidatePos.lat;
                         lng = candidatePos.lng;
                         gpsAccuracy = candidatePos.accuracy;
@@ -6583,9 +6963,14 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     downloadPhotoToDevice(currentPhotoDataUrl, `meter_${selectedMeter.code}_${safeMonth}.jpg`);
                 }
 
+                // ย่อภาพสำหรับส่งเก็บ Google Drive เหลือ 1024px/0.78 (ไฟล์เล็กลง 3-4 เท่า อัปโหลดไวขึ้นมากแต่ยังอ่านเลขชัด)
+                const uploadPhotoBase64 = currentPhotoDataUrl
+                    ? buildUploadPhotoBase64(currentOriginalPhotoImg, currentPhotoBase64)
+                    : (currentPhotoBase64 || '');
+
                 const payload = {
                     action: 'save_reading',
-                    pin: activeStaffPin,
+                    clientId: generateUploadClientId(),
                     zone: savedZone,
                     code: savedCode,
                     owner: selectedMeter.owner,
@@ -6604,37 +6989,13 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     gpsAccuracy,
                     driveFolderName,
                     gpsSheetName,
-                    imageBase64: currentPhotoBase64 || '',
+                    imageBase64: uploadPhotoBase64,
                     aiNotes: lastAiResult?.notes || '',
                     condition: lastAiResult?.condition || 'ปกติ'
                 };
 
-                if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
-                    try {
-                        const res = await fetchWithTimeout(appsScriptUrl, {
-                            method: 'POST',
-                            body: JSON.stringify(payload)
-                        }, 15000);
-                        if (!res.ok) throw new Error('HTTP ' + res.status);
-                        const respText = await res.text();
-                        if (respText.trim().startsWith('{')) {
-                            const parsedResp = JSON.parse(respText);
-                            if (parsedResp.unauthorized) {
-                                await enqueueOfflinePayload(payload);
-                                forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
-                                showToast('รหัสผ่านถูกเปลี่ยนแล้ว กรุณากรอกรหัสใหม่แล้วกดส่งคิวค้างส่ง', 'error');
-                                return;
-                            }
-                            if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
-                        }
-                        showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ลงชีตเรียบร้อย${gpsSkipNotice}`, 'success');
-                    } catch (err) {
-                        await enqueueOfflinePayload(payload);
-                        showToast('บันทึกในเครื่องแล้ว (เก็บลงคิวออฟไลน์ IndexedDB รอส่งขึ้นชีต)', 'warning');
-                    }
-                } else {
-                    showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ในเครื่องเรียบร้อย${gpsSkipNotice}`, 'success');
-                }
+                // บันทึกลง IndexedDB ในเครื่องทันที (Write-Ahead Safe Queue) ก่อนส่งขึ้นชีตเบื้องหลัง ข้อมูลไม่มีวันหายแม้เน็ตหลุด
+                await enqueueOfflinePayload(payload);
 
                 const savedBatchId = activeBatchItemId;
                 if (savedBatchId) {
@@ -6654,9 +7015,17 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 recalculateScanBill();
                 refreshAllViews();
 
+                if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                    showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) แล้ว • กำลังส่งขึ้นชีตเบื้องหลัง${gpsSkipNotice}`, 'success');
+                    // ส่งขึ้น Google Sheets แบบเบื้องหลังทันที (ไม่ล็อกหน้าจอรอ)
+                    scheduleBackgroundUploadFlush(false);
+                } else {
+                    showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ลงเครื่องเรียบร้อย${gpsSkipNotice}`, 'success');
+                }
+
                 if (savedBatchId && batchPhotoQueue.length > 0) {
                     renderBatchPhotoQueue();
-                    setTimeout(() => advanceToNextUnsavedBatchItem(savedBatchId), 180);
+                    setTimeout(() => advanceToNextUnsavedBatchItem(savedBatchId), 120);
                 }
             } finally {
                 isSavingReading = false;
@@ -6664,52 +7033,188 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
-        async function retrySyncColabQueue() {
-            if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) {
-                showToast('กรุณากรอกและบันทึก Web App URL ก่อนส่งคิว', 'warning');
+        function scheduleBackgroundUploadFlush(showToastOnDone = false) {
+            if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) return;
+            if (!isStaffAuthenticated || !activeStaffPin) return;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                updateHeaderUploadBadgeUI();
                 return;
             }
+            if (isBackgroundFlushing) {
+                pendingFlushAgain = true;
+                return;
+            }
+            flushPendingUploadQueue({ silent: !showToastOnDone }).catch((err) => {
+                console.warn('scheduleBackgroundUploadFlush warning:', err);
+            });
+        }
+
+        async function flushPendingUploadQueue(opts = {}) {
+            const silent = Boolean(opts.silent);
+            const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
+            if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) {
+                if (!silent) showToast('กรุณากรอกและบันทึก Web App URL ก่อนส่งคิว', 'warning');
+                return { sentCount: 0, remaining: colabQueue.length, kickedOut: false };
+            }
+            if (!isStaffAuthenticated || !activeStaffPin) {
+                if (!silent) showStaffLockOverlay('กรุณาเข้าสู่ระบบเจ้าหน้าที่ก่อนส่งคิวค้างส่ง');
+                return { sentCount: 0, remaining: colabQueue.length, kickedOut: false };
+            }
+            if (isBackgroundFlushing) {
+                pendingFlushAgain = true;
+                return { sentCount: 0, remaining: colabQueue.length, kickedOut: false };
+            }
+
+            isBackgroundFlushing = true;
+            pendingFlushAgain = false;
+            renderColabQueue();
+
+            let sentCount = 0;
+            let kickedOut = false;
+
+            try {
+                let safetyRounds = 0;
+                while (safetyRounds < 30 && !kickedOut) {
+                    safetyRounds++;
+                    const snapshot = await loadOfflineQueueFromDb();
+                    colabQueue = snapshot;
+                    renderColabQueue();
+                    if (snapshot.length === 0) break;
+
+                    const totalSnapshot = snapshot.length;
+                    let processedInRound = 0;
+                    let roundSuccess = 0;
+
+                    if (appsScriptSupportsBatch && snapshot.length > 1) {
+                        for (let i = 0; i < snapshot.length; i += SAVE_BATCH_CHUNK_SIZE) {
+                            if (kickedOut) break;
+                            const chunk = snapshot.slice(i, i + SAVE_BATCH_CHUNK_SIZE);
+                            if (onProgress) onProgress(processedInRound, totalSnapshot);
+
+                            try {
+                                const res = await fetchWithTimeout(appsScriptUrl, {
+                                    method: 'POST',
+                                    body: JSON.stringify({
+                                        action: 'save_batch',
+                                        pin: activeStaffPin,
+                                        items: chunk.map(item => {
+                                            const clean = { ...item };
+                                            delete clean.queueId;
+                                            delete clean.pin;
+                                            return clean;
+                                        })
+                                    })
+                                }, 32000);
+                                if (!res.ok) throw new Error('HTTP ' + res.status);
+                                const respText = await res.text();
+                                if (!respText.trim().startsWith('{')) throw new Error('Apps Script ไม่ตอบกลับเป็น JSON');
+                                const parsedResp = JSON.parse(respText);
+
+                                if (parsedResp.unauthorized) {
+                                    kickedOut = true;
+                                    forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                                    break;
+                                }
+                                if (parsedResp.status === 'error') {
+                                    throw new Error(parsedResp.message || 'Apps Script batch error');
+                                }
+                                if (parsedResp.batch === true && Array.isArray(parsedResp.results)) {
+                                    const okQueueIds = [];
+                                    const okClientIds = [];
+                                    parsedResp.results.forEach((r, idx) => {
+                                        if (r && r.ok === true) {
+                                            if (r.clientId) okClientIds.push(r.clientId);
+                                            if (chunk[idx] && chunk[idx].queueId !== undefined) okQueueIds.push(chunk[idx].queueId);
+                                        }
+                                    });
+                                    if (okQueueIds.length > 0 || okClientIds.length > 0) {
+                                        await deleteOfflineQueueItemsByKeys(okQueueIds, okClientIds);
+                                        sentCount += Math.max(okQueueIds.length, okClientIds.length);
+                                        roundSuccess += Math.max(okQueueIds.length, okClientIds.length);
+                                    }
+                                } else {
+                                    markAppsScriptSupportsBatch(false);
+                                    break;
+                                }
+                            } catch (err) {
+                                console.warn('save_batch chunk failed, keeping in IndexedDB:', err);
+                                break;
+                            }
+
+                            processedInRound += chunk.length;
+                            if (onProgress) onProgress(Math.min(processedInRound, totalSnapshot), totalSnapshot);
+                        }
+                    } else {
+                        for (const item of snapshot) {
+                            if (kickedOut) break;
+                            if (onProgress) onProgress(processedInRound, totalSnapshot);
+                            try {
+                                const sendObj = { ...item, pin: activeStaffPin };
+                                delete sendObj.queueId;
+                                const res = await fetchWithTimeout(appsScriptUrl, {
+                                    method: 'POST',
+                                    body: JSON.stringify(sendObj)
+                                }, 20000);
+                                if (!res.ok) throw new Error('HTTP ' + res.status);
+                                const respText = await res.text();
+                                if (!respText.trim().startsWith('{')) throw new Error('Apps Script ไม่ตอบกลับเป็น JSON');
+                                const parsedResp = JSON.parse(respText);
+
+                                if (parsedResp.unauthorized) {
+                                    kickedOut = true;
+                                    forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                                    break;
+                                }
+                                if (parsedResp.status === 'error') {
+                                    throw new Error(parsedResp.message || 'Apps Script error');
+                                }
+                                if (parsedResp.supportsBatch === true) {
+                                    markAppsScriptSupportsBatch(true);
+                                }
+                                await deleteOfflineQueueItemsByKeys([item.queueId], [item.clientId]);
+                                sentCount++;
+                                roundSuccess++;
+                            } catch (err) {
+                                console.warn('Single upload failed, keeping safely in IndexedDB:', err);
+                                break;
+                            }
+                            processedInRound++;
+                            if (onProgress) onProgress(processedInRound, totalSnapshot);
+                        }
+                    }
+
+                    if (roundSuccess === 0) break;
+                }
+            } finally {
+                isBackgroundFlushing = false;
+                colabQueue = await loadOfflineQueueFromDb();
+                renderColabQueue();
+                if (pendingFlushAgain && colabQueue.length > 0 && !kickedOut) {
+                    pendingFlushAgain = false;
+                    setTimeout(() => scheduleBackgroundUploadFlush(false), 400);
+                }
+            }
+
+            const remainingCount = Array.isArray(colabQueue) ? colabQueue.length : 0;
+            if (!silent && !kickedOut) {
+                if (remainingCount === 0 && sentCount > 0) {
+                    showToast(`ส่งคิวขึ้น Google Sheets สำเร็จครบทั้งหมด ${sentCount} รายการ!`, 'success');
+                } else if (sentCount > 0) {
+                    showToast(`ส่งสำเร็จ ${sentCount} รายการ (เหลือค้างส่ง ${remainingCount} รายการในเครื่อง)`, 'warning');
+                } else if (remainingCount > 0) {
+                    showToast(`ยังไม่สามารถเชื่อมต่อ Google Sheets ได้ (ข้อมูล ${remainingCount} รายการยังเก็บปลอดภัยในเครื่อง)`, 'warning');
+                }
+            }
+            return { sentCount, remaining: remainingCount, kickedOut };
+        }
+
+        async function retrySyncColabQueue() {
             colabQueue = await loadOfflineQueueFromDb();
             if (colabQueue.length === 0) {
                 showToast('ไม่มีรายการค้างส่งในคิว', 'info');
                 return;
             }
-            if (!isStaffAuthenticated || !activeStaffPin) {
-                showStaffLockOverlay('กรุณาเข้าสู่ระบบเจ้าหน้าที่ก่อนส่งคิวค้างส่ง');
-                return;
-            }
-            const remaining = [];
-            let sentCount = 0;
-            let kickedOut = false;
-            for (const item of colabQueue) {
-                if (kickedOut) {
-                    remaining.push(item);
-                    continue;
-                }
-                try {
-                    const res = await fetchWithTimeout(appsScriptUrl, {
-                        method: 'POST',
-                        body: JSON.stringify({ ...item, pin: activeStaffPin })
-                    }, 15000);
-                    if (!res.ok) throw new Error('HTTP ' + res.status);
-                    const respText = await res.text();
-                    if (respText.trim().startsWith('{')) {
-                        const parsedResp = JSON.parse(respText);
-                        if (parsedResp.unauthorized) {
-                            kickedOut = true;
-                            remaining.push(item);
-                            forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
-                            continue;
-                        }
-                        if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
-                    }
-                    sentCount++;
-                } catch (_) {
-                    remaining.push(item);
-                }
-            }
-            await replaceOfflineQueueInDb(remaining);
-            showToast(`ส่งคิวออฟไลน์สำเร็จ ${sentCount} รายการ (เหลือค้าง ${remaining.length})`, sentCount > 0 ? 'success' : 'warning');
+            await flushPendingUploadQueue({ silent: false });
         }
 
         // ==================== TAB 2: DATABASE LIST, EDIT & CSV EXPORT ====================
@@ -7924,12 +8429,13 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 if (prevLocal) {
                     return {
                         ...item,
-                        // ยึดค่าจากชีต/Excel เป็นหลัก เว้นแต่รายการนั้นยังค้างส่งอยู่ในคิวออฟไลน์ของรอบบิลนี้
-                        currReading: item.currReading !== null
-                            ? item.currReading
-                            : (isWaitingInOfflineQueue ? prevLocal.currReading : null),
-                        billingPeriod: item.billingPeriod
-                            || (item.currReading !== null ? currentBilling : (isWaitingInOfflineQueue ? (prevLocal.billingPeriod || currentBilling) : '')),
+                        // หากรายการนี้ยังรอส่งขึ้นชีตในคิว IndexedDB ให้ยึดค่าใหม่ในเครื่องก่อนเสมอ (ป้องกันค่าเก่าบนชีตทับงานที่เพิ่งแก้)
+                        currReading: isWaitingInOfflineQueue
+                            ? (prevLocal.currReading !== null ? prevLocal.currReading : item.currReading)
+                            : (item.currReading !== null ? item.currReading : null),
+                        billingPeriod: isWaitingInOfflineQueue
+                            ? (prevLocal.billingPeriod || currentBilling)
+                            : (item.billingPeriod || (item.currReading !== null ? currentBilling : '')),
                         lat: useIncomingGps ? incomingGps.lat : prevGps.lat,
                         lng: useIncomingGps ? incomingGps.lng : prevGps.lng,
                         gpsAccuracy: useIncomingGps
@@ -8022,6 +8528,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         return;
                     }
                     if (json.status === 'error') throw new Error(json.message);
+                    if (json.supportsBatch === true) markAppsScriptSupportsBatch(true);
+                    else markAppsScriptSupportsBatch(false);
                     let rows = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
                     if (rows.length > 0) {
                         const hasAnyGps = rows.some(r => parseFlexibleLatLng(r.lat, r.lng).lat !== null);
@@ -8858,6 +9366,25 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 showToast('บันทึกการตั้งค่า Drive และชีตพิกัด GPS เรียบร้อย', 'success');
             });
             document.getElementById('btn-retry-colab-queue')?.addEventListener('click', retrySyncColabQueue);
+            document.getElementById('btn-header-upload-badge')?.addEventListener('click', () => {
+                if (isBackgroundFlushing) {
+                    showToast(`กำลังส่งข้อมูลขึ้น Google Sheets อยู่เบื้องหลัง (เหลือ ${colabQueue.length} รายการ)`, 'info');
+                } else {
+                    retrySyncColabQueue();
+                }
+            });
+            window.addEventListener('online', () => {
+                if (isStaffAuthenticated && activeStaffPin && Array.isArray(colabQueue) && colabQueue.length > 0) {
+                    showToast(`เชื่อมต่ออินเทอร์เน็ตแล้ว • กำลังส่งคิวค้างส่ง ${colabQueue.length} รายการขึ้นชีต...`, 'info');
+                    scheduleBackgroundUploadFlush(true);
+                }
+            });
+            window.addEventListener('beforeunload', (e) => {
+                if (isBackgroundFlushing || (Array.isArray(colabQueue) && colabQueue.length > 0)) {
+                    e.preventDefault();
+                    e.returnValue = 'ยังมีข้อมูลมิเตอร์กำลังส่งขึ้น Google Sheets อยู่ (ข้อมูลเก็บไว้ในเครื่องแล้ว แต่รอสักครู่เพื่อให้ส่งครบ)';
+                }
+            });
 
             // Code.gs Modal
             document.getElementById('btn-show-apps-script-guide')?.addEventListener('click', () => {
@@ -9052,6 +9579,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                         throw new Error(json.message || 'ตรวจสอบรหัสผ่านไม่สำเร็จ');
                     }
                     if (json.valid === true) {
+                        if (json.supportsBatch === true) markAppsScriptSupportsBatch(true);
                         isStaffAuthenticated = true;
                         activeStaffPin = entered;
                         if (remember) {
@@ -9139,8 +9667,17 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 refreshAllViews();
                 if (window.lucide) lucide.createIcons();
                 if (isStaffAuthenticated && activeStaffPin) {
+                    if (Array.isArray(colabQueue) && colabQueue.length > 0) {
+                        scheduleBackgroundUploadFlush(false);
+                    }
                     window.syncFromGoogleSheets(false);
                 }
+                if (bgFlushTimerId) clearInterval(bgFlushTimerId);
+                bgFlushTimerId = setInterval(() => {
+                    if (isStaffAuthenticated && activeStaffPin && !isBackgroundFlushing && Array.isArray(colabQueue) && colabQueue.length > 0 && navigator.onLine !== false) {
+                        scheduleBackgroundUploadFlush(false);
+                    }
+                }, 30000);
             } catch (err) {
                 console.error('Init error:', err);
                 showToast('เกิดข้อผิดพลาดระหว่างเริ่มระบบ: ' + (err.message || err), 'error');
