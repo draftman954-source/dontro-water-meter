@@ -624,11 +624,16 @@
                         <span class="text-[10px] font-bold text-amber-800 underline shrink-0">ตรวจที่แท็บหน่วยน้ำ</span>
                     </button>
 
-                    <div>
+                    <div class="space-y-2">
                         <button type="button" id="btn-confirm-save"
                             class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
                             <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
                             <span>ยืนยันข้อมูล</span>
+                        </button>
+                        <button type="button" id="btn-edit-saved-reading"
+                            class="hidden w-full py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border-2 border-amber-300 font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                            <i data-lucide="pencil" class="w-4 h-4 shrink-0"></i>
+                            <span>แก้ไขข้อมูล (กรณีผิดพลาด)</span>
                         </button>
                     </div>
                 </div>
@@ -739,11 +744,16 @@
                 </div>
 
                 <!-- Save Button directly on Units Tab -->
-                <div class="pt-1">
+                <div class="pt-1 space-y-2">
                     <button type="button" id="btn-confirm-save-units"
                         class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
                         <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
                         <span>ยืนยันข้อมูล</span>
+                    </button>
+                    <button type="button" id="btn-edit-saved-reading-units"
+                        class="hidden w-full py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border-2 border-amber-300 font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                        <i data-lucide="pencil" class="w-4 h-4 shrink-0"></i>
+                        <span>แก้ไขข้อมูล (กรณีผิดพลาด)</span>
                     </button>
                 </div>
             </div>
@@ -2219,6 +2229,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let currentFieldNote = '';
 
         let selectedMeter = null;
+        let isEditingSavedMeter = false;
+        let isSavingReading = false;
         let currentPhotoBase64 = '';
         let currentPhotoAiBase64 = '';
         let currentPhotoDataUrl = '';
@@ -3080,12 +3092,15 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             isAdminMode = false;
             sessionAdminPin = '';
             selectedMeter = null;
+            isEditingSavedMeter = false;
+            isSavingReading = false;
             localStorage.removeItem(STORAGE_KEYS.STAFF_SESSION_PIN);
             if (clearLocalMeters) {
                 metersData = [];
                 localStorage.removeItem(STORAGE_KEYS.METERS);
             }
             document.getElementById('selected-meter-card')?.classList.add('hidden');
+            updateConfirmButtonsUI();
             applyRoleAccessUI();
             refreshAllViews();
             showStaffLockOverlay(reasonMsg);
@@ -3450,9 +3465,82 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             showToast(`เลือกมิเตอร์ ${found.code} (${found.owner}) แล้ว`, 'info');
         };
 
+        function isMeterRecorded(meter) {
+            if (!meter) return false;
+            const hasCurr = meter.currReading !== null && meter.currReading !== '' && !isNaN(Number(meter.currReading));
+            return hasCurr || isFieldIssueStatus(meter.fieldStatus);
+        }
+
+        function setReadingInputsLocked(locked) {
+            ['input-current-reading', 'input-ai-reading-edit', 'select-field-status', 'input-field-note'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.disabled = locked;
+                el.classList.toggle('opacity-60', locked);
+                el.classList.toggle('cursor-not-allowed', locked);
+            });
+        }
+
+        function updateConfirmButtonsUI() {
+            const confirmBtns = [
+                document.getElementById('btn-confirm-save'),
+                document.getElementById('btn-confirm-save-units')
+            ].filter(Boolean);
+            const editBtns = [
+                document.getElementById('btn-edit-saved-reading'),
+                document.getElementById('btn-edit-saved-reading-units')
+            ].filter(Boolean);
+
+            const recorded = isMeterRecorded(selectedMeter);
+            const isLockedSuccess = Boolean(selectedMeter && recorded && !isEditingSavedMeter);
+
+            confirmBtns.forEach(btn => {
+                if (isSavingReading) {
+                    btn.disabled = true;
+                    btn.className = 'w-full py-3.5 px-4 rounded-2xl bg-sky-600 text-white font-display font-bold text-sm shadow flex items-center justify-center gap-2 opacity-80 cursor-wait transition';
+                    btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 shrink-0 spin-slow"></i><span>กำลังบันทึกข้อมูล...</span>`;
+                } else if (isLockedSuccess) {
+                    btn.disabled = true;
+                    btn.className = 'w-full py-3.5 px-4 rounded-2xl bg-emerald-100 text-emerald-800 border-2 border-emerald-400 font-display font-bold text-sm flex items-center justify-center gap-2 cursor-default transition';
+                    btn.innerHTML = `<i data-lucide="check-check" class="w-5 h-5 shrink-0 text-emerald-600"></i><span>จดมิเตอร์สำเร็จ</span>`;
+                } else if (selectedMeter && recorded && isEditingSavedMeter) {
+                    btn.disabled = false;
+                    btn.className = 'w-full py-3.5 px-4 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-sm shadow-lg shadow-sky-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition';
+                    btn.innerHTML = `<i data-lucide="save" class="w-5 h-5 shrink-0"></i><span>ยืนยันการแก้ไขข้อมูล</span>`;
+                } else {
+                    btn.disabled = false;
+                    btn.className = 'w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition';
+                    btn.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i><span>ยืนยันข้อมูล</span>`;
+                }
+            });
+
+            editBtns.forEach(btn => {
+                btn.classList.toggle('hidden', !isLockedSuccess || isSavingReading);
+            });
+
+            setReadingInputsLocked(isLockedSuccess || isSavingReading);
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function enableEditSavedMeterMode(focusUnitsTab = false) {
+            if (!selectedMeter) return;
+            isEditingSavedMeter = true;
+            updateConfirmButtonsUI();
+            if (focusUnitsTab) switchTab('units');
+            const currInput = document.getElementById('input-current-reading');
+            if (currInput) {
+                setTimeout(() => {
+                    currInput.focus();
+                    currInput.select();
+                }, 80);
+            }
+            showToast(`ปลดล็อกแก้ไขมิเตอร์ ${selectedMeter.code} แล้ว แก้ตัวเลขหรือถ่ายภาพใหม่ได้เลย`, 'info');
+        }
+
         function selectMeterForScan(meter, opts = {}) {
             const preserveAiReading = Boolean(opts.preserveAiReading);
             selectedMeter = meter;
+            isEditingSavedMeter = Boolean(preserveAiReading);
             const searchInput = document.getElementById('scan-meter-search');
             const clearBtn = document.getElementById('btn-clear-search');
             const dropdown = document.getElementById('meter-dropdown');
@@ -3508,6 +3596,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 if (warnBox) warnBox.classList.add('hidden');
                 if (inlineWarnBox) inlineWarnBox.classList.add('hidden');
                 if (strip) strip.classList.add('hidden');
+                updateConfirmButtonsUI();
                 return;
             }
 
@@ -3577,10 +3666,12 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     inlineWarnBox.classList.add('hidden');
                 }
             }
+            updateConfirmButtonsUI();
         }
 
        function clearSelectedMeterMismatch(rawCode) {
          selectedMeter = null;
+         isEditingSavedMeter = false;
          const searchInput = document.getElementById('scan-meter-search');
          const clearBtn = document.getElementById('btn-clear-search');
          if (searchInput) searchInput.value = rawCode || '';
@@ -3871,6 +3962,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
         async function handleSelectedPhotoFile(file, source = 'camera') {
             if (!file) return;
+            if (selectedMeter && isMeterRecorded(selectedMeter)) {
+                isEditingSavedMeter = true;
+                updateConfirmButtonsUI();
+            }
             currentPhotoSource = source;
             if (source === 'camera') {
                 // จับพิกัดสดทันทีตอนยืนหน้าตู้มิเตอร์ (ไม่ใช้แคชเก่า)
@@ -3908,6 +4003,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         }
 
         function generateSimulatedMeterPhoto() {
+            if (selectedMeter && isMeterRecorded(selectedMeter)) {
+                isEditingSavedMeter = true;
+                updateConfirmButtonsUI();
+            }
             const target = selectedMeter || metersData[0] || { code: '01286', prevReading: 220 };
             const simCode = String(target.code || '01286').replace(/^0+/, '') || '1286';
             const simReading = Math.min(9999, (Number(target.prevReading) || 220) + 14);
@@ -4605,6 +4704,7 @@ ${imageContextNote}
         }
 
         async function handleConfirmSave() {
+            if (isSavingReading) return;
             if (!selectedMeter) {
                 showToast('กรุณาเลือกรหัสมิเตอร์หรือชื่อผู้ใช้น้ำก่อนบันทึก', 'warning');
                 switchTab('scan');
@@ -4624,139 +4724,150 @@ ${imageContextNote}
                 return;
             }
 
-            const prevReading = Number(selectedMeter.prevReading) || 0;
-            const unitsUsed = calculateUnitsUsedForMeter(prevReading, currReading, currentFieldStatus);
-            const totalBill = isUnreadable ? serviceFee : ((unitsUsed * waterRate) + serviceFee);
-            const billingLabel = getBillingLabel();
-            const savedCode = selectedMeter.code;
-            const savedZone = selectedMeter.zone || '';
-
-            let lat = selectedMeter.lat;
-            let lng = selectedMeter.lng;
-            let gpsAccuracy = selectedMeter.gpsAccuracy ?? null;
-            let gpsSkipNotice = '';
-
-            // รอผลจับพิกัดตอนถ่ายภาพหากยังทำงานอยู่ (สูงสุด 2.5 วิ เพื่อไม่ให้หน่วง)
-            if (photoGpsCapturePromise) {
-                await Promise.race([photoGpsCapturePromise, new Promise(r => setTimeout(r, 2500))]);
-            }
-
-            const hasFreshPhotoGps = Boolean(
-                capturedPhotoGps &&
-                (Date.now() - capturedPhotoGps.timestamp) <= GPS_CONFIG.MAX_FIX_AGE_MS
-            );
-            const hasExistingCoords = Boolean(lat && lng && !isNaN(Number(lat)) && !isNaN(Number(lng)));
-            const existingAccNum = (gpsAccuracy !== null && gpsAccuracy !== '' && !isNaN(Number(gpsAccuracy)))
-                ? Number(gpsAccuracy) : null;
-
-            let candidatePos = hasFreshPhotoGps ? capturedPhotoGps : null;
-            if (!candidatePos && !hasExistingCoords && currentPhotoSource !== 'gallery') {
-                candidatePos = await getDeviceGpsPosition({ timeoutMs: 6500, targetAccuracy: GPS_CONFIG.TARGET_ACCURACY_M });
-            }
-
-            if (candidatePos) {
-                const isAccurateEnough = candidatePos.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M;
-                const inArea = candidatePos.withinBounds;
-
-                if (!hasExistingCoords) {
-                    if (isAccurateEnough && inArea) {
-                        lat = candidatePos.lat;
-                        lng = candidatePos.lng;
-                        gpsAccuracy = candidatePos.accuracy;
-                    } else if (!inArea) {
-                        gpsSkipNotice = ' (ข้ามพิกัด GPS: อยู่นอกเขต ทต.ดอนตรอ)';
-                    } else {
-                        gpsSkipNotice = ` (ข้ามพิกัด GPS: คลาดเคลื่อน ±${Math.round(candidatePos.accuracy)} ม. > ${GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M} ม.)`;
-                    }
-                } else if (
-                    inArea &&
-                    existingAccNum !== null &&
-                    existingAccNum > 1 &&
-                    candidatePos.accuracy <= GPS_CONFIG.AUTO_UPGRADE_MAX_M &&
-                    candidatePos.accuracy <= (existingAccNum - GPS_CONFIG.AUTO_UPGRADE_MARGIN_M)
-                ) {
-                    // อัปเกรดพิกัดอัตโนมัติเมื่อพิกัดใหม่แม่นยำกว่าค่าเดิมอย่างชัดเจน
-                    lat = candidatePos.lat;
-                    lng = candidatePos.lng;
-                    gpsAccuracy = candidatePos.accuracy;
-                    gpsSkipNotice = ` (อัปเกรด GPS เป็น ±${Math.round(gpsAccuracy)} ม.)`;
-                }
-            }
-
-            selectedMeter.currReading = currReading;
-            selectedMeter.lat = lat;
-            selectedMeter.lng = lng;
-            selectedMeter.gpsAccuracy = gpsAccuracy;
-            selectedMeter.billingPeriod = billingLabel;
-            selectedMeter.fieldStatus = currentFieldStatus;
-            selectedMeter.fieldNote = currentFieldNote;
-
-            const idx = metersData.findIndex(m => m.code === selectedMeter.code);
-            if (idx >= 0) metersData[idx] = { ...selectedMeter };
-            saveMetersLocal();
-
-            if (savePhotoToDevice && currentPhotoDataUrl) {
-                const safeMonth = billingLabel.replace('/', '-');
-                downloadPhotoToDevice(currentPhotoDataUrl, `meter_${selectedMeter.code}_${safeMonth}.jpg`);
-            }
-
             if (!isStaffAuthenticated || !activeStaffPin) {
                 showStaffLockOverlay('กรุณาเข้าสู่ระบบเจ้าหน้าที่ก่อนบันทึกข้อมูล');
                 return;
             }
-            const payload = {
-                action: 'save_reading',
-                pin: activeStaffPin,
-                zone: savedZone,
-                code: savedCode,
-                owner: selectedMeter.owner,
-                address: selectedMeter.address || '',
-                billingLabel,
-                prevReading,
-                currReading,
-                unitsUsed,
-                totalBill,
-                fieldStatus: currentFieldStatus,
-                fieldNote: currentFieldNote,
-                lat,
-                lng,
-                gpsAccuracy,
-                driveFolderName,
-                gpsSheetName,
-                imageBase64: currentPhotoBase64 || '',
-                aiNotes: lastAiResult?.notes || '',
-                condition: lastAiResult?.condition || 'ปกติ'
-            };
 
-            if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
-                try {
-                    const res = await fetchWithTimeout(appsScriptUrl, {
-                        method: 'POST',
-                        body: JSON.stringify(payload)
-                    }, 15000);
-                    if (!res.ok) throw new Error('HTTP ' + res.status);
-                    const respText = await res.text();
-                    if (respText.trim().startsWith('{')) {
-                        const parsedResp = JSON.parse(respText);
-                        if (parsedResp.unauthorized) {
-                            await enqueueOfflinePayload(payload);
-                            forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
-                            showToast('รหัสผ่านถูกเปลี่ยนแล้ว กรุณากรอกรหัสใหม่แล้วกดส่งคิวค้างส่ง', 'error');
-                            return;
-                        }
-                        if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
-                    }
-                    showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ลงชีตเรียบร้อย${gpsSkipNotice}`, 'success');
-                } catch (err) {
-                    await enqueueOfflinePayload(payload);
-                    showToast('บันทึกในเครื่องแล้ว (เก็บลงคิวออฟไลน์ IndexedDB รอส่งขึ้นชีต)', 'warning');
+            isSavingReading = true;
+            updateConfirmButtonsUI();
+
+            try {
+                const prevReading = Number(selectedMeter.prevReading) || 0;
+                const unitsUsed = calculateUnitsUsedForMeter(prevReading, currReading, currentFieldStatus);
+                const totalBill = isUnreadable ? serviceFee : ((unitsUsed * waterRate) + serviceFee);
+                const billingLabel = getBillingLabel();
+                const savedCode = selectedMeter.code;
+                const savedZone = selectedMeter.zone || '';
+
+                let lat = selectedMeter.lat;
+                let lng = selectedMeter.lng;
+                let gpsAccuracy = selectedMeter.gpsAccuracy ?? null;
+                let gpsSkipNotice = '';
+
+                // รอผลจับพิกัดตอนถ่ายภาพหากยังทำงานอยู่ (สูงสุด 2.5 วิ เพื่อไม่ให้หน่วง)
+                if (photoGpsCapturePromise) {
+                    await Promise.race([photoGpsCapturePromise, new Promise(r => setTimeout(r, 2500))]);
                 }
-            } else {
-                showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ในเครื่องเรียบร้อย${gpsSkipNotice}`, 'success');
-            }
 
-            clearCapturedPhotoState();
-            refreshAllViews();
+                const hasFreshPhotoGps = Boolean(
+                    capturedPhotoGps &&
+                    (Date.now() - capturedPhotoGps.timestamp) <= GPS_CONFIG.MAX_FIX_AGE_MS
+                );
+                const hasExistingCoords = Boolean(lat && lng && !isNaN(Number(lat)) && !isNaN(Number(lng)));
+                const existingAccNum = (gpsAccuracy !== null && gpsAccuracy !== '' && !isNaN(Number(gpsAccuracy)))
+                    ? Number(gpsAccuracy) : null;
+
+                let candidatePos = hasFreshPhotoGps ? capturedPhotoGps : null;
+                if (!candidatePos && !hasExistingCoords && currentPhotoSource !== 'gallery') {
+                    candidatePos = await getDeviceGpsPosition({ timeoutMs: 6500, targetAccuracy: GPS_CONFIG.TARGET_ACCURACY_M });
+                }
+
+                if (candidatePos) {
+                    const isAccurateEnough = candidatePos.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M;
+                    const inArea = candidatePos.withinBounds;
+
+                    if (!hasExistingCoords) {
+                        if (isAccurateEnough && inArea) {
+                            lat = candidatePos.lat;
+                            lng = candidatePos.lng;
+                            gpsAccuracy = candidatePos.accuracy;
+                        } else if (!inArea) {
+                            gpsSkipNotice = ' (ข้ามพิกัด GPS: อยู่นอกเขต ทต.ดอนตรอ)';
+                        } else {
+                            gpsSkipNotice = ` (ข้ามพิกัด GPS: คลาดเคลื่อน ±${Math.round(candidatePos.accuracy)} ม. > ${GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M} ม.)`;
+                        }
+                    } else if (
+                        inArea &&
+                        existingAccNum !== null &&
+                        existingAccNum > 1 &&
+                        candidatePos.accuracy <= GPS_CONFIG.AUTO_UPGRADE_MAX_M &&
+                        candidatePos.accuracy <= (existingAccNum - GPS_CONFIG.AUTO_UPGRADE_MARGIN_M)
+                    ) {
+                        // อัปเกรดพิกัดอัตโนมัติเมื่อพิกัดใหม่แม่นยำกว่าค่าเดิมอย่างชัดเจน
+                        lat = candidatePos.lat;
+                        lng = candidatePos.lng;
+                        gpsAccuracy = candidatePos.accuracy;
+                        gpsSkipNotice = ` (อัปเกรด GPS เป็น ±${Math.round(gpsAccuracy)} ม.)`;
+                    }
+                }
+
+                selectedMeter.currReading = currReading;
+                selectedMeter.lat = lat;
+                selectedMeter.lng = lng;
+                selectedMeter.gpsAccuracy = gpsAccuracy;
+                selectedMeter.billingPeriod = billingLabel;
+                selectedMeter.fieldStatus = currentFieldStatus;
+                selectedMeter.fieldNote = currentFieldNote;
+
+                const idx = metersData.findIndex(m => m.code === selectedMeter.code);
+                if (idx >= 0) metersData[idx] = { ...selectedMeter };
+                saveMetersLocal();
+
+                if (savePhotoToDevice && currentPhotoDataUrl) {
+                    const safeMonth = billingLabel.replace('/', '-');
+                    downloadPhotoToDevice(currentPhotoDataUrl, `meter_${selectedMeter.code}_${safeMonth}.jpg`);
+                }
+
+                const payload = {
+                    action: 'save_reading',
+                    pin: activeStaffPin,
+                    zone: savedZone,
+                    code: savedCode,
+                    owner: selectedMeter.owner,
+                    address: selectedMeter.address || '',
+                    billingLabel,
+                    prevReading,
+                    currReading,
+                    unitsUsed,
+                    totalBill,
+                    fieldStatus: currentFieldStatus,
+                    fieldNote: currentFieldNote,
+                    lat,
+                    lng,
+                    gpsAccuracy,
+                    driveFolderName,
+                    gpsSheetName,
+                    imageBase64: currentPhotoBase64 || '',
+                    aiNotes: lastAiResult?.notes || '',
+                    condition: lastAiResult?.condition || 'ปกติ'
+                };
+
+                if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                    try {
+                        const res = await fetchWithTimeout(appsScriptUrl, {
+                            method: 'POST',
+                            body: JSON.stringify(payload)
+                        }, 15000);
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        const respText = await res.text();
+                        if (respText.trim().startsWith('{')) {
+                            const parsedResp = JSON.parse(respText);
+                            if (parsedResp.unauthorized) {
+                                await enqueueOfflinePayload(payload);
+                                forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                                showToast('รหัสผ่านถูกเปลี่ยนแล้ว กรุณากรอกรหัสใหม่แล้วกดส่งคิวค้างส่ง', 'error');
+                                return;
+                            }
+                            if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
+                        }
+                        showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ลงชีตเรียบร้อย${gpsSkipNotice}`, 'success');
+                    } catch (err) {
+                        await enqueueOfflinePayload(payload);
+                        showToast('บันทึกในเครื่องแล้ว (เก็บลงคิวออฟไลน์ IndexedDB รอส่งขึ้นชีต)', 'warning');
+                    }
+                } else {
+                    showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ในเครื่องเรียบร้อย${gpsSkipNotice}`, 'success');
+                }
+
+                isEditingSavedMeter = false;
+                clearCapturedPhotoState();
+                recalculateScanBill();
+                refreshAllViews();
+            } finally {
+                isSavingReading = false;
+                updateConfirmButtonsUI();
+            }
         }
 
         async function retrySyncColabQueue() {
@@ -5826,14 +5937,7 @@ ${imageContextNote}
                 }
             });
 
-            metersData = incomingList.map(item => {
-                const c = String(item.code ?? '').trim();
-                const prevLocal = localExactMap.get(c) || localNormMap.get(normalizeMeterCode(c));
-                const incomingGps = parseFlexibleLatLng(item.lat, item.lng);
-                const prevGps = prevLocal ? parseFlexibleLatLng(prevLocal.lat, prevLocal.lng) : { lat: null, lng: null };
-                const useIncomingGps = incomingGps.lat !== null && incomingGps.lng !== null;
-
-                // เก็บรหัสมิเตอร์ที่ยังค้างอยู่ในคิวออฟไลน์ (ยังไม่ถูกส่งขึ้น Google Sheets)
+            // เก็บรหัสมิเตอร์ที่ยังค้างอยู่ในคิวออฟไลน์ (ยังไม่ถูกส่งขึ้น Google Sheets)
             const pendingQueueCodes = new Set(
                 (colabQueue || []).map(q => normalizeMeterCode(q.code))
             );
@@ -5843,7 +5947,6 @@ ${imageContextNote}
                 const normCode = normalizeMeterCode(c);
                 const prevLocal = localExactMap.get(c) || localNormMap.get(normCode);
                 const isWaitingInOfflineQueue = pendingQueueCodes.has(normCode);
-
                 const incomingGps = parseFlexibleLatLng(item.lat, item.lng);
                 const prevGps = prevLocal ? parseFlexibleLatLng(prevLocal.lat, prevLocal.lng) : { lat: null, lng: null };
                 const useIncomingGps = incomingGps.lat !== null && incomingGps.lng !== null;
@@ -5874,12 +5977,17 @@ ${imageContextNote}
                     lng: incomingGps.lng
                 };
             });
-                return {
-                    ...item,
-                    lat: incomingGps.lat,
-                    lng: incomingGps.lng
-                };
-            });
+
+            // อัปเดตสถานะมิเตอร์ที่กำลังเลือกอยู่บนหน้าจอให้ตรงกับข้อมูลล่าสุดที่เพิ่งซิงก์
+            if (selectedMeter) {
+                const targetNorm = normalizeMeterCode(selectedMeter.code);
+                const updatedSel = metersData.find(m => m.code === selectedMeter.code || normalizeMeterCode(m.code) === targetNorm);
+                if (updatedSel) {
+                    selectMeterForScan(updatedSel, { preserveAiReading: Boolean(currentPhotoDataUrl) });
+                } else {
+                    clearSelectedMeterMismatch('');
+                }
+            }
 
             const gpsCount = metersData.filter(m => parseFlexibleLatLng(m.lat, m.lng).lat !== null).length;
             pendingAutoFitMapBounds = true;
@@ -6239,6 +6347,7 @@ ${imageContextNote}
                 if (searchInp) searchInp.value = '';
                 document.getElementById('btn-clear-search')?.classList.add('hidden');
                 selectedMeter = null;
+                isEditingSavedMeter = false;
                 document.getElementById('selected-meter-card')?.classList.add('hidden');
                 const pill = document.getElementById('matched-status-pill');
                 if (pill) {
@@ -6368,9 +6477,11 @@ ${imageContextNote}
             document.getElementById('btn-units-pick-meter')?.addEventListener('click', goPickMeter);
             document.getElementById('btn-units-change-meter')?.addEventListener('click', goPickMeter);
 
-            // Confirm Save (both Scan tab & Units tab)
+            // Confirm Save & Edit Saved Reading (both Scan tab & Units tab)
             document.getElementById('btn-confirm-save')?.addEventListener('click', () => handleConfirmSave());
             document.getElementById('btn-confirm-save-units')?.addEventListener('click', () => handleConfirmSave());
+            document.getElementById('btn-edit-saved-reading')?.addEventListener('click', () => enableEditSavedMeterMode(true));
+            document.getElementById('btn-edit-saved-reading-units')?.addEventListener('click', () => enableEditSavedMeterMode(false));
 
             // Tab 2: DB Filters & Actions
             document.getElementById('db-search')?.addEventListener('input', renderDbList);
