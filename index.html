@@ -2009,10 +2009,10 @@ function loadMonthlyReadingsLookup_(ss, billingLabel) {
   const headerRowIdx = findHeaderRowIndex_(displayRows);
   const headers = displayRows[headerRowIdx] || [];
   const idxCode = detectColIdx_(headers, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'รหัส', 'มิเตอร์', 'code', 'meter'], 1);
-  const idxCurr = detectColIdx_(headers, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 7);
-  const idxStatus = detectColIdx_(headers, ['สถานะหน้างาน', 'สถานะ', 'status'], 10);
-  const idxImgUrl = detectColIdx_(headers, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 13);
-  const idxNote = detectColIdx_(headers, ['หมายเหตุ', 'note'], 15);
+  const idxCurr = detectColIdx_(headers, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 4);
+  const idxStatus = detectColIdx_(headers, ['สถานะหน้างาน', 'สถานะ', 'status'], 6);
+  const idxImgUrl = detectColIdx_(headers, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
+  const idxNote = detectColIdx_(headers, ['หมายเหตุ', 'note'], 11);
   const idxType = detectColIdx_(headers, ['ประเภทข้อมูล', 'ประเภทผู้ใช้น้ำ', 'แหล่งข้อมูล', 'type', 'source'], -1);
 
   const issueStatuses = ['บ้านปิด/เข้าไม่ได้', 'น้ำท่วม/โคลนกลบ', 'มิเตอร์ชำรุด/ไม่หมุน'];
@@ -2319,18 +2319,44 @@ function doPost(e) {
     // 8) บันทึกผลการจดมิเตอร์ + อัปโหลดรูปลง Drive + อัปเดตพิกัด GPS + รองรับเพิ่มผู้ใช้น้ำใหม่พร้อมไฮไลต์สีม่วง
     const billingLabel = String(payload.billingLabel || '').trim();
     const monthlySheetName = billingLabel ? ('จดมิเตอร์_' + billingLabel.replace('/', '-')) : SHEET_MAIN;
+    const MONTHLY_HEADERS = [
+      'โซน/หมู่บ้าน', 'รหัสมิเตอร์', 'ชื่อผู้ใช้น้ำ', 'รอบเดือน',
+      'หน่วยปัจจุบัน', 'ค่าน้ำ (บาท)', 'สถานะหน้างาน',
+      'ละติจูด', 'ลองจิจูด', 'ลิงก์รูปภาพ Drive', 'เวลาบันทึก',
+      'หมายเหตุ AI / หน้างาน', 'ประเภทข้อมูล'
+    ];
     let sheet = ss.getSheetByName(monthlySheetName);
     if (!sheet) {
       sheet = ss.insertSheet(monthlySheetName);
-      sheet.appendRow([
-        'โซน/หมู่บ้าน', 'รหัสมิเตอร์', 'รหัสอ้างอิง', 'ชื่อผู้ใช้น้ำ', 'ที่อยู่',
-        'รอบเดือน', 'หน่วยเดือนก่อน', 'หน่วยปัจจุบัน', 'หน่วยที่ใช้', 'ค่าน้ำ (บาท)',
-        'สถานะหน้างาน', 'ละติจูด', 'ลองจิจูด', 'ลิงก์รูปภาพ Drive', 'เวลาบันทึก',
-        'หมายเหตุ AI / หน้างาน', 'ประเภทข้อมูล'
-      ]);
-    } else if (sheet.getLastRow() >= 1 && !String(sheet.getRange(1, 17).getDisplayValue() || '').trim()) {
-      sheet.getRange(1, 17).setValue('ประเภทข้อมูล');
+      sheet.appendRow(MONTHLY_HEADERS);
+    } else if (sheet.getLastRow() === 0) {
+      sheet.appendRow(MONTHLY_HEADERS);
     }
+
+    // ตรวจสอบหัวคอลัมน์จริงในแท็บรายเดือน เพื่อให้บันทึกตรงคอลัมน์เสมอ
+    let existingRows = sheet.getDataRange().getDisplayValues();
+    let monthlyHeaders = existingRows[0] || [];
+    let colType = detectColIdx_(monthlyHeaders, ['ประเภทข้อมูล', 'ประเภทผู้ใช้น้ำ', 'แหล่งข้อมูล', 'type', 'source'], -1);
+    if (colType < 0) {
+      const nextCol = Math.max(sheet.getLastColumn(), monthlyHeaders.length) + 1;
+      sheet.getRange(1, nextCol).setValue('ประเภทข้อมูล');
+      colType = nextCol - 1;
+      existingRows = sheet.getDataRange().getDisplayValues();
+      monthlyHeaders = existingRows[0] || [];
+    }
+
+    const colZone = detectColIdx_(monthlyHeaders, ['โซน/หมู่บ้าน', 'โซน', 'หมู่', 'zone'], 0);
+    const colCode = detectColIdx_(monthlyHeaders, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'รหัส', 'code'], 1);
+    const colOwner = detectColIdx_(monthlyHeaders, ['ชื่อผู้ใช้น้ำ', 'ชื่อ', 'owner'], 2);
+    const colPeriod = detectColIdx_(monthlyHeaders, ['รอบเดือน', 'รอบบิล', 'period'], 3);
+    const colCurr = detectColIdx_(monthlyHeaders, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'curr'], 4);
+    const colBill = detectColIdx_(monthlyHeaders, ['ค่าน้ำ', 'ยอดเงิน', 'bill'], 5);
+    const colStatus = detectColIdx_(monthlyHeaders, ['สถานะหน้างาน', 'สถานะ', 'status'], 6);
+    const colLat = detectColIdx_(monthlyHeaders, ['ละติจูด', 'lat'], 7);
+    const colLng = detectColIdx_(monthlyHeaders, ['ลองจิจูด', 'lng', 'lon'], 8);
+    const colImg = detectColIdx_(monthlyHeaders, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
+    const colTime = detectColIdx_(monthlyHeaders, ['เวลาบันทึก', 'วันที่', 'time'], 10);
+    const colNote = detectColIdx_(monthlyHeaders, ['หมายเหตุ', 'note'], 11);
 
     const folderName = payload.driveFolderName || DRIVE_FOLDER_READ;
     let imageUrl = '';
@@ -2362,45 +2388,39 @@ function doPost(e) {
     const newMeterPrefix = isNewMeter ? '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' : '';
     const meterTypeLabel = isNewMeter ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : 'ฐานข้อมูลเดิม';
 
-    const rowValues = [
-      payload.zone || '',
-      payload.code || '',
-      payload.code || '',
-      payload.owner || '',
-      payload.address || '',
-      billingLabel,
-      payload.prevReading || 0,
-      payload.currReading || 0,
-      payload.unitsUsed || 0,
-      payload.totalBill || 0,
-      payload.fieldStatus || 'ปกติ',
-      payload.lat || '',
-      payload.lng || '',
-      imageUrl,
-      new Date(),
-      newMeterPrefix + (payload.fieldNote ? '[' + payload.fieldNote + '] ' : '') + (payload.aiNotes || '') + (payload.condition ? ' [' + payload.condition + ']' : ''),
-      meterTypeLabel
-    ];
-
-    const existingRows = sheet.getDataRange().getDisplayValues();
     const targetNorm = normalizeMeterCode_(payload.code);
     let updatedRowIndex = -1;
     let wasAlreadyNew = false;
+    let prevImageUrl = '';
     for (let r = 1; r < existingRows.length; r++) {
-      if (normalizeMeterCode_(existingRows[r][1]) === targetNorm) {
+      if (colCode >= 0 && normalizeMeterCode_(existingRows[r][colCode]) === targetNorm) {
         updatedRowIndex = r + 1;
-        if (!imageUrl && existingRows[r][13]) rowValues[13] = existingRows[r][13];
-        if (String(existingRows[r][16] || '').indexOf('ใหม่') !== -1) wasAlreadyNew = true;
+        if (colImg >= 0 && existingRows[r][colImg]) prevImageUrl = existingRows[r][colImg];
+        if (colType >= 0 && String(existingRows[r][colType] || '').indexOf('ใหม่') !== -1) wasAlreadyNew = true;
         break;
       }
     }
     const finalIsNew = isNewMeter || wasAlreadyNew;
-    if (finalIsNew) {
-      rowValues[16] = '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)';
-      if (String(rowValues[15] || '').indexOf('ผู้ใช้น้ำใหม่') === -1) {
-        rowValues[15] = '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' + rowValues[15];
-      }
+    let finalNote = newMeterPrefix + (payload.fieldNote ? '[' + payload.fieldNote + '] ' : '') + (payload.aiNotes || '') + (payload.condition ? ' [' + payload.condition + ']' : '');
+    if (finalIsNew && String(finalNote).indexOf('ผู้ใช้น้ำใหม่') === -1) {
+      finalNote = '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' + finalNote;
     }
+
+    const totalCols = Math.max(monthlyHeaders.length, colType + 1, MONTHLY_HEADERS.length);
+    const rowValues = new Array(totalCols).fill('');
+    if (colZone >= 0) rowValues[colZone] = payload.zone || '';
+    if (colCode >= 0) rowValues[colCode] = payload.code || '';
+    if (colOwner >= 0) rowValues[colOwner] = payload.owner || '';
+    if (colPeriod >= 0) rowValues[colPeriod] = billingLabel;
+    if (colCurr >= 0) rowValues[colCurr] = payload.currReading || 0;
+    if (colBill >= 0) rowValues[colBill] = payload.totalBill || 0;
+    if (colStatus >= 0) rowValues[colStatus] = payload.fieldStatus || 'ปกติ';
+    if (colLat >= 0) rowValues[colLat] = payload.lat || '';
+    if (colLng >= 0) rowValues[colLng] = payload.lng || '';
+    if (colImg >= 0) rowValues[colImg] = imageUrl || prevImageUrl;
+    if (colTime >= 0) rowValues[colTime] = new Date();
+    if (colNote >= 0) rowValues[colNote] = finalNote;
+    if (colType >= 0) rowValues[colType] = finalIsNew ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : meterTypeLabel;
 
     let writtenRowNum = -1;
     if (updatedRowIndex > 0) {
@@ -2414,8 +2434,8 @@ function doPost(e) {
     // ไฮไลต์สีม่วงอ่อนทั้งแถวในแท็บรายเดือน เพื่อให้แตกต่างจากรายเดิมชัดเจนทั้งใน Google Sheets และ Excel
     if (finalIsNew && writtenRowNum > 1) {
       sheet.getRange(writtenRowNum, 1, 1, rowValues.length).setBackground('#f3e8ff');
-      sheet.getRange(writtenRowNum, 2).setFontWeight('bold').setFontColor('#6b21a8');
-      sheet.getRange(writtenRowNum, 17).setFontWeight('bold').setFontColor('#6b21a8');
+      if (colCode >= 0) sheet.getRange(writtenRowNum, colCode + 1).setFontWeight('bold').setFontColor('#6b21a8');
+      if (colType >= 0) sheet.getRange(writtenRowNum, colType + 1).setFontWeight('bold').setFontColor('#6b21a8');
     }
 
     return buildJsonResponse_({
@@ -7391,10 +7411,10 @@ ${imageContextNote}
             };
 
             const iCode = findCol(['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'รหัส', 'มิเตอร์', 'code', 'meter'], 1);
-            const iCurr = findCol(['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 7);
-            const iStatus = findCol(['สถานะหน้างาน', 'สถานะ', 'status'], 10);
-            const iImgUrl = findCol(['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 13);
-            const iNote = findCol(['หมายเหตุ', 'note'], 15);
+            const iCurr = findCol(['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 4);
+            const iStatus = findCol(['สถานะหน้างาน', 'สถานะ', 'status'], 6);
+            const iImgUrl = findCol(['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
+            const iNote = findCol(['หมายเหตุ', 'note'], 11);
             const iType = findCol(['ประเภทข้อมูล', 'ประเภทผู้ใช้น้ำ', 'แหล่งข้อมูล', 'type', 'source'], -1);
 
             for (let r = startIdx; r < matrix.length; r++) {
