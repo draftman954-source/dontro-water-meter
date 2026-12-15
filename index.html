@@ -5833,19 +5833,47 @@ ${imageContextNote}
                 const prevGps = prevLocal ? parseFlexibleLatLng(prevLocal.lat, prevLocal.lng) : { lat: null, lng: null };
                 const useIncomingGps = incomingGps.lat !== null && incomingGps.lng !== null;
 
+                // เก็บรหัสมิเตอร์ที่ยังค้างอยู่ในคิวออฟไลน์ (ยังไม่ถูกส่งขึ้น Google Sheets)
+            const pendingQueueCodes = new Set(
+                (colabQueue || []).map(q => normalizeMeterCode(q.code))
+            );
+
+            metersData = incomingList.map(item => {
+                const c = String(item.code ?? '').trim();
+                const normCode = normalizeMeterCode(c);
+                const prevLocal = localExactMap.get(c) || localNormMap.get(normCode);
+                const isWaitingInOfflineQueue = pendingQueueCodes.has(normCode);
+
+                const incomingGps = parseFlexibleLatLng(item.lat, item.lng);
+                const prevGps = prevLocal ? parseFlexibleLatLng(prevLocal.lat, prevLocal.lng) : { lat: null, lng: null };
+                const useIncomingGps = incomingGps.lat !== null && incomingGps.lng !== null;
+
                 if (prevLocal) {
                     return {
                         ...item,
-                        currReading: item.currReading !== null ? item.currReading : prevLocal.currReading,
+                        // ยึดค่าจากชีต/Excel เป็นหลัก เว้นแต่รายการนั้นยังค้างส่งอยู่ในคิวออฟไลน์
+                        currReading: item.currReading !== null
+                            ? item.currReading
+                            : (isWaitingInOfflineQueue ? prevLocal.currReading : null),
                         lat: useIncomingGps ? incomingGps.lat : prevGps.lat,
                         lng: useIncomingGps ? incomingGps.lng : prevGps.lng,
                         gpsAccuracy: useIncomingGps
                             ? (item.gpsAccuracy !== undefined && item.gpsAccuracy !== null ? item.gpsAccuracy : (prevLocal.gpsAccuracy ?? null))
                             : (prevLocal.gpsAccuracy ?? null),
-                        fieldStatus: prevLocal.fieldStatus || item.fieldStatus || 'ปกติ',
-                        fieldNote: prevLocal.fieldNote || item.fieldNote || ''
+                        fieldStatus: isWaitingInOfflineQueue
+                            ? (prevLocal.fieldStatus || item.fieldStatus || 'ปกติ')
+                            : (item.fieldStatus || 'ปกติ'),
+                        fieldNote: isWaitingInOfflineQueue
+                            ? (prevLocal.fieldNote || item.fieldNote || '')
+                            : (item.fieldNote || '')
                     };
                 }
+                return {
+                    ...item,
+                    lat: incomingGps.lat,
+                    lng: incomingGps.lng
+                };
+            });
                 return {
                     ...item,
                     lat: incomingGps.lat,
