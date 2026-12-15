@@ -202,6 +202,13 @@
         .meter-code-badge.status-issue::after {
             border-top-color: #f97316;
         }
+        .meter-code-badge.status-new {
+            background: linear-gradient(135deg, #7c3aed 0%, #9333ea 100%);
+            border-color: #fef08a;
+        }
+        .meter-code-badge.status-new::after {
+            border-top-color: #9333ea;
+        }
         .leaflet-container a.leaflet-nav-btn {
             color: #ffffff !important;
             text-decoration: none;
@@ -427,6 +434,7 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span id="sel-meter-code" class="px-2.5 py-0.5 rounded-lg bg-sky-700 text-white font-display font-bold text-xs">00000</span>
+                                <span id="sel-new-meter-pill" class="hidden px-2 py-0.5 rounded-lg bg-purple-600 text-white text-[11px] font-display font-bold">✨ ผู้ใช้น้ำใหม่</span>
                                 <span id="sel-meter-zone" class="px-2 py-0.5 rounded-lg bg-white text-sky-800 border border-sky-200 text-[11px] font-semibold">หมู่ 1</span>
                                 <span id="sel-field-status-pill" class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-semibold">ปกติ</span>
                             </div>
@@ -624,6 +632,28 @@
                         <span class="text-[10px] font-bold text-amber-800 underline shrink-0">ตรวจที่แท็บหน่วยน้ำ</span>
                     </button>
 
+                    <!-- Unmatched Meter CTA: Quick Add New Meter -->
+                    <div id="unmatched-meter-cta" class="hidden rounded-2xl p-3.5 bg-purple-50 border-2 border-purple-300 space-y-2.5">
+                        <div class="flex items-start gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="font-display font-bold text-purple-900 text-xs sm:text-sm leading-snug">
+                                    ไม่พบรหัสมิเตอร์ <span id="unmatched-meter-code-label" class="px-1.5 py-0.5 rounded bg-purple-200 text-purple-950 font-mono">-</span> ในฐานข้อมูล
+                                </p>
+                                <p class="text-[11px] text-purple-800/90 mt-0.5 leading-relaxed">
+                                    หากเป็นมิเตอร์ผู้ใช้น้ำรายใหม่ กดปุ่มด้านล่างเพื่อเพิ่มและส่งเข้าตาราง Excel / Google Sheets (ระบบจะทำไฮไลต์สีม่วงแยกจากรายเดิมให้อัตโนมัติ)
+                                </p>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-quick-add-new-meter"
+                            class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700 text-white font-display font-bold text-sm shadow-md shadow-purple-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                            <i data-lucide="plus-circle" class="w-5 h-5 shrink-0"></i>
+                            <span id="btn-quick-add-new-meter-label">เพิ่มมิเตอร์ผู้ใช้งานใหม่</span>
+                        </button>
+                    </div>
+
                     <div class="space-y-2">
                         <button type="button" id="btn-confirm-save"
                             class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
@@ -666,6 +696,7 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span id="units-meter-code" class="px-2.5 py-0.5 rounded-lg bg-sky-700 text-white font-display font-bold text-xs">00000</span>
+                                <span id="units-new-meter-pill" class="hidden px-2 py-0.5 rounded-lg bg-purple-600 text-white text-[11px] font-display font-bold">✨ ผู้ใช้น้ำใหม่</span>
                                 <span id="units-meter-zone" class="px-2 py-0.5 rounded-lg bg-white text-sky-800 border border-sky-200 text-[11px] font-semibold">หมู่ 1</span>
                                 <span id="units-field-status-pill" class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-semibold">ปกติ</span>
                             </div>
@@ -782,12 +813,16 @@
                             <i data-lucide="clipboard-check" class="w-4 h-4 text-sky-600"></i>
                             <span>สรุปยอดส่งมอบงานฝ่ายจัดเก็บรายได้</span>
                         </h2>
-                        <p class="text-[11px] text-slate-500">รอบบิล <span id="handover-period-text">12/2569</span> • ตรวจสอบก่อนส่งออกไฟล์ CSV</p>
+                        <p class="text-[11px] text-slate-500">รอบบิล <span id="handover-period-text">12/2569</span> • <span id="handover-new-meters-pill" class="hidden px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">✨ รายใหม่ 0 หลัง</span></p>
                     </div>
-                    <div class="admin-only hidden flex items-center gap-1.5">
+                    <div class="admin-only hidden flex items-center gap-1.5 flex-wrap">
+                        <button type="button" id="btn-export-xlsx"
+                            class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-display font-semibold text-xs flex items-center gap-1 shadow active:scale-95 transition">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> ส่งออก Excel
+                        </button>
                         <button type="button" id="btn-export-csv"
                             class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-semibold text-xs flex items-center gap-1 shadow active:scale-95 transition">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i> ส่งออก CSV
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
                         </button>
                         <button type="button" id="btn-add-meter"
                             class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs flex items-center gap-1 shadow active:scale-95 transition">
@@ -835,6 +870,7 @@
                         <option value="recorded">จดแล้ว</option>
                         <option value="pending">รอจด</option>
                         <option value="issue">ติดปัญหาหน้างาน</option>
+                        <option value="new_meter">✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)</option>
                     </select>
                 </div>
                 <p id="db-count-label" class="text-xs text-slate-500 font-medium px-1">แสดง 0 รายการ</p>
@@ -877,6 +913,7 @@
                         <option value="recorded">จดแล้ว (สีเขียว)</option>
                         <option value="pending">รอจด (สีฟ้า)</option>
                         <option value="issue">ติดปัญหา (สีส้ม)</option>
+                        <option value="new_meter">✨ ผู้ใช้น้ำใหม่ (สีม่วง)</option>
                     </select>
                 </div>
 
@@ -899,6 +936,7 @@
                         <span class="flex items-center gap-1"><span class="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white font-display font-bold text-[10px]">0001</span> จดแล้ว</span>
                         <span class="flex items-center gap-1"><span class="px-1.5 py-0.5 rounded-full bg-sky-500 text-white font-display font-bold text-[10px]">0002</span> รอจด</span>
                         <span class="flex items-center gap-1"><span class="px-1.5 py-0.5 rounded-full bg-orange-500 text-white font-display font-bold text-[10px]">0003</span> ติดปัญหา</span>
+                        <span class="flex items-center gap-1"><span class="px-1.5 py-0.5 rounded-full bg-purple-600 text-white font-display font-bold text-[10px]">✨0004</span> ผู้ใช้น้ำใหม่</span>
                         <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> สนง.เทศบาล</span>
                     </div>
                     <span id="map-pin-count" class="font-semibold text-sky-700">แสดง 0 จุด</span>
@@ -1415,6 +1453,83 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: QUICK ADD NEW FIELD METER ==================== -->
+    <div id="modal-quick-add-new-meter" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col border-2 border-purple-200">
+            <div class="h-1.5 w-full bg-gradient-to-r from-purple-500 via-fuchsia-500 to-purple-600"></div>
+            <div class="p-5 overflow-y-auto space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                            <i data-lucide="user-plus" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-display font-bold text-slate-800 text-base leading-tight">เพิ่มมิเตอร์ผู้ใช้งานใหม่</h3>
+                            <p class="text-[11px] text-purple-700 font-medium">ระบบจะทำแถบสีม่วงและระบุ "ผู้ใช้น้ำใหม่" ใน Excel / Sheets</p>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-close-quick-add-modal" class="p-1.5 rounded-xl bg-slate-100 text-slate-500 hover:text-slate-800">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                        <label for="new-meter-code" class="block font-semibold text-slate-600 mb-1">รหัสมิเตอร์ใหม่ *</label>
+                        <input type="text" id="new-meter-code" placeholder="เช่น 1654"
+                            class="w-full px-3 py-2 rounded-xl border-2 border-purple-300 bg-purple-50/40 font-display font-bold text-purple-900 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    <div>
+                        <label for="new-meter-zone" class="block font-semibold text-slate-600 mb-1">โซน / หมู่บ้าน</label>
+                        <input type="text" id="new-meter-zone" list="new-meter-zone-list" placeholder="เลือกหรือพิมพ์โซน..."
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <datalist id="new-meter-zone-list"></datalist>
+                    </div>
+                    <div class="col-span-2">
+                        <label for="new-meter-owner" class="block font-semibold text-slate-600 mb-1">ชื่อผู้ใช้น้ำ (หากยังไม่ทราบชื่อ เว้นว่างได้)</label>
+                        <input type="text" id="new-meter-owner" placeholder="เช่น นายสมชาย ใจดี (เว้นว่าง = ผู้ใช้น้ำใหม่ รหัส...)"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    <div class="col-span-2">
+                        <label for="new-meter-address" class="block font-semibold text-slate-600 mb-1">ที่อยู่ / บ้านเลขที่ / จุดสังเกต</label>
+                        <input type="text" id="new-meter-address" placeholder="เช่น บ้านเลขที่ 99/1 ข้างร้านค้า..."
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    <div>
+                        <label for="new-meter-prev" class="block font-semibold text-slate-600 mb-1">หน่วยเดือนก่อน</label>
+                        <input type="number" id="new-meter-prev" inputmode="numeric" min="0" value="0"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 font-display font-bold">
+                    </div>
+                    <div>
+                        <label for="new-meter-curr" class="block font-semibold text-slate-600 mb-1">เลขหน่วยปัจจุบัน</label>
+                        <input type="number" id="new-meter-curr" inputmode="numeric" min="0" placeholder="เลขจาก AI / หน้าปัด"
+                            class="w-full px-3 py-2 rounded-xl border-2 border-emerald-300 bg-emerald-50/40 font-display font-bold text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="col-span-2">
+                        <label for="new-meter-note" class="block font-semibold text-slate-600 mb-1">หมายเหตุหน้างานเพิ่มเติม</label>
+                        <input type="text" id="new-meter-note" placeholder="เช่น มิเตอร์ติดตั้งใหม่ ยังไม่มีในฐานข้อมูลเดิม"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                </div>
+
+                <div class="rounded-2xl p-2.5 bg-purple-50 border border-purple-200 text-[11px] text-purple-900 leading-relaxed">
+                    ✨ เมื่อบันทึก ระบบจะเพิ่มแถวใหม่ในแท็บ <b>ฐานข้อมูลมิเตอร์</b> และ <b>จดมิเตอร์ประจำเดือน</b> พร้อมระบายสีม่วงอ่อนและระบุประเภท <b>"ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)"</b> ให้แยกจากรายเดิมทันที
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" id="btn-confirm-quick-add-only"
+                        class="py-3 px-3 rounded-2xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-display font-bold text-xs sm:text-sm active:scale-95 transition">
+                        เพิ่มและเลือกไว้ก่อน
+                    </button>
+                    <button type="button" id="btn-confirm-quick-add-and-save"
+                        class="py-3 px-3 rounded-2xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700 text-white font-display font-bold text-xs sm:text-sm shadow-md active:scale-95 transition">
+                        เพิ่ม &amp; ยืนยันบันทึกทันที
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: GPS PICKER ==================== -->
     <div id="modal-gps-picker" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
         <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-3">
@@ -1825,6 +1940,7 @@ function loadMonthlyReadingsLookup_(ss, billingLabel) {
   const idxStatus = detectColIdx_(headers, ['สถานะหน้างาน', 'สถานะ', 'status'], 10);
   const idxImgUrl = detectColIdx_(headers, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 13);
   const idxNote = detectColIdx_(headers, ['หมายเหตุ', 'note'], 15);
+  const idxType = detectColIdx_(headers, ['ประเภทข้อมูล', 'ประเภทผู้ใช้น้ำ', 'แหล่งข้อมูล', 'type', 'source'], -1);
 
   const issueStatuses = ['บ้านปิด/เข้าไม่ได้', 'น้ำท่วม/โคลนกลบ', 'มิเตอร์ชำรุด/ไม่หมุน'];
   const map = {};
@@ -1843,8 +1959,11 @@ function loadMonthlyReadingsLookup_(ss, billingLabel) {
     if (currNum === null && !isIssue) continue;
 
     const rawNote = idxNote >= 0 ? String(d[idxNote] || r[idxNote] || '').trim() : '';
+    const typeText = idxType >= 0 ? String(d[idxType] || r[idxType] || '').trim() : '';
+    const isNewMeter = typeText.indexOf('ใหม่') !== -1 || rawNote.indexOf('ผู้ใช้น้ำใหม่') !== -1 || rawNote.indexOf('มิเตอร์ใหม่') !== -1;
+    const cleanedNoteStr = rawNote.replace(/^\\[✨\\s*(?:ผู้ใช้น้ำใหม่|มิเตอร์ใหม่)[^\\]]*\\]\\s*/, '');
     let cleanFieldNote = '';
-    const bracketNote = rawNote.match(/^\\[([^\\]]+)\\]/);
+    const bracketNote = cleanedNoteStr.match(/^\\[([^\\]]+)\\]/);
     if (bracketNote) cleanFieldNote = bracketNote[1].trim();
 
     const driveFileId = idxImgUrl >= 0 ? extractDriveFileId_(d[idxImgUrl] || r[idxImgUrl]) : '';
@@ -1852,7 +1971,8 @@ function loadMonthlyReadingsLookup_(ss, billingLabel) {
       currReading: currNum,
       fieldStatus: fieldStatus,
       fieldNote: cleanFieldNote,
-      driveFileId: driveFileId
+      driveFileId: driveFileId,
+      isNewMeter: isNewMeter
     };
     map[code] = rec;
     map[normalizeMeterCode_(code)] = rec;
@@ -1890,6 +2010,7 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBil
   const idxLat = detectColIdx_(headers, ['ละติจูด', 'พิกัด', 'lat', 'gps'], -1);
   const idxLng = detectColIdx_(headers, ['ลองจิจูด', 'lng', 'lon'], -1);
   const idxMapUrl = detectColIdx_(headers, ['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], -1);
+  const idxMeterType = detectColIdx_(headers, ['ประเภทผู้ใช้น้ำ', 'ประเภทข้อมูล', 'แหล่งข้อมูล', 'type', 'source'], -1);
 
   const monthlyInfo = billingLabel ? loadMonthlyReadingsLookup_(ss, billingLabel) : { exists: false, sheetName: '', map: {} };
   const monthlyColName = billingLabel ? ('หน่วย_' + billingLabel) : '';
@@ -1916,6 +2037,8 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBil
     const normCode = normalizeMeterCode_(code);
     const savedGps = gpsMap[normCode] || gpsMap[code] || {};
     const mainDriveFileId = idxFileId >= 0 ? String(d[idxFileId] || r[idxFileId] || '').trim() : '';
+    const mainTypeRaw = idxMeterType >= 0 ? String(d[idxMeterType] || r[idxMeterType] || '').trim() : '';
+    let isNewMeter = mainTypeRaw.indexOf('ใหม่') !== -1 || mainTypeRaw.indexOf('เพิ่มใหม่') !== -1;
 
     let currReading = null;
     let fieldStatus = 'ปกติ';
@@ -1933,6 +2056,7 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBil
           fieldNote = mRec.fieldNote || '';
           billingPeriod = billingLabel;
           if (mRec.driveFileId) driveFileId = mRec.driveFileId;
+          if (mRec.isNewMeter) isNewMeter = true;
         }
       } else if (idxMonthlyCol >= 0) {
         // กรณียังไม่มีแท็บรายเดือน ให้ตรวจเฉพาะคอลัมน์ หน่วย_MM/YYYY ของรอบบิลนั้น
@@ -1965,6 +2089,8 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBil
       billingPeriod: billingPeriod,
       fieldStatus: fieldStatus,
       fieldNote: fieldNote,
+      isNewMeter: isNewMeter,
+      meterSource: isNewMeter ? 'เพิ่มใหม่หน้างาน' : 'ฐานข้อมูลเดิม',
       photoFileName: idxPhoto >= 0 ? String(d[idxPhoto] || r[idxPhoto] || '').trim() : '',
       driveFileId: driveFileId,
       lat: savedGps.lat || parsedGps.lat,
@@ -2117,7 +2243,7 @@ function doPost(e) {
       return buildJsonResponse_({ status: 'ok', gps_updated: gpsSaved });
     }
 
-    // 8) บันทึกผลการจดมิเตอร์ + อัปโหลดรูปลง Drive + อัปเดตพิกัด GPS
+    // 8) บันทึกผลการจดมิเตอร์ + อัปโหลดรูปลง Drive + อัปเดตพิกัด GPS + รองรับเพิ่มผู้ใช้น้ำใหม่พร้อมไฮไลต์สีม่วง
     const billingLabel = String(payload.billingLabel || '').trim();
     const monthlySheetName = billingLabel ? ('จดมิเตอร์_' + billingLabel.replace('/', '-')) : SHEET_MAIN;
     let sheet = ss.getSheetByName(monthlySheetName);
@@ -2127,8 +2253,10 @@ function doPost(e) {
         'โซน/หมู่บ้าน', 'รหัสมิเตอร์', 'รหัสอ้างอิง', 'ชื่อผู้ใช้น้ำ', 'ที่อยู่',
         'รอบเดือน', 'หน่วยเดือนก่อน', 'หน่วยปัจจุบัน', 'หน่วยที่ใช้', 'ค่าน้ำ (บาท)',
         'สถานะหน้างาน', 'ละติจูด', 'ลองจิจูด', 'ลิงก์รูปภาพ Drive', 'เวลาบันทึก',
-        'หมายเหตุ AI / หน้างาน'
+        'หมายเหตุ AI / หน้างาน', 'ประเภทข้อมูล'
       ]);
+    } else if (sheet.getLastRow() >= 1 && !String(sheet.getRange(1, 17).getDisplayValue() || '').trim()) {
+      sheet.getRange(1, 17).setValue('ประเภทข้อมูล');
     }
 
     const folderName = payload.driveFolderName || DRIVE_FOLDER_READ;
@@ -2152,9 +2280,14 @@ function doPost(e) {
     }
 
     const mainSheet = ss.getSheetByName(SHEET_MAIN) || ss.getSheets()[0];
+    let mainSyncInfo = { addedNewRow: false };
     if (billingLabel) {
-      ensureMonthlyColumnInMainSheet_(mainSheet, payload, billingLabel, savedFileName, fileId);
+      mainSyncInfo = ensureMonthlyColumnInMainSheet_(mainSheet, payload, billingLabel, savedFileName, fileId) || mainSyncInfo;
     }
+
+    const isNewMeter = Boolean(payload.isNewMeter) || Boolean(mainSyncInfo.addedNewRow);
+    const newMeterPrefix = isNewMeter ? '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' : '';
+    const meterTypeLabel = isNewMeter ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : 'ฐานข้อมูลเดิม';
 
     const rowValues = [
       payload.zone || '',
@@ -2172,28 +2305,50 @@ function doPost(e) {
       payload.lng || '',
       imageUrl,
       new Date(),
-      (payload.fieldNote ? '[' + payload.fieldNote + '] ' : '') + (payload.aiNotes || '') + (payload.condition ? ' [' + payload.condition + ']' : '')
+      newMeterPrefix + (payload.fieldNote ? '[' + payload.fieldNote + '] ' : '') + (payload.aiNotes || '') + (payload.condition ? ' [' + payload.condition + ']' : ''),
+      meterTypeLabel
     ];
 
     const existingRows = sheet.getDataRange().getDisplayValues();
     const targetNorm = normalizeMeterCode_(payload.code);
     let updatedRowIndex = -1;
+    let wasAlreadyNew = false;
     for (let r = 1; r < existingRows.length; r++) {
       if (normalizeMeterCode_(existingRows[r][1]) === targetNorm) {
         updatedRowIndex = r + 1;
         if (!imageUrl && existingRows[r][13]) rowValues[13] = existingRows[r][13];
+        if (String(existingRows[r][16] || '').indexOf('ใหม่') !== -1) wasAlreadyNew = true;
         break;
       }
     }
+    const finalIsNew = isNewMeter || wasAlreadyNew;
+    if (finalIsNew) {
+      rowValues[16] = '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)';
+      if (String(rowValues[15] || '').indexOf('ผู้ใช้น้ำใหม่') === -1) {
+        rowValues[15] = '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' + rowValues[15];
+      }
+    }
+
+    let writtenRowNum = -1;
     if (updatedRowIndex > 0) {
       sheet.getRange(updatedRowIndex, 1, 1, rowValues.length).setValues([rowValues]);
+      writtenRowNum = updatedRowIndex;
     } else {
       sheet.appendRow(rowValues);
+      writtenRowNum = sheet.getLastRow();
+    }
+
+    // ไฮไลต์สีม่วงอ่อนทั้งแถวในแท็บรายเดือน เพื่อให้แตกต่างจากรายเดิมชัดเจนทั้งใน Google Sheets และ Excel
+    if (finalIsNew && writtenRowNum > 1) {
+      sheet.getRange(writtenRowNum, 1, 1, rowValues.length).setBackground('#f3e8ff');
+      sheet.getRange(writtenRowNum, 2).setFontWeight('bold').setFontColor('#6b21a8');
+      sheet.getRange(writtenRowNum, 17).setFontWeight('bold').setFontColor('#6b21a8');
     }
 
     return buildJsonResponse_({
       status: 'ok',
       upserted: updatedRowIndex > 0,
+      addedNewMeter: finalIsNew,
       sheetName: monthlySheetName,
       driveFileId: fileId,
       imageUrl: imageUrl,
@@ -2206,13 +2361,18 @@ function doPost(e) {
 
 function ensureMonthlyColumnInMainSheet_(mainSheet, payload, billingLabel, savedFileName, fileId) {
   const rows = mainSheet.getDataRange().getDisplayValues();
-  if (!rows || rows.length === 0) return;
+  if (!rows || rows.length === 0) return { addedNewRow: false };
   const headerRowIdx = findHeaderRowIndex_(rows);
   const headers = rows[headerRowIdx];
   const idxCode = detectColIdx_(headers, ['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'รหัส', 'มิเตอร์', 'code'], 0);
+  const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ-นามสกุล', 'ชื่อ-สกุล', 'ชื่อ', 'owner', 'name'], 1);
+  const idxZone = detectColIdx_(headers, ['โซน', 'หมู่', 'สาย', 'zone'], 2);
+  const idxPrev = detectColIdx_(headers, ['เดือนก่อน', 'ครั้งก่อน', 'หน่วยก่อน', 'หน่วยเดิม', 'ยอดยกมา', 'prev'], 3);
   const idxCurr = detectColIdx_(headers, ['เดือนนี้', 'ใช้งานเดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 4);
   const idxPhoto = detectColIdx_(headers, ['ชื่อไฟล์รูปภาพ', 'ไฟล์รูป', 'รูปภาพ', 'photo'], -1);
   const idxFileId = detectColIdx_(headers, ['file id', 'fileid', 'รหัสไฟล์'], -1);
+  const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
+  let idxType = detectColIdx_(headers, ['ประเภทผู้ใช้น้ำ', 'ประเภทข้อมูล', 'แหล่งข้อมูล', 'type', 'source'], -1);
 
   const colHeader = 'หน่วย_' + billingLabel;
   let targetCol = headers.indexOf(colHeader) + 1;
@@ -2220,16 +2380,54 @@ function ensureMonthlyColumnInMainSheet_(mainSheet, payload, billingLabel, saved
     targetCol = Math.max(mainSheet.getLastColumn(), headers.length) + 1;
     mainSheet.getRange(headerRowIdx + 1, targetCol).setValue(colHeader);
   }
+
   const targetNorm = normalizeMeterCode_(payload.code);
+  let matchedRow = -1;
   for (let i = headerRowIdx + 1; i < rows.length; i++) {
     if (normalizeMeterCode_(rows[i][idxCode]) === targetNorm) {
-      if (idxCurr >= 0) mainSheet.getRange(i + 1, idxCurr + 1).setValue(payload.currReading || 0);
-      mainSheet.getRange(i + 1, targetCol).setValue(payload.currReading || 0);
-      if (savedFileName && idxPhoto >= 0) mainSheet.getRange(i + 1, idxPhoto + 1).setValue(savedFileName);
-      if (fileId && idxFileId >= 0) mainSheet.getRange(i + 1, idxFileId + 1).setValue(fileId);
+      matchedRow = i + 1;
       break;
     }
   }
+
+  if (matchedRow > 0) {
+    if (idxCurr >= 0) mainSheet.getRange(matchedRow, idxCurr + 1).setValue(payload.currReading || 0);
+    mainSheet.getRange(matchedRow, targetCol).setValue(payload.currReading || 0);
+    if (savedFileName && idxPhoto >= 0) mainSheet.getRange(matchedRow, idxPhoto + 1).setValue(savedFileName);
+    if (fileId && idxFileId >= 0) mainSheet.getRange(matchedRow, idxFileId + 1).setValue(fileId);
+    if (payload.isNewMeter && idxType >= 0) {
+      mainSheet.getRange(matchedRow, idxType + 1).setValue('✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)').setFontWeight('bold').setFontColor('#6b21a8');
+      mainSheet.getRange(matchedRow, 1, 1, Math.max(mainSheet.getLastColumn(), targetCol)).setBackground('#f3e8ff');
+    }
+    return { addedNewRow: false };
+  }
+
+  // ไม่พบรหัสมิเตอร์ในแท็บ ฐานข้อมูลมิเตอร์ -> เพิ่มแถวใหม่พร้อมคอลัมน์ "ประเภทผู้ใช้น้ำ" และไฮไลต์สีม่วงอ่อนทั้งแถว
+  if (idxType < 0) {
+    const newTypeCol = Math.max(mainSheet.getLastColumn(), headers.length, targetCol) + 1;
+    mainSheet.getRange(headerRowIdx + 1, newTypeCol).setValue('ประเภทผู้ใช้น้ำ');
+    idxType = newTypeCol - 1;
+  }
+
+  const totalCols = Math.max(mainSheet.getLastColumn(), headers.length, targetCol, idxType + 1);
+  const newRow = new Array(totalCols).fill('');
+  if (idxCode >= 0) newRow[idxCode] = String(payload.code || '').trim();
+  if (idxOwner >= 0) newRow[idxOwner] = payload.owner || ('ผู้ใช้น้ำใหม่ (รหัส ' + (payload.code || '') + ')');
+  if (idxZone >= 0) newRow[idxZone] = payload.zone || 'เพิ่มใหม่หน้างาน';
+  if (idxAddr >= 0) newRow[idxAddr] = payload.address || '';
+  if (idxPrev >= 0) newRow[idxPrev] = payload.prevReading || 0;
+  if (idxCurr >= 0) newRow[idxCurr] = payload.currReading || 0;
+  newRow[targetCol - 1] = payload.currReading || 0;
+  if (savedFileName && idxPhoto >= 0) newRow[idxPhoto] = savedFileName;
+  if (fileId && idxFileId >= 0) newRow[idxFileId] = fileId;
+  newRow[idxType] = '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)';
+
+  mainSheet.appendRow(newRow);
+  const appendedRowNum = mainSheet.getLastRow();
+  mainSheet.getRange(appendedRowNum, 1, 1, totalCols).setBackground('#f3e8ff');
+  if (idxCode >= 0) mainSheet.getRange(appendedRowNum, idxCode + 1).setFontWeight('bold').setFontColor('#6b21a8');
+  mainSheet.getRange(appendedRowNum, idxType + 1).setFontWeight('bold').setFontColor('#6b21a8');
+  return { addedNewRow: true };
 }
 
 function getOrCreateFolder_(folderName) {
@@ -2359,6 +2557,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let selectedMeter = null;
         let isEditingSavedMeter = false;
         let isSavingReading = false;
+        let lastUnmatchedMeterCode = '';
         let currentPhotoBase64 = '';
         let currentPhotoAiBase64 = '';
         let currentPhotoDataUrl = '';
@@ -3222,6 +3421,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             selectedMeter = null;
             isEditingSavedMeter = false;
             isSavingReading = false;
+            updateUnmatchedMeterCtaUI('');
             localStorage.removeItem(STORAGE_KEYS.STAFF_SESSION_PIN);
             if (clearLocalMeters) {
                 metersData = [];
@@ -3447,6 +3647,11 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        function isNewMeterEntry(m) {
+            if (!m) return false;
+            return Boolean(m.isNewMeter) || String(m.meterSource || '').includes('ใหม่');
+        }
+
         function populateZoneFilters() {
             const zones = [...new Set(metersData.map(m => (m.zone || '').trim()).filter(Boolean))].sort();
             ['db-zone-filter', 'map-zone-filter'].forEach(id => {
@@ -3457,6 +3662,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     zones.map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join('');
                 if (zones.includes(currentVal)) sel.value = currentVal;
             });
+            const dl = document.getElementById('new-meter-zone-list');
+            if (dl) {
+                dl.innerHTML = zones.map(z => `<option value="${escapeHtml(z)}"></option>`).join('');
+            }
         }
 
         function updateHeaderAndHandoverStats() {
@@ -3494,6 +3703,13 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             setTxt('handover-issues', `${issueCount.toLocaleString()} หลัง`);
             setTxt('handover-units', `${totalUnits.toLocaleString()} หน่วย`);
             setTxt('handover-amount', `${Math.round(totalRevenue).toLocaleString()} ฿`);
+
+            const newMeterCount = metersData.filter(isNewMeterEntry).length;
+            const newPill = document.getElementById('handover-new-meters-pill');
+            if (newPill) {
+                newPill.textContent = `✨ ผู้ใช้น้ำใหม่ ${newMeterCount.toLocaleString()} หลัง`;
+                newPill.classList.toggle('hidden', newMeterCount === 0);
+            }
         }
 
         function refreshAllViews() {
@@ -3532,23 +3748,52 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             notice?.classList.add('hidden');
             card?.classList.remove('hidden');
             const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            const isNew = isNewMeterEntry(selectedMeter);
             setTxt('units-meter-code', selectedMeter.code);
             setTxt('units-meter-zone', selectedMeter.zone || 'ไม่ระบุโซน');
             setTxt('units-meter-owner', selectedMeter.owner);
             setTxt('units-meter-address', selectedMeter.address || '-');
             setTxt('units-meter-prev', selectedMeter.prevReading ?? 0);
+            document.getElementById('units-new-meter-pill')?.classList.toggle('hidden', !isNew);
+            if (card) {
+                card.className = isNew
+                    ? 'rounded-2xl p-3.5 bg-gradient-to-br from-purple-50 to-fuchsia-50/70 border-2 border-purple-300 space-y-2'
+                    : 'rounded-2xl p-3.5 bg-gradient-to-br from-sky-50 to-cyan-50/70 border border-sky-200/90 space-y-2';
+            }
+            const uCodeEl = document.getElementById('units-meter-code');
+            if (uCodeEl) {
+                uCodeEl.className = isNew
+                    ? 'px-2.5 py-0.5 rounded-lg bg-purple-700 text-white font-display font-bold text-xs'
+                    : 'px-2.5 py-0.5 rounded-lg bg-sky-700 text-white font-display font-bold text-xs';
+            }
             updateFieldStatusPillUI();
         }
 
-        function renderMeterDropdown(list, labelSuffixFn = null) {
+        function renderMeterDropdown(list, labelSuffixFn = null, rawQuery = '') {
             const dropdown = document.getElementById('meter-dropdown');
             if (!dropdown) return;
+            const cleanQ = String(rawQuery || '').trim();
+            const qDigits = cleanQ.replace(/\D/g, '');
+            const hasExactMatch = cleanQ
+                ? metersData.some(m => normalizeMeterCode(m.code) === normalizeMeterCode(cleanQ) || String(m.code || '').trim() === cleanQ)
+                : true;
+            const addNewBtnHtml = (cleanQ && !hasExactMatch) ? `
+                <button type="button" onclick="window.openQuickAddNewMeterModal('${escapeHtml(qDigits || cleanQ)}')"
+                    class="w-full text-left px-3.5 py-3 bg-purple-50 hover:bg-purple-100 transition flex items-center justify-between gap-2 border-t border-purple-200">
+                    <div class="min-w-0">
+                        <p class="font-display font-bold text-purple-800 text-xs">✨ + เพิ่มมิเตอร์ผู้ใช้งานใหม่ "${escapeHtml(qDigits || cleanQ)}"</p>
+                        <p class="text-[10px] text-purple-600">ไม่พบในฐานข้อมูล — แตะเพื่อเพิ่มและบันทึกเข้าชีต (แถบสีม่วง)</p>
+                    </div>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-600 text-white font-bold shrink-0">เพิ่มใหม่</span>
+                </button>` : '';
+
             if (!list || list.length === 0) {
-                dropdown.innerHTML = `<div class="p-3 text-xs text-slate-500 text-center">ไม่พบมิเตอร์ที่ค้นหา</div>`;
+                dropdown.innerHTML = `<div class="p-3 text-xs text-slate-500 text-center">ไม่พบมิเตอร์ที่ค้นหา</div>${addNewBtnHtml}`;
                 dropdown.classList.remove('hidden');
                 return;
             }
-            dropdown.innerHTML = list.slice(0, 25).map(m => {
+            const itemsHtml = list.slice(0, 25).map(m => {
+                const isNew = isNewMeterEntry(m);
                 const isIssue = isFieldIssueStatus(m.fieldStatus);
                 const isRec = (m.currReading !== null && m.currReading !== '') && !isIssue;
                 const badge = isIssue
@@ -3556,13 +3801,15 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     : (isRec
                         ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">จดแล้ว</span>`
                         : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-bold">รอจด</span>`);
+                const newPill = isNew ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold">✨ ใหม่</span>` : '';
                 const extra = labelSuffixFn ? labelSuffixFn(m) : '';
                 return `
                 <button type="button" onclick="window.selectMeterByCode('${escapeHtml(m.code)}')"
-                    class="w-full text-left px-3.5 py-2.5 hover:bg-sky-50 transition flex items-center justify-between gap-2">
+                    class="w-full text-left px-3.5 py-2.5 ${isNew ? 'bg-purple-50/40 hover:bg-purple-50' : 'hover:bg-sky-50'} transition flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
-                            <span class="font-display font-bold text-sky-700 text-xs">${escapeHtml(m.code)}</span>
+                            <span class="font-display font-bold ${isNew ? 'text-purple-700' : 'text-sky-700'} text-xs">${escapeHtml(m.code)}</span>
+                            ${newPill}
                             <span class="font-semibold text-slate-800 text-xs truncate">${escapeHtml(m.owner)}</span>
                         </div>
                         <p class="text-[11px] text-slate-500 truncate">${escapeHtml(m.zone || '')} ${escapeHtml(m.address || '')} ${extra}</p>
@@ -3570,6 +3817,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                     ${badge}
                 </button>`;
             }).join('');
+            dropdown.innerHTML = itemsHtml + addNewBtnHtml;
             dropdown.classList.remove('hidden');
         }
 
@@ -3665,10 +3913,133 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             showToast(`ปลดล็อกแก้ไขมิเตอร์ ${selectedMeter.code} แล้ว แก้ตัวเลขหรือถ่ายภาพใหม่ได้เลย`, 'info');
         }
 
+        function updateUnmatchedMeterCtaUI(unmatchedCode = '') {
+            const clean = String(unmatchedCode || '').trim();
+            lastUnmatchedMeterCode = clean;
+            const cta = document.getElementById('unmatched-meter-cta');
+            const codeLbl = document.getElementById('unmatched-meter-code-label');
+            const btnLbl = document.getElementById('btn-quick-add-new-meter-label');
+            if (!cta) return;
+            if (clean && !selectedMeter) {
+                if (codeLbl) codeLbl.textContent = clean;
+                if (btnLbl) btnLbl.textContent = `เพิ่มมิเตอร์ผู้ใช้งานใหม่ (รหัส ${clean})`;
+                cta.classList.remove('hidden');
+                if (window.lucide) lucide.createIcons();
+            } else {
+                cta.classList.add('hidden');
+            }
+        }
+
+        function openQuickAddNewMeterModal(prefillCode = '') {
+            const rawCode = String(
+                prefillCode
+                || lastUnmatchedMeterCode
+                || document.getElementById('input-ai-code-edit')?.value
+                || document.getElementById('scan-meter-search')?.value
+                || ''
+            ).trim();
+            const codeOnly = rawCode.replace(/^([0-9A-Za-z-]+).*/, '$1').trim() || rawCode;
+            const aiReadVal = document.getElementById('input-ai-reading-edit')?.value ?? '';
+            const currReadVal = document.getElementById('input-current-reading')?.value ?? '';
+            const bestReading = currReadVal !== '' ? currReadVal : aiReadVal;
+
+            document.getElementById('new-meter-code').value = codeOnly;
+            document.getElementById('new-meter-zone').value = '';
+            document.getElementById('new-meter-owner').value = '';
+            document.getElementById('new-meter-address').value = '';
+            document.getElementById('new-meter-prev').value = '0';
+            document.getElementById('new-meter-curr').value = bestReading;
+            document.getElementById('new-meter-note').value = '';
+            document.getElementById('meter-dropdown')?.classList.add('hidden');
+            document.getElementById('modal-quick-add-new-meter')?.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+            setTimeout(() => {
+                const targetInp = codeOnly ? document.getElementById('new-meter-owner') : document.getElementById('new-meter-code');
+                targetInp?.focus();
+            }, 70);
+        }
+        window.openQuickAddNewMeterModal = openQuickAddNewMeterModal;
+
+        async function submitQuickAddNewMeter(saveImmediately = false) {
+            const code = (document.getElementById('new-meter-code')?.value || '').trim();
+            if (!code) {
+                showToast('กรุณาระบุรหัสมิเตอร์ใหม่ก่อนบันทึก', 'warning');
+                document.getElementById('new-meter-code')?.focus();
+                return;
+            }
+
+            const existing = metersData.find(m =>
+                String(m.code || '').trim() === code || normalizeMeterCode(m.code) === normalizeMeterCode(code)
+            );
+            if (existing) {
+                document.getElementById('modal-quick-add-new-meter')?.classList.add('hidden');
+                selectMeterForScan(existing, { preserveAiReading: Boolean(currentPhotoDataUrl) });
+                showToast(`พบรหัส ${existing.code} (${existing.owner}) ในฐานข้อมูลแล้ว เลือกให้อัตโนมัติ`, 'info');
+                return;
+            }
+
+            const zone = (document.getElementById('new-meter-zone')?.value || '').trim() || 'เพิ่มใหม่หน้างาน';
+            const rawOwner = (document.getElementById('new-meter-owner')?.value || '').trim();
+            const owner = rawOwner || `ผู้ใช้น้ำใหม่ (รหัส ${code})`;
+            const address = (document.getElementById('new-meter-address')?.value || '').trim();
+            const prevReading = Math.max(0, Number(document.getElementById('new-meter-prev')?.value) || 0);
+            const currRaw = (document.getElementById('new-meter-curr')?.value || '').trim();
+            const extraNote = (document.getElementById('new-meter-note')?.value || '').trim();
+
+            if (saveImmediately && (currRaw === '' || isNaN(Number(currRaw)) || Number(currRaw) < 0)) {
+                showToast('กรุณากรอกเลขหน่วยปัจจุบันก่อนกด "เพิ่ม & ยืนยันบันทึกทันที"', 'warning');
+                document.getElementById('new-meter-curr')?.focus();
+                return;
+            }
+
+            const newMeter = {
+                zone,
+                code,
+                owner,
+                address,
+                prevReading,
+                currReading: null,
+                billingPeriod: '',
+                fieldStatus: 'ปกติ',
+                fieldNote: extraNote,
+                isNewMeter: true,
+                meterSource: 'เพิ่มใหม่หน้างาน',
+                photoFileName: '',
+                driveFileId: '',
+                lat: null,
+                lng: null,
+                gpsAccuracy: null
+            };
+
+            metersData.unshift(newMeter);
+            saveMetersLocal();
+
+            const aiCodeInp = document.getElementById('input-ai-code-edit');
+            const aiReadInp = document.getElementById('input-ai-reading-edit');
+            const currInp = document.getElementById('input-current-reading');
+            if (aiCodeInp && currentPhotoDataUrl) aiCodeInp.value = code;
+            if (currRaw !== '') {
+                if (currInp) currInp.value = currRaw;
+                if (aiReadInp && currentPhotoDataUrl) aiReadInp.value = currRaw;
+            }
+
+            document.getElementById('modal-quick-add-new-meter')?.classList.add('hidden');
+            selectMeterForScan(newMeter, { preserveAiReading: currRaw !== '' });
+            refreshAllViews();
+
+            if (saveImmediately) {
+                await handleConfirmSave();
+            } else {
+                showToast(`✨ เพิ่มผู้ใช้น้ำใหม่รหัส ${code} แล้ว ตรวจสอบข้อมูลและกด "ยืนยันข้อมูล" ได้เลย`, 'success');
+            }
+        }
+
         function selectMeterForScan(meter, opts = {}) {
             const preserveAiReading = Boolean(opts.preserveAiReading);
             selectedMeter = meter;
             isEditingSavedMeter = Boolean(preserveAiReading);
+            updateUnmatchedMeterCtaUI('');
+            const isNew = isNewMeterEntry(meter);
             const searchInput = document.getElementById('scan-meter-search');
             const clearBtn = document.getElementById('btn-clear-search');
             const dropdown = document.getElementById('meter-dropdown');
@@ -3680,12 +4051,25 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             if (dropdown) dropdown.classList.add('hidden');
 
             if (pill) {
-                pill.textContent = 'จับคู่สำเร็จ';
-                pill.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold';
+                pill.textContent = isNew ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : 'จับคู่สำเร็จ';
+                pill.className = isNew
+                    ? 'text-xs px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold'
+                    : 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold';
             }
-            if (card) card.classList.remove('hidden');
+            if (card) {
+                card.className = isNew
+                    ? 'rounded-2xl p-3.5 bg-gradient-to-br from-purple-50 to-fuchsia-50/70 border-2 border-purple-300 space-y-2'
+                    : 'rounded-2xl p-3.5 bg-gradient-to-br from-sky-50 to-cyan-50/70 border border-sky-200/90 space-y-2';
+            }
 
-            document.getElementById('sel-meter-code').textContent = meter.code;
+            const codeBadge = document.getElementById('sel-meter-code');
+            if (codeBadge) {
+                codeBadge.textContent = meter.code;
+                codeBadge.className = isNew
+                    ? 'px-2.5 py-0.5 rounded-lg bg-purple-700 text-white font-display font-bold text-xs'
+                    : 'px-2.5 py-0.5 rounded-lg bg-sky-700 text-white font-display font-bold text-xs';
+            }
+            document.getElementById('sel-new-meter-pill')?.classList.toggle('hidden', !isNew);
             document.getElementById('sel-meter-zone').textContent = meter.zone || 'ไม่ระบุโซน';
             document.getElementById('sel-meter-owner').textContent = meter.owner;
             document.getElementById('sel-meter-address').textContent = meter.address || '-';
@@ -3809,9 +4193,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
          if (pill) {
              pill.textContent = rawCode ? `ไม่พบรหัส "${rawCode}" ในฐานข้อมูล` : 'รอเลือกมิเตอร์';
              pill.className = rawCode
-                 ? 'text-xs px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold'
+                 ? 'text-xs px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold'
                  : 'text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium';
          }
+         updateUnmatchedMeterCtaUI(rawCode || '');
          recalculateScanBill();
      }
 
@@ -3849,7 +4234,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                  return mcDigits.includes(digitsOnly);
              });
              if (candidates.length > 0) {
-                 renderMeterDropdown(candidates);
+                 renderMeterDropdown(candidates, null, clean);
              }
          }
          return false;
@@ -4834,9 +5219,22 @@ ${imageContextNote}
         async function handleConfirmSave() {
             if (isSavingReading) return;
             if (!selectedMeter) {
-                showToast('กรุณาเลือกรหัสมิเตอร์หรือชื่อผู้ใช้น้ำก่อนบันทึก', 'warning');
-                switchTab('scan');
-                setTimeout(() => document.getElementById('scan-meter-search')?.focus(), 80);
+                const candidateCode = String(
+                    lastUnmatchedMeterCode
+                    || document.getElementById('input-ai-code-edit')?.value
+                    || document.getElementById('scan-meter-search')?.value
+                    || ''
+                ).trim();
+                if (candidateCode) {
+                    updateUnmatchedMeterCtaUI(candidateCode);
+                    switchTab('scan');
+                    showToast(`ไม่พบรหัส "${candidateCode}" ในฐานข้อมูล กดปุ่ม "เพิ่มมิเตอร์ผู้ใช้งานใหม่" เพื่อเพิ่มและบันทึกได้เลย`, 'warning');
+                    setTimeout(() => document.getElementById('btn-quick-add-new-meter')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+                } else {
+                    showToast('กรุณาเลือกรหัสมิเตอร์หรือชื่อผู้ใช้น้ำก่อนบันทึก', 'warning');
+                    switchTab('scan');
+                    setTimeout(() => document.getElementById('scan-meter-search')?.focus(), 80);
+                }
                 return;
             }
             const isUnreadable = isFieldIssueStatus(currentFieldStatus);
@@ -4951,6 +5349,8 @@ ${imageContextNote}
                     totalBill,
                     fieldStatus: currentFieldStatus,
                     fieldNote: currentFieldNote,
+                    isNewMeter: isNewMeterEntry(selectedMeter),
+                    meterSource: isNewMeterEntry(selectedMeter) ? 'เพิ่มใหม่หน้างาน' : 'ฐานข้อมูลเดิม',
                     lat,
                     lng,
                     gpsAccuracy,
@@ -5058,13 +5458,15 @@ ${imageContextNote}
 
             const filtered = metersData.filter(m => {
                 if (zoneF !== 'all' && m.zone !== zoneF) return false;
+                const isNew = isNewMeterEntry(m);
                 const isIssue = isFieldIssueStatus(m.fieldStatus);
                 const isRec = (m.currReading !== null && m.currReading !== '') && !isIssue;
                 if (statusF === 'recorded' && !isRec) return false;
                 if (statusF === 'pending' && (isRec || isIssue)) return false;
                 if (statusF === 'issue' && !isIssue) return false;
+                if (statusF === 'new_meter' && !isNew) return false;
                 if (q) {
-                    const hay = `${m.code} ${m.owner} ${m.address} ${m.zone}`.toLowerCase();
+                    const hay = `${m.code} ${m.owner} ${m.address} ${m.zone} ${isNew ? 'ผู้ใช้น้ำใหม่ ใหม่' : ''}`.toLowerCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -5078,6 +5480,7 @@ ${imageContextNote}
             }
 
             container.innerHTML = filtered.map(m => {
+                const isNew = isNewMeterEntry(m);
                 const st = m.fieldStatus || 'ปกติ';
                 const isIssue = isFieldIssueStatus(st);
                 const isRec = (m.currReading !== null && m.currReading !== '') && !isIssue;
@@ -5088,14 +5491,18 @@ ${imageContextNote}
                     : (isRec
                         ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">จดแล้ว</span>`
                         : `<span class="text-[11px] px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold">รอจด</span>`);
+                const newMeterBadge = isNew
+                    ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-purple-600 text-white font-display font-bold">✨ ผู้ใช้น้ำใหม่</span>`
+                    : '';
                 const hasGps = m.lat && m.lng;
 
                 return `
-                <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+                <div class="${isNew ? 'rounded-2xl p-3.5 space-y-2.5 bg-purple-50/75 border-2 border-purple-300 shadow-sm' : 'glass-card rounded-2xl p-3.5 space-y-2.5'}">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="px-2 py-0.5 rounded-lg bg-sky-700 text-white font-display font-bold text-xs">${escapeHtml(m.code)}</span>
+                                <span class="px-2 py-0.5 rounded-lg ${isNew ? 'bg-purple-700' : 'bg-sky-700'} text-white font-display font-bold text-xs">${escapeHtml(m.code)}</span>
+                                ${newMeterBadge}
                                 ${statusBadge}
                                 <span class="text-[11px] text-slate-500">${escapeHtml(m.zone || '')}</span>
                             </div>
@@ -5197,26 +5604,62 @@ ${imageContextNote}
             showToast(`บันทึกข้อมูลมิเตอร์ ${code} เรียบร้อย`, 'success');
         }
 
-        function exportMetersCsv() {
-            if (!requireAdminAccess('ส่งออกไฟล์ CSV')) return;
-            const headers = ['รอบเดือน', 'โซน', 'รหัสมิเตอร์', 'ชื่อผู้ใช้น้ำ', 'ที่อยู่', 'หน่วยก่อน', 'หน่วยล่าสุด', 'หน่วยที่ใช้', 'ค่าน้ำ(บาท)', 'สถานะหน้างาน', 'หมายเหตุ', 'ละติจูด', 'ลองจิจูด'];
-            const rows = metersData.map(m => {
+        function buildExportRowsForMeters(list) {
+            const headers = ['ประเภทผู้ใช้น้ำ', 'รอบเดือน', 'โซน', 'รหัสมิเตอร์', 'ชื่อผู้ใช้น้ำ', 'ที่อยู่', 'หน่วยก่อน', 'หน่วยล่าสุด', 'หน่วยที่ใช้', 'ค่าน้ำ(บาท)', 'สถานะหน้างาน', 'หมายเหตุ', 'ละติจูด', 'ลองจิจูด'];
+            const rows = list.map(m => {
+                const isNew = isNewMeterEntry(m);
                 const st = m.fieldStatus || 'ปกติ';
                 const isIssue = isFieldIssueStatus(st);
                 const isRec = (m.currReading !== null && m.currReading !== '') || isIssue;
                 const used = isRec ? calculateUnitsUsedForMeter(m.prevReading, m.currReading, st) : '';
                 const bill = isRec ? (isIssue ? serviceFee : ((used * waterRate) + serviceFee)) : '';
                 return [
+                    isNew ? '✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)' : 'ฐานข้อมูลเดิม',
                     m.billingPeriod || getBillingLabel(),
                     m.zone || '', m.code || '', m.owner || '', m.address || '',
                     m.prevReading ?? 0, m.currReading ?? '', used, bill,
                     isRec ? st : 'รอจด', m.fieldNote || '', m.lat ?? '', m.lng ?? ''
-                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+                ];
             });
-            const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            return { headers, rows };
+        }
+
+        function exportMetersCsv() {
+            if (!requireAdminAccess('ส่งออกไฟล์ CSV')) return;
+            const { headers, rows } = buildExportRowsForMeters(metersData);
+            const csvRows = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+            const csv = '\uFEFF' + [headers.join(','), ...csvRows].join('\n');
             const safePeriod = getBillingLabel().replace('/', '-');
             triggerFileDownload(csv, 'text/csv;charset=utf-8;', `handover_collection_${safePeriod}.csv`);
-            showToast('ส่งออกไฟล์ส่งมอบงานฝ่ายจัดเก็บ (CSV) เรียบร้อย', 'success');
+            showToast('ส่งออกไฟล์ส่งมอบงานฝ่ายจัดเก็บ (CSV แยกประเภทผู้ใช้น้ำ) เรียบร้อย', 'success');
+        }
+
+        function exportMetersExcel() {
+            if (!requireAdminAccess('ส่งออกไฟล์ Excel')) return;
+            if (!window.XLSX) {
+                showToast('ไม่พบไลบรารี Excel กำลังส่งออกเป็น CSV แทน', 'warning');
+                exportMetersCsv();
+                return;
+            }
+            const safePeriod = getBillingLabel().replace('/', '-');
+            const wb = XLSX.utils.book_new();
+            const allData = buildExportRowsForMeters(metersData);
+            const wsAll = XLSX.utils.aoa_to_sheet([allData.headers, ...allData.rows]);
+            wsAll['!cols'] = [
+                { wch: 28 }, { wch: 10 }, { wch: 20 }, { wch: 12 }, { wch: 26 },
+                { wch: 24 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 12 },
+                { wch: 16 }, { wch: 24 }, { wch: 12 }, { wch: 12 }
+            ];
+            XLSX.utils.book_append_sheet(wb, wsAll, `ทั้งหมด_${safePeriod}`.slice(0, 31));
+
+            const newMetersOnly = metersData.filter(isNewMeterEntry);
+            const newData = buildExportRowsForMeters(newMetersOnly);
+            const wsNew = XLSX.utils.aoa_to_sheet([newData.headers, ...newData.rows]);
+            wsNew['!cols'] = wsAll['!cols'];
+            XLSX.utils.book_append_sheet(wb, wsNew, 'ผู้ใช้น้ำใหม่_รอตรวจรับ');
+
+            XLSX.writeFile(wb, `handover_water_meter_${safePeriod}.xlsx`);
+            showToast(`ส่งออกไฟล์ Excel (.xlsx) เรียบร้อย (แยกแท็บผู้ใช้น้ำใหม่ ${newMetersOnly.length} หลัง)`, 'success');
         }
 
         // ==================== TAB 3: LEAFLET MAP & GPS PICKER ====================
@@ -5468,6 +5911,7 @@ ${imageContextNote}
                 if (statusF === 'recorded' && !isRec) return;
                 if (statusF === 'pending' && (isRec || isIssue)) return;
                 if (statusF === 'issue' && !isIssue) return;
+                if (statusF === 'new_meter' && !isNewMeterEntry(m)) return;
                 coords.push([parsed.lat, parsed.lng]);
             });
             return coords;
@@ -5513,21 +5957,23 @@ ${imageContextNote}
                 totalWithGps++;
                 if (zoneF !== 'all' && m.zone !== zoneF) return;
 
+                const isNew = isNewMeterEntry(m);
                 const isIssue = isFieldIssueStatus(m.fieldStatus);
                 const isRec = (m.currReading !== null && m.currReading !== '') && !isIssue;
                 if (statusF === 'recorded' && !isRec) return;
                 if (statusF === 'pending' && (isRec || isIssue)) return;
                 if (statusF === 'issue' && !isIssue) return;
+                if (statusF === 'new_meter' && !isNew) return;
 
                 count++;
                 visibleCoords.push([parsed.lat, parsed.lng]);
-                const badgeClass = isIssue ? 'status-issue' : (isRec ? 'status-recorded' : 'status-pending');
+                const badgeClass = isNew ? 'status-new' : (isIssue ? 'status-issue' : (isRec ? 'status-recorded' : 'status-pending'));
                 const statusLabel = isIssue ? (m.fieldStatus || 'ติดปัญหา') : (isRec ? 'จดแล้ว' : 'รอจด');
                 const statusColor = isIssue ? 'text-orange-600' : (isRec ? 'text-emerald-600' : 'text-amber-600');
 
                 const icon = L.divIcon({
                     className: 'meter-code-marker-wrapper',
-                    html: `<div class="meter-code-badge ${badgeClass}">${escapeHtml(m.code)}</div>`,
+                    html: `<div class="meter-code-badge ${badgeClass}">${isNew ? '✨ ' : ''}${escapeHtml(m.code)}</div>`,
                     iconSize: [0, 0],
                     iconAnchor: [0, 0],
                     popupAnchor: [0, -30]
@@ -5536,9 +5982,10 @@ ${imageContextNote}
                 const popupHtml = `
                     <div class="min-w-[200px] font-sans space-y-1.5 text-slate-800">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="px-2 py-0.5 rounded bg-sky-700 text-white font-bold text-xs">${escapeHtml(m.code)}</span>
+                            <span class="px-2 py-0.5 rounded ${isNew ? 'bg-purple-700' : 'bg-sky-700'} text-white font-bold text-xs">${escapeHtml(m.code)}</span>
                             <span class="text-[11px] font-bold ${statusColor}">${escapeHtml(statusLabel)}</span>
                         </div>
+                        ${isNew ? `<p class="text-[10px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold inline-block">✨ ผู้ใช้น้ำใหม่ (เพิ่มหน้างาน)</p>` : ''}
                         <p class="font-bold text-sm leading-tight">${escapeHtml(m.owner)}</p>
                         <p class="text-[11px] text-slate-500">${escapeHtml(m.zone || '')}${m.gpsAccuracy ? ` • GPS ${escapeHtml(formatGpsAccuracyLabel(m.gpsAccuracy))}` : ''}</p>
                         <div class="text-xs bg-slate-100 rounded-lg px-2 py-1 flex justify-between">
@@ -5847,6 +6294,7 @@ ${imageContextNote}
             const iLng = findCol(['ลองจิจูด', 'lng', 'lon'], -1);
             const iMapUrl = findCol(['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], -1);
             const iAcc = findCol(['ความแม่นยำ', 'accuracy', 'acc'], -1);
+            const iMeterType = findCol(['ประเภทผู้ใช้น้ำ', 'ประเภทข้อมูล', 'แหล่งข้อมูล', 'type', 'source'], -1);
 
             const parsed = [];
             for (let r = startIdx; r < matrix.length; r++) {
@@ -5869,6 +6317,8 @@ ${imageContextNote}
                 const currStr = iCurr >= 0 ? String(row[iCurr] ?? '').replace(/,/g, '').trim() : '';
                 const currNum = (currStr !== '' && !isNaN(Number(currStr))) ? Number(currStr) : null;
 
+                const typeRaw = iMeterType >= 0 ? String(row[iMeterType] ?? '').trim() : '';
+                const isNew = typeRaw.includes('ใหม่') || typeRaw.includes('เพิ่มใหม่');
                 parsed.push({
                     zone: iZone >= 0 ? String(row[iZone] ?? '').trim() : '',
                     code: code || `ROW-${r}`,
@@ -5876,6 +6326,8 @@ ${imageContextNote}
                     address: iAddr >= 0 ? String(row[iAddr] ?? '').trim() : '',
                     prevReading: prevNum,
                     currReading: currNum,
+                    isNewMeter: isNew,
+                    meterSource: isNew ? 'เพิ่มใหม่หน้างาน' : 'ฐานข้อมูลเดิม',
                     photoFileName: iPhotoName >= 0 ? String(row[iPhotoName] ?? '').trim() : '',
                     driveFileId: iDriveFileId >= 0 ? String(row[iDriveFileId] ?? '').trim() : '',
                     lat: parsedGps.lat,
@@ -6097,6 +6549,7 @@ ${imageContextNote}
             const iStatus = findCol(['สถานะหน้างาน', 'สถานะ', 'status'], 10);
             const iImgUrl = findCol(['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 13);
             const iNote = findCol(['หมายเหตุ', 'note'], 15);
+            const iType = findCol(['ประเภทข้อมูล', 'ประเภทผู้ใช้น้ำ', 'แหล่งข้อมูล', 'type', 'source'], -1);
 
             for (let r = startIdx; r < matrix.length; r++) {
                 const row = matrix[r] || [];
@@ -6107,12 +6560,16 @@ ${imageContextNote}
                 const fieldStatus = (iStatus >= 0 ? String(row[iStatus] ?? '').trim() : '') || 'ปกติ';
                 if (currNum === null && !isFieldIssueStatus(fieldStatus)) continue;
                 const rawNote = iNote >= 0 ? String(row[iNote] ?? '').trim() : '';
-                const bracketNote = rawNote.match(/^\[([^\]]+)\]/);
+                const typeTxt = iType >= 0 ? String(row[iType] ?? '').trim() : '';
+                const isNew = typeTxt.includes('ใหม่') || rawNote.includes('ผู้ใช้น้ำใหม่') || rawNote.includes('มิเตอร์ใหม่');
+                const cleanedNote = rawNote.replace(/^\[✨\s*(?:ผู้ใช้น้ำใหม่|มิเตอร์ใหม่)[^\]]*\]\s*/, '');
+                const bracketNote = cleanedNote.match(/^\[([^\]]+)\]/);
                 const entry = {
                     currReading: currNum,
                     fieldStatus,
                     fieldNote: bracketNote ? bracketNote[1].trim() : '',
-                    driveFileId: iImgUrl >= 0 ? extractDriveFileIdFromUrl(row[iImgUrl]) : ''
+                    driveFileId: iImgUrl >= 0 ? extractDriveFileIdFromUrl(row[iImgUrl]) : '',
+                    isNewMeter: isNew
                 };
                 map.set(code, entry);
                 map.set(normalizeMeterCode(code), entry);
@@ -6145,12 +6602,15 @@ ${imageContextNote}
                 const c = String(item.code ?? '').trim();
                 const hit = monthlyMap.get(c) || monthlyMap.get(normalizeMeterCode(c));
                 if (hit) {
+                    const isNew = isNewMeterEntry(item) || Boolean(hit.isNewMeter);
                     return {
                         ...item,
                         currReading: hit.currReading,
                         fieldStatus: hit.fieldStatus || 'ปกติ',
                         fieldNote: hit.fieldNote || '',
                         billingPeriod: billingLabel,
+                        isNewMeter: isNew,
+                        meterSource: isNew ? 'เพิ่มใหม่หน้างาน' : 'ฐานข้อมูลเดิม',
                         driveFileId: hit.driveFileId || item.driveFileId || ''
                     };
                 }
@@ -6209,6 +6669,8 @@ ${imageContextNote}
                         gpsAccuracy: useIncomingGps
                             ? (item.gpsAccuracy !== undefined && item.gpsAccuracy !== null ? item.gpsAccuracy : (prevLocal.gpsAccuracy ?? null))
                             : (prevLocal.gpsAccuracy ?? null),
+                        isNewMeter: isNewMeterEntry(item) || (isWaitingInOfflineQueue && isNewMeterEntry(prevLocal)),
+                        meterSource: (isNewMeterEntry(item) || (isWaitingInOfflineQueue && isNewMeterEntry(prevLocal))) ? 'เพิ่มใหม่หน้างาน' : 'ฐานข้อมูลเดิม',
                         fieldStatus: isWaitingInOfflineQueue
                             ? (prevLocal.fieldStatus || item.fieldStatus || 'ปกติ')
                             : (item.fieldStatus || 'ปกติ'),
@@ -6219,9 +6681,21 @@ ${imageContextNote}
                 }
                 return {
                     ...item,
+                    isNewMeter: isNewMeterEntry(item),
+                    meterSource: isNewMeterEntry(item) ? 'เพิ่มใหม่หน้างาน' : 'ฐานข้อมูลเดิม',
                     lat: incomingGps.lat,
                     lng: incomingGps.lng
                 };
+            });
+
+            // คงมิเตอร์ใหม่ที่เพิ่งเพิ่มออฟไลน์ (ยังค้างส่งอยู่ในคิว IndexedDB และยังไม่ขึ้น Google Sheets) ไว้ไม่ให้หายหลังซิงก์
+            const incomingNormSet = new Set(metersData.map(m => normalizeMeterCode(m.code)));
+            localExactMap.forEach((localMeter) => {
+                const nCode = normalizeMeterCode(localMeter.code);
+                if (isNewMeterEntry(localMeter) && pendingQueueCodes.has(nCode) && !incomingNormSet.has(nCode)) {
+                    metersData.unshift({ ...localMeter });
+                    incomingNormSet.add(nCode);
+                }
             });
 
             // อัปเดตสถานะมิเตอร์ที่กำลังเลือกอยู่บนหน้าจอให้ตรงกับข้อมูลล่าสุดที่เพิ่งซิงก์
@@ -6591,16 +7065,26 @@ ${imageContextNote}
             // Meter Search Dropdown
             const searchInp = document.getElementById('scan-meter-search');
             searchInp?.addEventListener('input', () => {
-                const q = searchInp.value.trim().toLowerCase();
+                const rawVal = searchInp.value.trim();
+                const q = rawVal.toLowerCase();
                 document.getElementById('btn-clear-search')?.classList.toggle('hidden', !q);
                 if (!q) {
+                    updateUnmatchedMeterCtaUI('');
                     renderMeterDropdown(metersData);
                     return;
                 }
                 const list = metersData.filter(m =>
                     `${m.code} ${m.owner} ${m.address} ${m.zone}`.toLowerCase().includes(q)
                 );
-                renderMeterDropdown(list);
+                renderMeterDropdown(list, null, rawVal);
+                if (list.length === 0) {
+                    selectedMeter = null;
+                    document.getElementById('selected-meter-card')?.classList.add('hidden');
+                    updateUnmatchedMeterCtaUI(rawVal);
+                    recalculateScanBill();
+                } else {
+                    updateUnmatchedMeterCtaUI('');
+                }
             });
             searchInp?.addEventListener('focus', () => {
                 if (!searchInp.value.trim()) renderMeterDropdown(metersData);
@@ -6616,6 +7100,7 @@ ${imageContextNote}
                 document.getElementById('btn-clear-search')?.classList.add('hidden');
                 selectedMeter = null;
                 isEditingSavedMeter = false;
+                updateUnmatchedMeterCtaUI('');
                 document.getElementById('selected-meter-card')?.classList.add('hidden');
                 const pill = document.getElementById('matched-status-pill');
                 if (pill) {
@@ -6745,6 +7230,14 @@ ${imageContextNote}
             document.getElementById('btn-units-pick-meter')?.addEventListener('click', goPickMeter);
             document.getElementById('btn-units-change-meter')?.addEventListener('click', goPickMeter);
 
+            // Quick Add New Meter (when code not found in DB)
+            document.getElementById('btn-quick-add-new-meter')?.addEventListener('click', () => openQuickAddNewMeterModal());
+            document.getElementById('btn-close-quick-add-modal')?.addEventListener('click', () => {
+                document.getElementById('modal-quick-add-new-meter')?.classList.add('hidden');
+            });
+            document.getElementById('btn-confirm-quick-add-only')?.addEventListener('click', () => submitQuickAddNewMeter(false));
+            document.getElementById('btn-confirm-quick-add-and-save')?.addEventListener('click', () => submitQuickAddNewMeter(true));
+
             // Confirm Save & Edit Saved Reading (both Scan tab & Units tab)
             document.getElementById('btn-confirm-save')?.addEventListener('click', () => handleConfirmSave());
             document.getElementById('btn-confirm-save-units')?.addEventListener('click', () => handleConfirmSave());
@@ -6755,6 +7248,7 @@ ${imageContextNote}
             document.getElementById('db-search')?.addEventListener('input', renderDbList);
             document.getElementById('db-zone-filter')?.addEventListener('change', renderDbList);
             document.getElementById('db-status-filter')?.addEventListener('change', renderDbList);
+            document.getElementById('btn-export-xlsx')?.addEventListener('click', exportMetersExcel);
             document.getElementById('btn-export-csv')?.addEventListener('click', exportMetersCsv);
             document.getElementById('btn-add-meter')?.addEventListener('click', () => openEditMeterModal(null));
 
