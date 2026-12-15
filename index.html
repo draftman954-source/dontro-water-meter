@@ -464,19 +464,19 @@
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <h2 class="font-display font-bold text-slate-800 text-sm sm:text-base leading-tight">ถ่ายภาพหน้าปัดมิเตอร์ &amp; AI</h2>
                                 <button type="button" id="btn-toggle-ai-autozoom-top" title="แตะสลับโหมด: แม่นยำสูง (ซูมครอป+หมุนช่องตัวเลขตั้งตรงอัตโนมัติ) หรือ ประหยัดโควตา (ยิง 1 รอบ)"
-                                    class="px-2 py-0.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 font-display font-bold text-[10px] active:scale-95 transition">
-                                    🎯 แม่นยำสูง: ซูม+หมุนตรง
+                                    class="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-display font-semibold text-[10px] active:scale-95 transition">
+                                    ⚡ ประหยัด: 1 รอบ
                                 </button>
                                 <button type="button" id="btn-toggle-ai-model-tier-top" title="แตะสลับโมเดลหลัก: Flash (อ่านเลขเอียง/มัวแม่นกว่า) หรือ Flash-Lite (โควตาสูง/เร็ว)"
-                                    class="px-2 py-0.5 rounded-full bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 font-mono font-bold text-[10px] active:scale-95 transition">
-                                    ✨ Flash
+                                    class="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-mono font-semibold text-[10px] active:scale-95 transition">
+                                    ⚡ Lite
                                 </button>
                                 <button type="button" id="btn-toggle-ai-thinking-top" title="แตะเพื่อสลับระดับการคิดของ AI (LOW / MEDIUM)"
                                     class="px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-200 font-mono font-bold text-[10px] active:scale-95 transition">
                                     ⚡ LOW
                                 </button>
                             </div>
-                            <p class="text-[11px] text-slate-500"><span id="scan-ai-autozoom-label" class="font-semibold text-emerald-700">ซูมครอป+หมุนตรงอัตโนมัติ</span> • โมเดล: <span id="scan-ai-model-tier-label" class="font-semibold text-purple-700">Flash (แม่นยำ)</span> • Thinking: <span id="scan-ai-thinking-label" class="font-semibold text-sky-700">Low</span></p>
+                            <p class="text-[11px] text-slate-500"><span id="scan-ai-autozoom-label" class="font-semibold text-slate-600">ภาพเต็ม 1 รอบ (ประหยัด)</span> • โมเดล: <span id="scan-ai-model-tier-label" class="font-semibold text-slate-600">Flash-Lite (เร็ว/โควตาสูง)</span> • Thinking: <span id="scan-ai-thinking-label" class="font-semibold text-sky-700">Low</span></p>
                         </div>
                     </div>
                     <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer shrink-0">
@@ -1893,9 +1893,9 @@
             ALLOW_READER_GPS: 'swm_allow_reader_gps_v1',
             GMAPS_API_KEY: 'swm_gmaps_api_key_v1',
             MAP_MODE: 'swm_preferred_map_mode_v1',
-            AI_THINKING_LEVEL: 'swm_ai_thinking_level_v1',
-            AI_AUTO_ZOOM_MODE: 'swm_ai_auto_zoom_mode_v2',
-            AI_MODEL_TIER: 'swm_ai_model_tier_v1',
+            AI_THINKING_LEVEL: 'swm_ai_thinking_level_v2',
+            AI_AUTO_ZOOM_MODE: 'swm_ai_auto_zoom_mode_v3',
+            AI_MODEL_TIER: 'swm_ai_model_tier_v2',
             SCRIPT_BATCH_CAP: 'swm_script_batch_cap_v1'
         };
 
@@ -2960,8 +2960,8 @@ function loadGpsLookup_(ss, preferredSheetName) {
         const rateLimitedGeminiModels = new Map();
         const BATCH_AI_CONCURRENCY = 3;
         let aiThinkingLevel = 'LOW'; // 'LOW' | 'MEDIUM'
-        let aiAutoZoomMode = 'AUTO_ZOOM'; // 'AUTO_ZOOM' (ซูมครอป+หมุนตรงอัตโนมัติ) | 'SINGLE' (ประหยัดโควตา 1 รอบ)
-        let aiModelTier = 'FLASH'; // 'FLASH' (แม่นยำสูง) | 'LITE' (โควตาสูง/เร็ว)
+        let aiAutoZoomMode = 'SINGLE'; // 'SINGLE' (ประหยัดโควตา 1 รอบ - ค่าเริ่มต้น) | 'AUTO_ZOOM' (ซูมครอป+หมุนตรงอัตโนมัติ)
+        let aiModelTier = 'LITE'; // 'LITE' (โควตาสูง/เร็ว/ประหยัด - ค่าเริ่มต้น) | 'FLASH' (แม่นยำสูง)
         let editingMeterOriginalCode = null;
         let colabQueue = [];
         let isBackgroundFlushing = false;
@@ -4095,10 +4095,10 @@ function loadGpsLookup_(ss, preferredSheetName) {
                 geminiApiKey = (localStorage.getItem(STORAGE_KEYS.GEMINI_API_KEY) || '').trim();
                 const savedThinking = (localStorage.getItem(STORAGE_KEYS.AI_THINKING_LEVEL) || 'LOW').trim().toUpperCase();
                 aiThinkingLevel = savedThinking === 'MEDIUM' ? 'MEDIUM' : 'LOW';
-                const savedZoomMode = (localStorage.getItem(STORAGE_KEYS.AI_AUTO_ZOOM_MODE) || 'AUTO_ZOOM').trim().toUpperCase();
-                aiAutoZoomMode = (savedZoomMode === 'SINGLE' || savedZoomMode === 'OFF') ? 'SINGLE' : 'AUTO_ZOOM';
-                const savedModelTier = (localStorage.getItem(STORAGE_KEYS.AI_MODEL_TIER) || 'FLASH').trim().toUpperCase();
-                aiModelTier = savedModelTier === 'LITE' ? 'LITE' : 'FLASH';
+                const savedZoomMode = (localStorage.getItem(STORAGE_KEYS.AI_AUTO_ZOOM_MODE) || 'SINGLE').trim().toUpperCase();
+                aiAutoZoomMode = savedZoomMode === 'AUTO_ZOOM' ? 'AUTO_ZOOM' : 'SINGLE';
+                const savedModelTier = (localStorage.getItem(STORAGE_KEYS.AI_MODEL_TIER) || 'LITE').trim().toUpperCase();
+                aiModelTier = savedModelTier === 'FLASH' ? 'FLASH' : 'LITE';
                 googleMapsApiKey = (localStorage.getItem(STORAGE_KEYS.GMAPS_API_KEY) || '').trim();
                 preferredMapMode = (localStorage.getItem(STORAGE_KEYS.MAP_MODE) || 'satHybrid').trim() || 'satHybrid';
                 // รหัสผ่านคนจดมิเตอร์และแอดมินตรวจสอบกับ Apps Script Properties เท่านั้น
