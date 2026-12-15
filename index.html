@@ -4623,8 +4623,9 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }) || null;
         }
 
-        function evaluateBatchItemState(item) {
-            if (!item || item.status === 'saved' || item.status === 'saving' || item.status === 'analyzing') return;
+        function evaluateBatchItemState(item, opts = {}) {
+            if (!item || item.status === 'saved' || item.status === 'saving') return;
+            if (!opts.force && item.status === 'analyzing') return;
             const cleanCode = String(item.detectedCode || '').trim();
             const matched = findExactMeterByCode(cleanCode);
             item.matchedMeterCode = matched ? matched.code : null;
@@ -4648,19 +4649,20 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
             const curr = Number(item.reading);
             const prev = Number(matched.prevReading) || 0;
+            const hasPrevBaseline = prev > 0;
             const units = calculateUnitsUsedForMeter(prev, curr, 'ปกติ');
             const alreadyRec = isMeterRecorded(matched);
 
             if (alreadyRec) {
                 item.status = 'warning';
                 item.warningReason = `มิเตอร์นี้จดแล้ว (${matched.currReading ?? matched.fieldStatus})`;
-            } else if (curr < prev) {
+            } else if (hasPrevBaseline && curr < prev) {
                 item.status = 'warning';
                 item.warningReason = `เลขปัจจุบัน (${curr}) < เดือนก่อน (${prev})`;
-            } else if (units === 0) {
+            } else if (hasPrevBaseline && units === 0) {
                 item.status = 'warning';
                 item.warningReason = 'หน่วยน้ำที่ใช้ = 0 หน่วย';
-            } else if (units > 50 || (prev > 10 && units > prev * 3)) {
+            } else if (hasPrevBaseline && (units > 50 || (prev > 10 && units > prev * 3))) {
                 item.status = 'warning';
                 item.warningReason = `หน่วยน้ำพุ่งสูง (+${units} หน่วย)`;
             } else if (item.halfTurned) {
@@ -4802,7 +4804,9 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
                 const prevVal = matched ? (Number(matched.prevReading) || 0) : null;
                 const hasRead = item.reading !== '' && item.reading !== null && item.reading !== undefined && !isNaN(Number(item.reading));
                 const readingLine = matched && hasRead
-                    ? `ก่อน ${prevVal} → <b>${item.reading}</b> (${calculateUnitsUsedForMeter(prevVal, Number(item.reading), 'ปกติ')} หน่วย)`
+                    ? (prevVal > 0
+                        ? `ก่อน ${prevVal} → <b>${item.reading}</b> (${calculateUnitsUsedForMeter(prevVal, Number(item.reading), 'ปกติ')} หน่วย)`
+                        : `หน่วยปัจจุบัน: <b>${item.reading4Str || item.reading}</b> (${item.reading})`)
                     : (hasRead ? `AI อ่านหน่วย: <b>${item.reading4Str || item.reading}</b>` : escapeHtml(item.fileName || `รูปที่ ${seqIdx}`));
                 const titleLine = matched
                     ? `${escapeHtml(matched.code)} • ${escapeHtml(matched.owner)}`
@@ -5675,7 +5679,7 @@ ${imageContextNote}
                     activeItem.condition = parsed.condition || 'ปกติ';
                     activeItem.aiModel = modelBadgeText;
                     activeItem.errorMsg = '';
-                    evaluateBatchItemState(activeItem);
+                    evaluateBatchItemState(activeItem, { force: true });
                     renderBatchPhotoQueue();
                 }
 
@@ -5757,7 +5761,7 @@ ${imageContextNote}
                         item.condition = res.parsed.condition || 'ปกติ';
                         item.aiModel = `${res.model} • ${res.hasDual ? '⚡ 1-Call เต็ม+ครอป' : '⚡ 1-Call'} • ${aiThinkingLevel}`;
                         item.errorMsg = '';
-                        evaluateBatchItemState(item);
+                        evaluateBatchItemState(item, { force: true });
                         if (item.status === 'ready') readyCount++;
 
                         if (activeBatchItemId === item.id) {
