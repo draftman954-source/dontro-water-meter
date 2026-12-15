@@ -485,10 +485,11 @@
                         <i data-lucide="camera" class="w-5 h-5"></i> ถ่ายภาพมิเตอร์
                     </button>
 
-                    <input type="file" id="input-photo-upload" accept="image/*" class="hidden">
+                    <input type="file" id="input-photo-upload" accept="image/*" multiple class="hidden">
                     <button type="button" id="btn-open-gallery"
-                        class="py-3.5 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition">
-                        <i data-lucide="image" class="w-5 h-5 text-sky-600"></i> เลือกรูปจากเครื่อง
+                        class="py-3.5 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                        <i data-lucide="images" class="w-5 h-5 text-sky-600 shrink-0"></i>
+                        <span class="truncate">เลือกรูป (หลายรูป)</span>
                     </button>
                 </div>
 
@@ -517,6 +518,78 @@
                             <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> ปักหมุด
                         </button>
                     </div>
+                </div>
+
+                <!-- ==================== BATCH MULTI-PHOTO QUEUE PANEL ==================== -->
+                <div id="batch-upload-panel" class="hidden rounded-2xl p-3.5 bg-gradient-to-br from-indigo-50/90 to-sky-50/90 border-2 border-sky-200 space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div class="w-7 h-7 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                                <i data-lucide="layers" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-display font-bold text-slate-800 text-xs sm:text-sm leading-tight flex items-center gap-1.5">
+                                    <span>คิวรูปภาพหลายรูป</span>
+                                    <span id="batch-total-pill" class="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold">0 รูป</span>
+                                </h3>
+                                <p id="batch-summary-subtext" class="text-[10px] text-slate-600 truncate">แตะรูปเพื่อตรวจทีละหลัง หรือกดให้ AI อ่านทั้งหมด</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" id="btn-batch-add-more"
+                                class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 font-display font-semibold text-[11px] flex items-center gap-1 active:scale-95 transition">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มรูป
+                            </button>
+                            <button type="button" id="btn-batch-clear-all"
+                                class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-display font-semibold text-[11px] active:scale-95 transition">
+                                ล้างคิว
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Batch Status Counters -->
+                    <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                        <button type="button" data-batch-filter="all" class="batch-filter-btn rounded-xl py-1.5 px-1 bg-sky-600 text-white font-display font-bold transition">
+                            ทั้งหมด (<span id="batch-stat-all">0</span>)
+                        </button>
+                        <button type="button" data-batch-filter="ready" class="batch-filter-btn rounded-xl py-1.5 px-1 bg-white text-emerald-700 border border-emerald-200 font-display font-semibold transition">
+                            พร้อม (<span id="batch-stat-ready">0</span>)
+                        </button>
+                        <button type="button" data-batch-filter="attention" class="batch-filter-btn rounded-xl py-1.5 px-1 bg-white text-amber-700 border border-amber-200 font-display font-semibold transition">
+                            ต้องตรวจ (<span id="batch-stat-attention">0</span>)
+                        </button>
+                        <button type="button" data-batch-filter="saved" class="batch-filter-btn rounded-xl py-1.5 px-1 bg-white text-slate-600 border border-slate-200 font-display font-semibold transition">
+                            แล้ว (<span id="batch-stat-saved">0</span>)
+                        </button>
+                    </div>
+
+                    <!-- Progress Bar (shown during Batch AI / Batch Save) -->
+                    <div id="batch-progress-wrap" class="hidden space-y-1">
+                        <div class="flex items-center justify-between text-[11px] font-semibold text-sky-900">
+                            <span id="batch-progress-text">กำลังประมวลผล...</span>
+                            <span id="batch-progress-pct" class="font-mono">0%</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-white/90 overflow-hidden border border-sky-200">
+                            <div id="batch-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Batch Action Buttons -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="btn-batch-analyze-all"
+                            class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition">
+                            <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+                            <span id="btn-batch-analyze-all-label">AI อ่านทั้งหมด</span>
+                        </button>
+                        <button type="button" id="btn-batch-save-ready"
+                            class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-50">
+                            <i data-lucide="save-all" class="w-4 h-4 shrink-0"></i>
+                            <span id="btn-batch-save-ready-label">บันทึกที่พร้อม (0)</span>
+                        </button>
+                    </div>
+
+                    <!-- Scrollable Batch Items List -->
+                    <div id="batch-photo-list" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5"></div>
                 </div>
 
                 <!-- Photo Preview with Zoom & Loupe -->
@@ -2558,6 +2631,14 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
         let isEditingSavedMeter = false;
         let isSavingReading = false;
         let lastUnmatchedMeterCode = '';
+        let batchPhotoQueue = [];
+        let activeBatchItemId = null;
+        let batchFilterMode = 'all'; // 'all' | 'ready' | 'attention' | 'saved'
+        let isBatchAnalyzing = false;
+        let batchAiCancelRequested = false;
+        let isBatchSaving = false;
+        let batchSaveCancelRequested = false;
+        let batchItemSeq = 1;
         let currentPhotoBase64 = '';
         let currentPhotoAiBase64 = '';
         let currentPhotoDataUrl = '';
@@ -3422,6 +3503,10 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             isEditingSavedMeter = false;
             isSavingReading = false;
             updateUnmatchedMeterCtaUI('');
+            batchPhotoQueue = [];
+            activeBatchItemId = null;
+            updateBatchProgressUI(false);
+            renderBatchPhotoQueue();
             localStorage.removeItem(STORAGE_KEYS.STAFF_SESSION_PIN);
             if (clearLocalMeters) {
                 metersData = [];
@@ -3831,6 +3916,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
          if (aiCodeEdit && currentPhotoDataUrl) {
              aiCodeEdit.value = found.code;
          }
+         syncActiveBatchItemFromEditor();
      };
 
         window.jumpToScanMeter = function (code) {
@@ -4025,6 +4111,7 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
 
             document.getElementById('modal-quick-add-new-meter')?.classList.add('hidden');
             selectMeterForScan(newMeter, { preserveAiReading: currRaw !== '' });
+            syncActiveBatchItemFromEditor();
             refreshAllViews();
 
             if (saveImmediately) {
@@ -4293,8 +4380,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             }
         }
 
-        function buildResizedFullImageForAi(maxDim = 1024, quality = 0.88) {
-            const srcImg = currentOriginalPhotoImg || document.getElementById('photo-preview-img');
+        function buildResizedFullImageForAi(maxDim = 1024, quality = 0.88, customSrcImg = null) {
+            const srcImg = customSrcImg || currentOriginalPhotoImg || document.getElementById('photo-preview-img');
             if (!srcImg) return { base64: currentPhotoAiBase64, w: 0, h: 0 };
             const origW = srcImg.naturalWidth || srcImg.width || 0;
             const origH = srcImg.naturalHeight || srcImg.height || 0;
@@ -4384,8 +4471,8 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             return ((snapped % 360) + 360) % 360;
         }
 
-        function cropAndRotateDialFromOriginal(box2d, rotationDeg = 0, padCfg = { x: 0.24, y: 0.40, min: 24 }) {
-            const srcImg = currentOriginalPhotoImg || document.getElementById('photo-preview-img');
+        function cropAndRotateDialFromOriginal(box2d, rotationDeg = 0, padCfg = { x: 0.24, y: 0.40, min: 24 }, customSrcImg = null) {
+            const srcImg = customSrcImg || currentOriginalPhotoImg || document.getElementById('photo-preview-img');
             if (!srcImg) return null;
             const origW = srcImg.naturalWidth || srcImg.width || 0;
             const origH = srcImg.naturalHeight || srcImg.height || 0;
@@ -4473,8 +4560,468 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             };
         }
 
+        function createLightThumbnailFromFile(file, maxDim = 150) {
+            return new Promise((resolve) => {
+                const objUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.naturalWidth || img.width || maxDim;
+                    let h = img.naturalHeight || img.height || maxDim;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.max(1, Math.round((h * maxDim) / w)); w = maxDim; }
+                        else { w = Math.max(1, Math.round((w * maxDim) / h)); h = maxDim; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+                    try { URL.revokeObjectURL(objUrl); } catch (_) {}
+                    resolve(dataUrl);
+                };
+                img.onerror = () => {
+                    try { URL.revokeObjectURL(objUrl); } catch (_) {}
+                    resolve('');
+                };
+                img.src = objUrl;
+            });
+        }
+
+        function findExactMeterByCode(rawCode) {
+            const clean = String(rawCode || '').trim();
+            if (!clean) return null;
+            const digitsOnly = clean.replace(/\D/g, '');
+            const normalized = (digitsOnly || clean).replace(/^0+/, '') || '0';
+            return metersData.find(m => {
+                const mc = String(m.code || '').trim();
+                const mcDigits = mc.replace(/\D/g, '');
+                const mcNorm = (mcDigits || mc).replace(/^0+/, '') || '0';
+                return mc === clean
+                    || (digitsOnly && mcDigits === digitsOnly)
+                    || (normalized && mcNorm === normalized);
+            }) || null;
+        }
+
+        function evaluateBatchItemState(item) {
+            if (!item || item.status === 'saved' || item.status === 'saving' || item.status === 'analyzing') return;
+            const cleanCode = String(item.detectedCode || '').trim();
+            const matched = findExactMeterByCode(cleanCode);
+            item.matchedMeterCode = matched ? matched.code : null;
+            item.warningReason = '';
+
+            if (!cleanCode) {
+                item.status = item.hasAiRun ? 'unmatched' : 'pending';
+                item.warningReason = item.hasAiRun ? 'ไม่พบรหัสมิเตอร์ในภาพ' : '';
+                return;
+            }
+            if (!matched) {
+                item.status = 'unmatched';
+                item.warningReason = `ไม่พบรหัส ${cleanCode} ในฐานข้อมูล`;
+                return;
+            }
+            const hasReading = item.reading !== '' && item.reading !== null && item.reading !== undefined && !isNaN(Number(item.reading));
+            if (!hasReading) {
+                item.status = 'warning';
+                item.warningReason = 'อ่านเลขหน่วยน้ำไม่ชัดเจน';
+                return;
+            }
+            const curr = Number(item.reading);
+            const prev = Number(matched.prevReading) || 0;
+            const units = calculateUnitsUsedForMeter(prev, curr, 'ปกติ');
+            const alreadyRec = isMeterRecorded(matched);
+
+            if (alreadyRec) {
+                item.status = 'warning';
+                item.warningReason = `มิเตอร์นี้จดแล้ว (${matched.currReading ?? matched.fieldStatus})`;
+            } else if (curr < prev) {
+                item.status = 'warning';
+                item.warningReason = `เลขปัจจุบัน (${curr}) < เดือนก่อน (${prev})`;
+            } else if (units === 0) {
+                item.status = 'warning';
+                item.warningReason = 'หน่วยน้ำที่ใช้ = 0 หน่วย';
+            } else if (units > 50 || (prev > 10 && units > prev * 3)) {
+                item.status = 'warning';
+                item.warningReason = `หน่วยน้ำพุ่งสูง (+${units} หน่วย)`;
+            } else if (item.halfTurned) {
+                item.status = 'warning';
+                item.warningReason = 'ลูกกลิ้งหมุนครึ่งช่อง (ควรตรวจ)';
+            } else {
+                item.status = 'ready';
+                item.warningReason = '';
+            }
+        }
+
+        function updateBatchProgressUI(visible, text = '', current = 0, total = 0) {
+            const wrap = document.getElementById('batch-progress-wrap');
+            const txtEl = document.getElementById('batch-progress-text');
+            const pctEl = document.getElementById('batch-progress-pct');
+            const barEl = document.getElementById('batch-progress-bar');
+            if (!wrap) return;
+            wrap.classList.toggle('hidden', !visible);
+            if (!visible) return;
+            const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+            if (txtEl) txtEl.textContent = text;
+            if (pctEl) pctEl.textContent = `${pct}%`;
+            if (barEl) barEl.style.width = `${pct}%`;
+        }
+
+        function renderBatchPhotoQueue() {
+            const panel = document.getElementById('batch-upload-panel');
+            const listEl = document.getElementById('batch-photo-list');
+            if (!panel || !listEl) return;
+
+            if (!batchPhotoQueue || batchPhotoQueue.length === 0) {
+                panel.classList.add('hidden');
+                activeBatchItemId = null;
+                return;
+            }
+            panel.classList.remove('hidden');
+
+            // Re-evaluate non-saved items against current metersData (e.g., after adding new meter)
+            batchPhotoQueue.forEach(item => {
+                if (item.hasAiRun && ['ready', 'warning', 'unmatched'].includes(item.status)) {
+                    evaluateBatchItemState(item);
+                }
+            });
+
+            const total = batchPhotoQueue.length;
+            const readyCount = batchPhotoQueue.filter(i => i.status === 'ready').length;
+            const attentionCount = batchPhotoQueue.filter(i => ['warning', 'unmatched', 'error'].includes(i.status)).length;
+            const savedCount = batchPhotoQueue.filter(i => i.status === 'saved').length;
+            const pendingCount = batchPhotoQueue.filter(i => i.status === 'pending' || i.status === 'error').length;
+
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('batch-total-pill', `${total} รูป`);
+            setTxt('batch-stat-all', String(total));
+            setTxt('batch-stat-ready', String(readyCount));
+            setTxt('batch-stat-attention', String(attentionCount));
+            setTxt('batch-stat-saved', String(savedCount));
+
+            const subEl = document.getElementById('batch-summary-subtext');
+            if (subEl) {
+                if (savedCount === total) {
+                    subEl.textContent = `บันทึกครบทั้งหมด ${total} รูปแล้ว`;
+                } else {
+                    subEl.textContent = `รอ AI ${pendingCount} • พร้อมบันทึก ${readyCount} • ต้องตรวจ ${attentionCount} • แล้ว ${savedCount}`;
+                }
+            }
+
+            // Update filter button styles
+            document.querySelectorAll('.batch-filter-btn').forEach(btn => {
+                const active = btn.dataset.batchFilter === batchFilterMode;
+                btn.classList.toggle('bg-sky-600', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('font-bold', active);
+                btn.classList.toggle('bg-white', !active);
+                if (!active) {
+                    const f = btn.dataset.batchFilter;
+                    btn.classList.toggle('text-emerald-700', f === 'ready');
+                    btn.classList.toggle('text-amber-700', f === 'attention');
+                    btn.classList.toggle('text-slate-600', f === 'saved' || f === 'all');
+                }
+            });
+
+            // Update batch buttons
+            const btnAiAll = document.getElementById('btn-batch-analyze-all');
+            const lblAiAll = document.getElementById('btn-batch-analyze-all-label');
+            if (btnAiAll && lblAiAll) {
+                if (isBatchAnalyzing) {
+                    btnAiAll.className = 'py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-display font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition';
+                    lblAiAll.textContent = 'หยุดอ่านชั่วคราว';
+                    btnAiAll.disabled = false;
+                } else {
+                    btnAiAll.className = 'py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-50';
+                    lblAiAll.textContent = pendingCount > 0 ? `AI อ่านทั้งหมด (${pendingCount})` : 'AI อ่านครบแล้ว';
+                    btnAiAll.disabled = pendingCount === 0 || isBatchSaving;
+                }
+            }
+
+            const btnSaveReady = document.getElementById('btn-batch-save-ready');
+            const lblSaveReady = document.getElementById('btn-batch-save-ready-label');
+            if (btnSaveReady && lblSaveReady) {
+                if (isBatchSaving) {
+                    btnSaveReady.className = 'py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-display font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition';
+                    lblSaveReady.textContent = 'หยุดบันทึกชั่วคราว';
+                    btnSaveReady.disabled = false;
+                } else {
+                    btnSaveReady.className = 'py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-50';
+                    lblSaveReady.textContent = `บันทึกที่พร้อม (${readyCount})`;
+                    btnSaveReady.disabled = readyCount === 0 || isBatchAnalyzing;
+                }
+            }
+
+            const filtered = batchPhotoQueue.filter(item => {
+                if (batchFilterMode === 'ready') return item.status === 'ready';
+                if (batchFilterMode === 'attention') return ['warning', 'unmatched', 'error'].includes(item.status);
+                if (batchFilterMode === 'saved') return item.status === 'saved';
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="p-3 text-center text-[11px] text-slate-500 bg-white/80 rounded-xl border border-slate-200">ไม่มีรายการในตัวกรองนี้</div>`;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            const statusBadgeMap = {
+                pending: '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">รอ AI อ่าน</span>',
+                analyzing: '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[10px] font-bold animate-pulse">กำลังอ่าน...</span>',
+                ready: '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">พร้อมบันทึก</span>',
+                warning: '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">ควรตรวจสอบ</span>',
+                unmatched: '<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">ไม่พบรหัส</span>',
+                saving: '<span class="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold animate-pulse">กำลังบันทึก...</span>',
+                saved: '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">บันทึกแล้ว ✓</span>',
+                error: '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">อ่านไม่ได้</span>'
+            };
+
+            listEl.innerHTML = filtered.map((item) => {
+                const seqIdx = batchPhotoQueue.findIndex(x => x.id === item.id) + 1;
+                const isActive = item.id === activeBatchItemId;
+                const matched = item.matchedMeterCode ? findExactMeterByCode(item.matchedMeterCode) : null;
+                const prevVal = matched ? (Number(matched.prevReading) || 0) : null;
+                const hasRead = item.reading !== '' && item.reading !== null && item.reading !== undefined && !isNaN(Number(item.reading));
+                const readingLine = matched && hasRead
+                    ? `ก่อน ${prevVal} → <b>${item.reading}</b> (${calculateUnitsUsedForMeter(prevVal, Number(item.reading), 'ปกติ')} หน่วย)`
+                    : (hasRead ? `AI อ่านหน่วย: <b>${item.reading4Str || item.reading}</b>` : escapeHtml(item.fileName || `รูปที่ ${seqIdx}`));
+                const titleLine = matched
+                    ? `${escapeHtml(matched.code)} • ${escapeHtml(matched.owner)}`
+                    : (item.detectedCode ? `รหัส ${escapeHtml(item.detectedCode)} (ไม่พบในฐาน)` : `รูปที่ ${seqIdx} • ${escapeHtml(item.fileName || '')}`);
+
+                const rowBorder = isActive
+                    ? 'border-2 border-sky-500 bg-white shadow-md ring-2 ring-sky-200/70'
+                    : (item.status === 'saved'
+                        ? 'border border-emerald-200 bg-emerald-50/50 opacity-80'
+                        : (item.status === 'unmatched'
+                            ? 'border border-purple-200 bg-purple-50/60 hover:bg-purple-50'
+                            : (item.status === 'warning'
+                                ? 'border border-amber-300 bg-amber-50/60 hover:bg-amber-50'
+                                : 'border border-slate-200 bg-white/95 hover:bg-sky-50/60')));
+
+                return `
+                <div class="rounded-xl p-2 flex items-center gap-2.5 transition cursor-pointer ${rowBorder}"
+                    onclick="window.selectBatchPhotoItem('${escapeHtml(item.id)}')">
+                    <div class="relative w-12 h-12 rounded-lg bg-slate-900 overflow-hidden shrink-0 border border-slate-200">
+                        ${item.thumbUrl ? `<img src="${item.thumbUrl}" alt="" class="w-full h-full object-cover">` : ''}
+                        <span class="absolute top-0.5 left-0.5 px-1 rounded bg-slate-900/80 text-white font-mono text-[9px] font-bold">#${seqIdx}</span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-display font-bold text-slate-800 text-xs truncate max-w-[165px] sm:max-w-[260px]">${titleLine}</span>
+                            ${statusBadgeMap[item.status] || statusBadgeMap.pending}
+                        </div>
+                        <p class="text-[11px] text-slate-600 truncate mt-0.5">${readingLine}</p>
+                        ${item.warningReason ? `<p class="text-[10px] ${item.status === 'unmatched' ? 'text-purple-700' : 'text-amber-700'} font-semibold truncate">⚠ ${escapeHtml(item.warningReason)}</p>` : ''}
+                        ${item.errorMsg ? `<p class="text-[10px] text-rose-600 truncate">${escapeHtml(item.errorMsg)}</p>` : ''}
+                    </div>
+                    <button type="button" title="ลบออกจากคิว"
+                        onclick="event.stopPropagation(); window.removeBatchPhotoItem('${escapeHtml(item.id)}')"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>`;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function syncActiveBatchItemFromEditor() {
+            if (!activeBatchItemId) return;
+            const item = batchPhotoQueue.find(x => x.id === activeBatchItemId);
+            if (!item || item.status === 'saved') return;
+            const aiCodeVal = (document.getElementById('input-ai-code-edit')?.value || '').trim();
+            const currVal = (document.getElementById('input-current-reading')?.value ?? '').trim();
+            if (selectedMeter) {
+                item.detectedCode = selectedMeter.code;
+                item.matchedMeterCode = selectedMeter.code;
+            } else if (aiCodeVal) {
+                item.detectedCode = aiCodeVal;
+            }
+            if (currVal !== '' && !isNaN(Number(currVal))) {
+                item.reading = Number(currVal);
+                item.reading4Str = String(Math.floor(Number(currVal))).padStart(4, '0');
+            }
+            item.hasAiRun = true;
+            evaluateBatchItemState(item);
+            renderBatchPhotoQueue();
+        }
+
+        async function loadBatchItemIntoEditor(itemId, opts = {}) {
+            const item = batchPhotoQueue.find(x => x.id === itemId);
+            if (!item) return;
+            activeBatchItemId = item.id;
+            currentPhotoSource = 'gallery';
+            capturedPhotoGps = null;
+            updateScanGpsStatusUI('idle', null, `โหมดคิวหลายรูป (#${batchPhotoQueue.indexOf(item) + 1}/${batchPhotoQueue.length}) — ${item.fileName}`);
+            renderBatchPhotoQueue();
+
+            try {
+                releaseOriginalPhotoMemory();
+                const res = await resizeImageFile(item.file, 1600, 0.90);
+                currentPhotoDataUrl = res.dataUrl;
+                currentPhotoBase64 = res.base64;
+                currentPhotoAiBase64 = res.base64;
+                currentOriginalPhotoImg = res.originalImg;
+                currentOriginalPhotoObjectUrl = res.objectUrl;
+
+                const imgEl = document.getElementById('photo-preview-img');
+                if (imgEl) imgEl.src = currentPhotoDataUrl;
+                document.getElementById('photo-preview-wrapper')?.classList.remove('hidden');
+                resetPreviewTransform();
+
+                if (item.hasAiRun) {
+                    applyCachedBatchItemAiToEditor(item);
+                } else if (opts.autoAnalyze && geminiApiKey) {
+                    await analyzePhotoWithGemini();
+                } else {
+                    document.getElementById('ai-result-card')?.classList.add('hidden');
+                    document.getElementById('ai-slots-preview')?.classList.add('hidden');
+                }
+            } catch (err) {
+                showToast('ไม่สามารถเปิดรูปในคิวได้: ' + err.message, 'error');
+            }
+        }
+
+        function applyCachedBatchItemAiToEditor(item) {
+            lastAiResult = {
+                meter_code: item.detectedCode || '',
+                reading: item.reading,
+                reading_4digits: item.reading4Str || '',
+                half_turned: Boolean(item.halfTurned),
+                condition: item.condition || 'ปกติ',
+                notes: item.aiNotes || ''
+            };
+
+            document.getElementById('ai-result-card')?.classList.remove('hidden');
+            clearAiZoomCropPreviews();
+            const modelBadge = document.getElementById('ai-model-badge');
+            if (modelBadge) {
+                modelBadge.textContent = item.aiModel || `AI • ${aiThinkingLevel}`;
+            }
+
+            const aiCodeEdit = document.getElementById('input-ai-code-edit');
+            const aiReadEdit = document.getElementById('input-ai-reading-edit');
+            const currInput = document.getElementById('input-current-reading');
+            const notesEl = document.getElementById('ai-result-notes');
+
+            if (aiCodeEdit) aiCodeEdit.value = item.detectedCode || '';
+            if (aiReadEdit) aiReadEdit.value = item.reading ?? '';
+            if (currInput) currInput.value = item.reading ?? '';
+            renderAiSlotsPreview(item.reading4Str || '', Boolean(item.halfTurned));
+            if (notesEl) notesEl.textContent = item.aiNotes || '';
+
+            if (item.detectedCode) {
+                handleAiCodeManualInput(item.detectedCode, { showSuggestions: false });
+            } else {
+                clearSelectedMeterMismatch('');
+            }
+            recalculateScanBill();
+        }
+
+        window.selectBatchPhotoItem = function (itemId) {
+            if (isBatchAnalyzing || isBatchSaving) {
+                showToast('กรุณารอสักครู่หรือกดหยุดการทำงานแบบกลุ่มก่อนสลับรูป', 'info');
+                return;
+            }
+            loadBatchItemIntoEditor(itemId, { autoAnalyze: false });
+        };
+
+        window.removeBatchPhotoItem = function (itemId) {
+            if (isBatchAnalyzing || isBatchSaving) return;
+            const idx = batchPhotoQueue.findIndex(x => x.id === itemId);
+            if (idx < 0) return;
+            batchPhotoQueue.splice(idx, 1);
+            if (activeBatchItemId === itemId) {
+                activeBatchItemId = null;
+                clearCapturedPhotoState();
+                if (batchPhotoQueue.length > 0) {
+                    const nextItem = batchPhotoQueue[Math.min(idx, batchPhotoQueue.length - 1)];
+                    loadBatchItemIntoEditor(nextItem.id, { autoAnalyze: false });
+                }
+            }
+            renderBatchPhotoQueue();
+        };
+
+        function clearAllBatchPhotoQueue() {
+            if (isBatchAnalyzing || isBatchSaving) {
+                batchAiCancelRequested = true;
+                batchSaveCancelRequested = true;
+            }
+            batchPhotoQueue = [];
+            activeBatchItemId = null;
+            batchFilterMode = 'all';
+            updateBatchProgressUI(false);
+            renderBatchPhotoQueue();
+            clearCapturedPhotoState();
+            showToast('ล้างคิวรูปภาพเรียบร้อย', 'info');
+        }
+
+        function advanceToNextUnsavedBatchItem(justSavedId = null) {
+            if (!batchPhotoQueue || batchPhotoQueue.length === 0) return false;
+            const priorityOrder = ['pending', 'ready', 'warning', 'unmatched', 'error'];
+            let nextItem = null;
+            for (const st of priorityOrder) {
+                nextItem = batchPhotoQueue.find(x => x.id !== justSavedId && x.status === st);
+                if (nextItem) break;
+            }
+            if (nextItem) {
+                loadBatchItemIntoEditor(nextItem.id, { autoAnalyze: nextItem.status === 'pending' });
+                return true;
+            }
+            activeBatchItemId = null;
+            renderBatchPhotoQueue();
+            showToast(`บันทึกครบทุกรูปในคิวแล้ว (${batchPhotoQueue.length}/${batchPhotoQueue.length} รูป)!`, 'success');
+            return false;
+        }
+
+        async function handleSelectedPhotoFiles(fileList, source = 'gallery') {
+            const files = Array.from(fileList || []).filter(f => f && (!f.type || f.type.startsWith('image/')));
+            if (files.length === 0) return;
+
+            // กรณีเลือกเพียง 1 รูป และไม่มีคิวเดิมเปิดค้างไว้ -> ใช้โหมดรูปเดี่ยวเหมือนเดิม
+            if (files.length === 1 && batchPhotoQueue.length === 0) {
+                await handleSelectedPhotoFile(files[0], source);
+                return;
+            }
+
+            // โหมดหลายรูป: เพิ่มเข้าคิวพร้อมสร้างภาพย่อประหยัดแรม
+            showToast(`กำลังเพิ่ม ${files.length} รูปเข้าคิว...`, 'info');
+            const addedItems = [];
+            for (const file of files) {
+                const thumbUrl = await createLightThumbnailFromFile(file, 140);
+                const item = {
+                    id: `bp_${Date.now()}_${batchItemSeq++}`,
+                    file,
+                    fileName: file.name || `photo_${batchItemSeq}.jpg`,
+                    thumbUrl,
+                    status: 'pending',
+                    hasAiRun: false,
+                    detectedCode: '',
+                    matchedMeterCode: null,
+                    reading: '',
+                    reading4Str: '',
+                    halfTurned: false,
+                    aiNotes: '',
+                    condition: 'ปกติ',
+                    aiModel: '',
+                    warningReason: '',
+                    errorMsg: ''
+                };
+                batchPhotoQueue.push(item);
+                addedItems.push(item);
+            }
+
+            renderBatchPhotoQueue();
+            showToast(`เพิ่ม ${addedItems.length} รูปเข้าคิวแล้ว กด "AI อ่านทั้งหมด" หรือแตะทีละรูปได้เลย`, 'success');
+
+            if (!activeBatchItemId && addedItems.length > 0) {
+                await loadBatchItemIntoEditor(addedItems[0].id, { autoAnalyze: false });
+            }
+        }
+
         async function handleSelectedPhotoFile(file, source = 'camera') {
             if (!file) return;
+            activeBatchItemId = null;
             if (selectedMeter && isMeterRecorded(selectedMeter)) {
                 isEditingSavedMeter = true;
                 updateConfirmButtonsUI();
@@ -4941,38 +5488,17 @@ function upsertGpsLocation_(ss, payload, forceOverwrite) {
             return { model, parsed: parseGeminiJsonPayload(data) };
         }
 
-        async function analyzePhotoWithGemini() {
-            if (!currentPhotoAiBase64) {
-                showToast('กรุณาถ่ายภาพหรือเลือกรูปมิเตอร์ก่อน', 'warning');
-                return;
-            }
-            if (!geminiApiKey) {
-                showToast('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีต', 'warning');
-                return;
-            }
-
-            const overlay = document.getElementById('ai-loading-overlay');
-            overlay?.classList.remove('hidden');
-            clearAiZoomCropPreviews();
-
+        async function runSingleCallGeminiMeterAnalysis(srcImg, fallbackBase64) {
             const useDualCenterCrop = aiAutoZoomMode !== 'SINGLE';
             let centerCrop = null;
-            let fullImgForAi = { base64: currentPhotoAiBase64 };
+            let fullImgForAi = { base64: fallbackBase64 };
 
             if (useDualCenterCrop) {
-                // เตรียมภาพที่ 1 (ภาพเต็ม 1024px) + ภาพที่ 2 (ครอปกลางกว้าง 74% จากไฟล์ต้นฉบับเต็มความละเอียด + เร่งคมชัด เพื่อไม่ให้ตัดหลักหน่วยหรือฝาปิดขาด)
-                fullImgForAi = buildResizedFullImageForAi(1024, 0.88);
-                centerCrop = cropAndRotateDialFromOriginal([130, 130, 870, 870], 0, { x: 0, y: 0, min: 0, enhance: true });
+                fullImgForAi = buildResizedFullImageForAi(1024, 0.88, srcImg);
+                centerCrop = cropAndRotateDialFromOriginal([130, 130, 870, 870], 0, { x: 0, y: 0, min: 0, enhance: true }, srcImg);
             }
 
             const hasDual = Boolean(useDualCenterCrop && centerCrop && centerCrop.base64);
-            setAiLoadingMessage(
-                'Gemini AI กำลังอ่านรหัสและหน่วยน้ำ (1 รอบ)...',
-                hasDual
-                    ? `ส่งภาพเต็ม + ครอปกลางกว้าง 74% เร่งคมชัด (${centerCrop.cropW}×${centerCrop.cropH}px) ใน 1 คำขอ`
-                    : 'ส่งภาพเต็ม 1 ภาพในคำขอเดียว'
-            );
-
             const imageContextNote = hasDual
                 ? `คุณได้รับภาพ 2 ภาพของมิเตอร์ตัวเดียวกันในคำขอเดียว:
 - ภาพที่ 1 (ภาพเต็ม): ใช้ดูภาพรวม ทิศทางคำว่า "SANWA" / "m³" และอ่าน "รหัสมิเตอร์ปากกาเคมี" ที่เขียนบนฝาปิดด้านใน (lid_code) และบนกระจกหน้าปัด (glass_code)
@@ -5003,40 +5529,88 @@ ${imageContextNote}
                 reqParts.push({ inline_data: { mime_type: 'image/jpeg', data: centerCrop.base64 } });
             }
 
-            try {
-                // ===== SINGLE API CALL (1 โควตา / หลัง) =====
-                const { model, data } = await callGeminiApiWithFallback({
-                    contents: [{ parts: reqParts }],
-                    generationConfig: {
-                        responseMimeType: 'application/json',
-                        responseSchema: {
-                            type: 'OBJECT',
-                            properties: {
-                                slot_1: { type: 'STRING' },
-                                slot_2: { type: 'STRING' },
-                                slot_3: { type: 'STRING' },
-                                slot_4: { type: 'STRING' },
-                                reading_4digits: { type: 'STRING' },
-                                reading: { type: 'INTEGER', nullable: true },
-                                half_turned: { type: 'BOOLEAN' },
-                                half_turned_detail: { type: 'STRING' },
-                                glass_code: { type: 'STRING' },
-                                lid_code: { type: 'STRING' },
-                                meter_code: { type: 'STRING' },
-                                condition: { type: 'STRING' },
-                                notes: { type: 'STRING' }
-                            },
-                            required: ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition', 'notes']
+            const { model, data } = await callGeminiApiWithFallback({
+                contents: [{ parts: reqParts }],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: {
+                            slot_1: { type: 'STRING' },
+                            slot_2: { type: 'STRING' },
+                            slot_3: { type: 'STRING' },
+                            slot_4: { type: 'STRING' },
+                            reading_4digits: { type: 'STRING' },
+                            reading: { type: 'INTEGER', nullable: true },
+                            half_turned: { type: 'BOOLEAN' },
+                            half_turned_detail: { type: 'STRING' },
+                            glass_code: { type: 'STRING' },
+                            lid_code: { type: 'STRING' },
+                            meter_code: { type: 'STRING' },
+                            condition: { type: 'STRING' },
+                            notes: { type: 'STRING' }
                         },
-                        thinkingConfig: {
-                            thinkingLevel: aiThinkingLevel
-                        }
+                        required: ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition', 'notes']
+                    },
+                    thinkingConfig: {
+                        thinkingLevel: aiThinkingLevel
                     }
-                });
+                }
+            });
 
-                const parsed = parseGeminiJsonPayload(data);
-                const info = extractReadingFromAiParsed(parsed);
-                const detectedCode = String(parsed.meter_code || parsed.lid_code || parsed.glass_code || '').replace(/\D/g, '').trim();
+            const parsed = parseGeminiJsonPayload(data);
+            const info = extractReadingFromAiParsed(parsed);
+            const detectedCode = String(parsed.meter_code || parsed.lid_code || parsed.glass_code || '').replace(/\D/g, '').trim();
+            const codeCompare = [
+                parsed.lid_code ? `ฝาปิด: ${parsed.lid_code}` : '',
+                parsed.glass_code ? `กระจก: ${parsed.glass_code}` : ''
+            ].filter(Boolean).join(' | ');
+            const halfInfo = parsed.half_turned_detail ? ` (${parsed.half_turned_detail})` : '';
+            const notesText = [
+                hasDual ? '⚡ ยิง 1 ครั้ง (ภาพเต็ม+ครอปกลางเร่งคม)' : '⚡ ยิง 1 ครั้ง (ภาพเต็มเดี่ยว)',
+                codeCompare ? `[${codeCompare}]` : '',
+                `สภาพ: ${parsed.condition || 'ปกติ'}${halfInfo}`,
+                parsed.notes || ''
+            ].filter(Boolean).join(' • ');
+
+            return { model, parsed, info, detectedCode, centerCrop, hasDual, notesText };
+        }
+
+        async function analyzePhotoWithGemini() {
+            if (!currentPhotoAiBase64) {
+                showToast('กรุณาถ่ายภาพหรือเลือกรูปมิเตอร์ก่อน', 'warning');
+                return;
+            }
+            if (!geminiApiKey) {
+                showToast('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีต', 'warning');
+                return;
+            }
+
+            const overlay = document.getElementById('ai-loading-overlay');
+            overlay?.classList.remove('hidden');
+            clearAiZoomCropPreviews();
+
+            const activeItem = activeBatchItemId ? batchPhotoQueue.find(x => x.id === activeBatchItemId) : null;
+            if (activeItem) {
+                activeItem.status = 'analyzing';
+                activeItem.errorMsg = '';
+                renderBatchPhotoQueue();
+            }
+
+            setAiLoadingMessage(
+                'Gemini AI กำลังอ่านรหัสและหน่วยน้ำ (1 รอบ)...',
+                aiAutoZoomMode !== 'SINGLE'
+                    ? 'ส่งภาพเต็ม + ครอปกลางกว้าง 74% เร่งคมชัดใน 1 คำขอ'
+                    : 'ส่งภาพเต็ม 1 ภาพในคำขอเดียว'
+            );
+
+            try {
+                const res = await runSingleCallGeminiMeterAnalysis(
+                    currentOriginalPhotoImg || document.getElementById('photo-preview-img'),
+                    currentPhotoAiBase64
+                );
+                const { model, parsed, info, detectedCode, centerCrop, hasDual, notesText } = res;
+                const modelBadgeText = `${model} • ${hasDual ? '⚡ 1-Call เต็ม+ครอป' : '⚡ 1-Call'} • ${aiThinkingLevel}`;
 
                 lastAiResult = {
                     ...parsed,
@@ -5057,9 +5631,7 @@ ${imageContextNote}
                 }
 
                 const modelBadge = document.getElementById('ai-model-badge');
-                if (modelBadge) {
-                    modelBadge.textContent = `${model} • ${hasDual ? '⚡ 1-Call เต็ม+ครอป' : '⚡ 1-Call'} • ${aiThinkingLevel}`;
-                }
+                if (modelBadge) modelBadge.textContent = modelBadgeText;
 
                 const aiCodeEdit = document.getElementById('input-ai-code-edit');
                 const aiReadEdit = document.getElementById('input-ai-reading-edit');
@@ -5071,20 +5643,20 @@ ${imageContextNote}
                 if (currInput && info.detectedReading !== '') currInput.value = info.detectedReading;
 
                 renderAiSlotsPreview(info.reading4Str, info.isHalfTurned);
+                if (notesEl) notesEl.textContent = notesText;
 
-                if (notesEl) {
-                    const codeCompare = [
-                        parsed.lid_code ? `ฝาปิด: ${parsed.lid_code}` : '',
-                        parsed.glass_code ? `กระจก: ${parsed.glass_code}` : ''
-                    ].filter(Boolean).join(' | ');
-                    const halfInfo = parsed.half_turned_detail ? ` (${parsed.half_turned_detail})` : '';
-                    const partsTxt = [
-                        hasDual ? '⚡ ยิง 1 ครั้ง (ภาพเต็ม+ครอปกลางเร่งคม)' : '⚡ ยิง 1 ครั้ง (ภาพเต็มเดี่ยว)',
-                        codeCompare ? `[${codeCompare}]` : '',
-                        `สภาพ: ${parsed.condition || 'ปกติ'}${halfInfo}`,
-                        parsed.notes || ''
-                    ].filter(Boolean);
-                    notesEl.textContent = partsTxt.join(' • ');
+                if (activeItem) {
+                    activeItem.hasAiRun = true;
+                    activeItem.detectedCode = detectedCode;
+                    activeItem.reading = info.detectedReading;
+                    activeItem.reading4Str = info.reading4Str;
+                    activeItem.halfTurned = info.isHalfTurned;
+                    activeItem.aiNotes = notesText;
+                    activeItem.condition = parsed.condition || 'ปกติ';
+                    activeItem.aiModel = modelBadgeText;
+                    activeItem.errorMsg = '';
+                    evaluateBatchItemState(activeItem);
+                    renderBatchPhotoQueue();
                 }
 
                 let codeMatched = true;
@@ -5094,7 +5666,7 @@ ${imageContextNote}
                 recalculateScanBill();
 
                 if (detectedCode && !codeMatched) {
-                    showToast(`อ่านหน่วยได้ ${info.reading4Str || '-'} แต่ไม่พบรหัส "${detectedCode}" ในฐานข้อมูล เลื่อนขึ้นด้านบนเพื่อเลือกบ้านหรือแก้รหัสเอง`, 'warning');
+                    showToast(`อ่านหน่วยได้ ${info.reading4Str || '-'} แต่ไม่พบรหัส "${detectedCode}" ในฐานข้อมูล เลื่อนขึ้นด้านบนเพื่อเลือกบ้านหรือกดเพิ่มมิเตอร์ใหม่`, 'warning');
                 } else {
                     showToast(
                         info.detectedReading !== ''
@@ -5104,9 +5676,253 @@ ${imageContextNote}
                     );
                 }
             } catch (err) {
+                if (activeItem) {
+                    activeItem.status = 'error';
+                    activeItem.errorMsg = err.message || 'AI อ่านไม่สำเร็จ';
+                    renderBatchPhotoQueue();
+                }
                 showToast('AI อ่านภาพไม่สำเร็จ: ' + err.message, 'error');
             } finally {
                 overlay?.classList.add('hidden');
+            }
+        }
+
+        async function runBatchAnalyzeAllPhotos() {
+            if (isBatchAnalyzing) {
+                batchAiCancelRequested = true;
+                showToast('กำลังหยุดการอ่านแบบกลุ่มหลังจบรูปปัจจุบัน...', 'info');
+                return;
+            }
+            if (!geminiApiKey) {
+                showToast('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีตก่อนใช้งาน AI', 'warning');
+                return;
+            }
+            const targets = batchPhotoQueue.filter(i => i.status === 'pending' || i.status === 'error');
+            if (targets.length === 0) {
+                showToast('AI อ่านครบทุกรูปในคิวแล้ว', 'info');
+                return;
+            }
+
+            isBatchAnalyzing = true;
+            batchAiCancelRequested = false;
+            renderBatchPhotoQueue();
+
+            let processed = 0;
+            let readyCount = 0;
+            let errorCount = 0;
+
+            try {
+                for (const item of targets) {
+                    if (batchAiCancelRequested) break;
+                    item.status = 'analyzing';
+                    item.errorMsg = '';
+                    renderBatchPhotoQueue();
+                    updateBatchProgressUI(
+                        true,
+                        `AI กำลังอ่านรูปที่ ${processed + 1}/${targets.length} (${item.fileName})...`,
+                        processed,
+                        targets.length
+                    );
+
+                    let resizedObj = null;
+                    try {
+                        resizedObj = await resizeImageFile(item.file, 1600, 0.90);
+                        const res = await runSingleCallGeminiMeterAnalysis(resizedObj.originalImg, resizedObj.base64);
+                        item.hasAiRun = true;
+                        item.detectedCode = res.detectedCode;
+                        item.reading = res.info.detectedReading;
+                        item.reading4Str = res.info.reading4Str;
+                        item.halfTurned = res.info.isHalfTurned;
+                        item.aiNotes = res.notesText;
+                        item.condition = res.parsed.condition || 'ปกติ';
+                        item.aiModel = `${res.model} • ${res.hasDual ? '⚡ 1-Call เต็ม+ครอป' : '⚡ 1-Call'} • ${aiThinkingLevel}`;
+                        item.errorMsg = '';
+                        evaluateBatchItemState(item);
+                        if (item.status === 'ready') readyCount++;
+
+                        if (activeBatchItemId === item.id) {
+                            applyCachedBatchItemAiToEditor(item);
+                        }
+                    } catch (err) {
+                        item.status = 'error';
+                        item.errorMsg = err.message || 'AI อ่านไม่สำเร็จ';
+                        errorCount++;
+                        if (err.message && err.message.includes('API Key ไม่ถูกต้อง')) {
+                            batchAiCancelRequested = true;
+                        }
+                    } finally {
+                        if (resizedObj && resizedObj.objectUrl) {
+                            try { URL.revokeObjectURL(resizedObj.objectUrl); } catch (_) {}
+                        }
+                    }
+
+                    processed++;
+                    renderBatchPhotoQueue();
+                    updateBatchProgressUI(true, `อ่านแล้ว ${processed}/${targets.length} รูป...`, processed, targets.length);
+
+                    // เว้นระยะเล็กน้อยเพื่อไม่ให้ชน Rate Limit ของ Gemini Free Tier
+                    if (processed < targets.length && !batchAiCancelRequested) {
+                        await new Promise(r => setTimeout(r, 950));
+                    }
+                }
+            } finally {
+                isBatchAnalyzing = false;
+                const wasCancelled = batchAiCancelRequested;
+                batchAiCancelRequested = false;
+                updateBatchProgressUI(false);
+                renderBatchPhotoQueue();
+
+                const msg = wasCancelled
+                    ? `หยุดการอ่านแล้ว (อ่านไป ${processed}/${targets.length} รูป • พร้อมบันทึก ${readyCount} รูป)`
+                    : `AI อ่านเสร็จ ${processed} รูป (พร้อมบันทึกทันที ${readyCount} รูป${errorCount > 0 ? ` • อ่านไม่สำเร็จ ${errorCount} รูป` : ''})`;
+                showToast(msg, errorCount > 0 ? 'warning' : 'success');
+            }
+        }
+
+        async function runBatchSaveReadyPhotos() {
+            if (isBatchSaving) {
+                batchSaveCancelRequested = true;
+                showToast('กำลังหยุดการบันทึกแบบกลุ่มหลังจบรูปปัจจุบัน...', 'info');
+                return;
+            }
+            if (!isStaffAuthenticated || !activeStaffPin) {
+                showStaffLockOverlay('กรุณาเข้าสู่ระบบเจ้าหน้าที่ก่อนบันทึกข้อมูล');
+                return;
+            }
+            const readyItems = batchPhotoQueue.filter(i => i.status === 'ready');
+            if (readyItems.length === 0) {
+                showToast('ยังไม่มีรายการที่สถานะ "พร้อมบันทึก" (รายการที่ต้องตรวจให้แตะดูทีละรูปแล้วกดยืนยัน)', 'warning');
+                return;
+            }
+
+            isBatchSaving = true;
+            batchSaveCancelRequested = false;
+            renderBatchPhotoQueue();
+
+            const billingLabel = getBillingLabel();
+            let doneCount = 0;
+            let savedOnline = 0;
+            let savedOffline = 0;
+
+            try {
+                for (const item of readyItems) {
+                    if (batchSaveCancelRequested) break;
+                    const meter = findExactMeterByCode(item.matchedMeterCode || item.detectedCode);
+                    if (!meter) {
+                        item.status = 'unmatched';
+                        continue;
+                    }
+                    item.status = 'saving';
+                    renderBatchPhotoQueue();
+                    updateBatchProgressUI(
+                        true,
+                        `กำลังบันทึกรหัสมิเตอร์ ${meter.code} (${doneCount + 1}/${readyItems.length})...`,
+                        doneCount,
+                        readyItems.length
+                    );
+
+                    let resizedObj = null;
+                    let photoBase64 = '';
+                    try {
+                        resizedObj = await resizeImageFile(item.file, 1600, 0.90);
+                        photoBase64 = resizedObj.base64;
+                    } catch (_) {
+                        photoBase64 = '';
+                    } finally {
+                        if (resizedObj && resizedObj.objectUrl) {
+                            try { URL.revokeObjectURL(resizedObj.objectUrl); } catch (_) {}
+                        }
+                    }
+
+                    const prevReading = Number(meter.prevReading) || 0;
+                    const currReading = Number(item.reading);
+                    const unitsUsed = calculateUnitsUsedForMeter(prevReading, currReading, 'ปกติ');
+                    const totalBill = (unitsUsed * waterRate) + serviceFee;
+
+                    meter.currReading = currReading;
+                    meter.billingPeriod = billingLabel;
+                    meter.fieldStatus = 'ปกติ';
+                    meter.fieldNote = '';
+                    const idx = metersData.findIndex(m => m.code === meter.code);
+                    if (idx >= 0) metersData[idx] = { ...meter };
+                    saveMetersLocal();
+
+                    const payload = {
+                        action: 'save_reading',
+                        pin: activeStaffPin,
+                        zone: meter.zone || '',
+                        code: meter.code,
+                        owner: meter.owner,
+                        address: meter.address || '',
+                        billingLabel,
+                        prevReading,
+                        currReading,
+                        unitsUsed,
+                        totalBill,
+                        fieldStatus: 'ปกติ',
+                        fieldNote: '',
+                        isNewMeter: isNewMeterEntry(meter),
+                        meterSource: isNewMeterEntry(meter) ? 'เพิ่มใหม่หน้างาน' : 'ฐานข้อมูลเดิม',
+                        lat: meter.lat,
+                        lng: meter.lng,
+                        gpsAccuracy: meter.gpsAccuracy ?? null,
+                        driveFolderName,
+                        gpsSheetName,
+                        imageBase64: photoBase64,
+                        aiNotes: item.aiNotes || '',
+                        condition: item.condition || 'ปกติ'
+                    };
+
+                    if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                        try {
+                            const res = await fetchWithTimeout(appsScriptUrl, {
+                                method: 'POST',
+                                body: JSON.stringify(payload)
+                            }, 20000);
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            const respText = await res.text();
+                            if (respText.trim().startsWith('{')) {
+                                const parsedResp = JSON.parse(respText);
+                                if (parsedResp.unauthorized) {
+                                    await enqueueOfflinePayload(payload);
+                                    forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                                    batchSaveCancelRequested = true;
+                                    break;
+                                }
+                                if (parsedResp.status === 'error') throw new Error(parsedResp.message || 'Apps Script error');
+                            }
+                            savedOnline++;
+                        } catch (_) {
+                            await enqueueOfflinePayload(payload);
+                            savedOffline++;
+                        }
+                    } else {
+                        savedOffline++;
+                    }
+
+                    item.status = 'saved';
+                    doneCount++;
+                    renderBatchPhotoQueue();
+                    updateBatchProgressUI(true, `บันทึกแล้ว ${doneCount}/${readyItems.length} รูป...`, doneCount, readyItems.length);
+                }
+            } finally {
+                isBatchSaving = false;
+                batchSaveCancelRequested = false;
+                updateBatchProgressUI(false);
+                refreshAllViews();
+                renderBatchPhotoQueue();
+
+                if (activeBatchItemId) {
+                    const activeObj = batchPhotoQueue.find(x => x.id === activeBatchItemId);
+                    if (activeObj && activeObj.status === 'saved') {
+                        advanceToNextUnsavedBatchItem(activeObj.id);
+                    }
+                }
+
+                const summary = savedOffline > 0
+                    ? `บันทึกสำเร็จ ${savedOnline} รูป (เก็บลงคิวออฟไลน์ ${savedOffline} รูป)`
+                    : `บันทึกข้อมูลพร้อมรูปลง Google Sheets สำเร็จทั้งหมด ${savedOnline} รูป!`;
+                showToast(summary, savedOffline > 0 ? 'warning' : 'success');
             }
         }
 
@@ -5187,6 +6003,18 @@ ${imageContextNote}
                 };
 
                 recalculateScanBill();
+                if (activeBatchItemId) {
+                    const bItem = batchPhotoQueue.find(x => x.id === activeBatchItemId);
+                    if (bItem) {
+                        bItem.hasAiRun = true;
+                        bItem.reading = info.detectedReading;
+                        bItem.reading4Str = info.reading4Str;
+                        bItem.halfTurned = info.isHalfTurned;
+                        bItem.aiNotes = notesEl?.textContent || bItem.aiNotes;
+                        evaluateBatchItemState(bItem);
+                        renderBatchPhotoQueue();
+                    }
+                }
                 showToast(
                     info.detectedReading !== ''
                         ? `อ่านจากส่วนที่ซูมได้ ${info.reading4Str} (${info.detectedReading} หน่วย)`
@@ -5388,10 +6216,28 @@ ${imageContextNote}
                     showToast(`บันทึกมิเตอร์ ${savedCode} (${isUnreadable ? currentFieldStatus : currReading + ' หน่วย'}) ในเครื่องเรียบร้อย${gpsSkipNotice}`, 'success');
                 }
 
+                const savedBatchId = activeBatchItemId;
+                if (savedBatchId) {
+                    const bItem = batchPhotoQueue.find(x => x.id === savedBatchId);
+                    if (bItem) {
+                        bItem.status = 'saved';
+                        bItem.detectedCode = savedCode;
+                        bItem.matchedMeterCode = savedCode;
+                        bItem.reading = currReading;
+                        bItem.warningReason = '';
+                        bItem.errorMsg = '';
+                    }
+                }
+
                 isEditingSavedMeter = false;
                 clearCapturedPhotoState();
                 recalculateScanBill();
                 refreshAllViews();
+
+                if (savedBatchId && batchPhotoQueue.length > 0) {
+                    renderBatchPhotoQueue();
+                    setTimeout(() => advanceToNextUnsavedBatchItem(savedBatchId), 180);
+                }
             } finally {
                 isSavingReading = false;
                 updateConfirmButtonsUI();
@@ -7163,8 +8009,20 @@ ${imageContextNote}
                 e.target.value = '';
             });
             document.getElementById('input-photo-upload')?.addEventListener('change', (e) => {
-                handleSelectedPhotoFile(e.target.files?.[0], 'gallery');
+                handleSelectedPhotoFiles(e.target.files, 'gallery');
                 e.target.value = '';
+            });
+            document.getElementById('btn-batch-add-more')?.addEventListener('click', () => {
+                document.getElementById('input-photo-upload')?.click();
+            });
+            document.getElementById('btn-batch-clear-all')?.addEventListener('click', clearAllBatchPhotoQueue);
+            document.getElementById('btn-batch-analyze-all')?.addEventListener('click', runBatchAnalyzeAllPhotos);
+            document.getElementById('btn-batch-save-ready')?.addEventListener('click', runBatchSaveReadyPhotos);
+            document.querySelectorAll('.batch-filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    batchFilterMode = btn.dataset.batchFilter || 'all';
+                    renderBatchPhotoQueue();
+                });
             });
             document.getElementById('toggle-save-to-device')?.addEventListener('change', (e) => {
                 savePhotoToDevice = Boolean(e.target.checked);
@@ -7194,17 +8052,22 @@ ${imageContextNote}
             document.getElementById('btn-analyze-zoomed-view')?.addEventListener('click', analyzeManualZoomedViewWithGemini);
             document.getElementById('btn-analyze-ai')?.addEventListener('click', analyzePhotoWithGemini);
 
-            // Sync AI Editable Inputs <-> Reading Input
-            document.getElementById('input-ai-code-edit')?.addEventListener('input', (e) => handleAiCodeManualInput(e.target.value, { showSuggestions: true }));
+            // Sync AI Editable Inputs <-> Reading Input <-> Active Batch Item
+            document.getElementById('input-ai-code-edit')?.addEventListener('input', (e) => {
+                handleAiCodeManualInput(e.target.value, { showSuggestions: true });
+                syncActiveBatchItemFromEditor();
+            });
             document.getElementById('input-ai-reading-edit')?.addEventListener('input', (e) => {
                 const currInput = document.getElementById('input-current-reading');
                 if (currInput) currInput.value = e.target.value;
                 recalculateScanBill();
+                syncActiveBatchItemFromEditor();
             });
             document.getElementById('input-current-reading')?.addEventListener('input', (e) => {
                 const aiReadInp = document.getElementById('input-ai-reading-edit');
                 if (aiReadInp && currentPhotoDataUrl) aiReadInp.value = e.target.value;
                 recalculateScanBill();
+                syncActiveBatchItemFromEditor();
             });
             document.getElementById('select-field-status')?.addEventListener('change', (e) => {
                 currentFieldStatus = e.target.value;
