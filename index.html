@@ -1790,10 +1790,81 @@ function verifyStaffAccess_(pin) {
   return { configured: true, valid: false, role: '' };
 }
 
+function extractDriveFileId_(urlOrId) {
+  const s = String(urlOrId || '').trim();
+  if (!s) return '';
+  const m1 = s.match(/\\/d\\/([a-zA-Z0-9_-]+)/);
+  if (m1) return m1[1];
+  const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m2) return m2[1];
+  if (/^[a-zA-Z0-9_-]{15,}$/.test(s)) return s;
+  return '';
+}
+
+/**
+ * โหลดข้อมูลการจดมิเตอร์จากแท็บรายเดือน (เช่น จดมิเตอร์_12-2569) เพื่อยึดเป็นแหล่งข้อมูลหลักของรอบบิลนั้น
+ */
+function loadMonthlyReadingsLookup_(ss, billingLabel) {
+  const label = String(billingLabel || '').trim();
+  if (!label) return { exists: false, sheetName: '', map: {} };
+  const monthlySheetName = 'จดมิเตอร์_' + label.replace('/', '-');
+  const sheet = ss.getSheetByName(monthlySheetName);
+  if (!sheet) return { exists: false, sheetName: monthlySheetName, map: {} };
+
+  const range = sheet.getDataRange();
+  const rows = range.getValues();
+  const displayRows = range.getDisplayValues();
+  if (!rows || rows.length <= 1) {
+    return { exists: true, sheetName: monthlySheetName, map: {} };
+  }
+
+  const headerRowIdx = findHeaderRowIndex_(displayRows);
+  const headers = displayRows[headerRowIdx] || [];
+  const idxCode = detectColIdx_(headers, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'รหัส', 'มิเตอร์', 'code', 'meter'], 1);
+  const idxCurr = detectColIdx_(headers, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 7);
+  const idxStatus = detectColIdx_(headers, ['สถานะหน้างาน', 'สถานะ', 'status'], 10);
+  const idxImgUrl = detectColIdx_(headers, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 13);
+  const idxNote = detectColIdx_(headers, ['หมายเหตุ', 'note'], 15);
+
+  const issueStatuses = ['บ้านปิด/เข้าไม่ได้', 'น้ำท่วม/โคลนกลบ', 'มิเตอร์ชำรุด/ไม่หมุน'];
+  const map = {};
+  for (let i = headerRowIdx + 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    const d = displayRows[i] || [];
+    const code = idxCode >= 0 ? String(d[idxCode] || r[idxCode] || '').trim() : '';
+    if (!code) continue;
+
+    const currRaw = idxCurr >= 0 ? String(d[idxCurr] || r[idxCurr] || '').replace(/,/g, '').trim() : '';
+    const currNum = currRaw !== '' && !isNaN(Number(currRaw)) ? Number(currRaw) : null;
+    const fieldStatus = (idxStatus >= 0 ? String(d[idxStatus] || r[idxStatus] || '').trim() : '') || 'ปกติ';
+    const isIssue = issueStatuses.indexOf(fieldStatus) !== -1;
+
+    // หากไม่มีทั้งเลขหน่วยปัจจุบันและไม่ได้เป็นสถานะติดปัญหา ให้ถือว่ายังไม่จด
+    if (currNum === null && !isIssue) continue;
+
+    const rawNote = idxNote >= 0 ? String(d[idxNote] || r[idxNote] || '').trim() : '';
+    let cleanFieldNote = '';
+    const bracketNote = rawNote.match(/^\\[([^\\]]+)\\]/);
+    if (bracketNote) cleanFieldNote = bracketNote[1].trim();
+
+    const driveFileId = idxImgUrl >= 0 ? extractDriveFileId_(d[idxImgUrl] || r[idxImgUrl]) : '';
+    const rec = {
+      currReading: currNum,
+      fieldStatus: fieldStatus,
+      fieldNote: cleanFieldNote,
+      driveFileId: driveFileId
+    };
+    map[code] = rec;
+    map[normalizeMeterCode_(code)] = rec;
+  }
+  return { exists: true, sheetName: monthlySheetName, map: map };
+}
+
 /**
  * อ่านข้อมูลมิเตอร์และผสานพิกัด GPS จากแท็บ ฐานข้อมูล_Google_Map
+ * และยึดสถานะการจดจริงจากแท็บรายเดือน จดมิเตอร์_MM-YYYY (ป้องกันเลขเก่าค้างในฐานข้อมูลมิเตอร์)
  */
-function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet) {
+function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBillingLabel) {
   const sheet = (requestedSheet && ss.getSheetByName(requestedSheet))
     || ss.getSheetByName(SHEET_MAIN)
     || ss.getSheets()[0];
@@ -1801,8 +1872,9 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet) {
   const range = sheet.getDataRange();
   const rows = range.getValues();
   const displayRows = range.getDisplayValues();
+  const billingLabel = String(requestedBillingLabel || '').trim();
   if (!rows || rows.length <= 1) {
-    return { status: 'ok', sheetName: sheet.getName(), count: 0, data: [] };
+    return { status: 'ok', sheetName: sheet.getName(), billingScoped: Boolean(billingLabel), billingLabel: billingLabel, count: 0, data: [] };
   }
 
   const headerRowIdx = findHeaderRowIndex_(displayRows);
@@ -1819,6 +1891,18 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet) {
   const idxLng = detectColIdx_(headers, ['ลองจิจูด', 'lng', 'lon'], -1);
   const idxMapUrl = detectColIdx_(headers, ['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], -1);
 
+  const monthlyInfo = billingLabel ? loadMonthlyReadingsLookup_(ss, billingLabel) : { exists: false, sheetName: '', map: {} };
+  const monthlyColName = billingLabel ? ('หน่วย_' + billingLabel) : '';
+  let idxMonthlyCol = -1;
+  if (monthlyColName) {
+    for (let h = 0; h < headers.length; h++) {
+      if (String(headers[h] || '').trim() === monthlyColName) {
+        idxMonthlyCol = h;
+        break;
+      }
+    }
+  }
+
   const gpsMap = loadGpsLookup_(ss, requestedGpsSheet);
   const data = [];
 
@@ -1829,8 +1913,40 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet) {
     const owner = idxOwner >= 0 ? String(d[idxOwner] || r[idxOwner] || '').trim() : '';
     if (!code && !owner) continue;
 
-    const savedGps = gpsMap[normalizeMeterCode_(code)] || gpsMap[code] || {};
-    const currRaw = idxCurr >= 0 ? String(d[idxCurr] || r[idxCurr] || '').replace(/,/g, '').trim() : '';
+    const normCode = normalizeMeterCode_(code);
+    const savedGps = gpsMap[normCode] || gpsMap[code] || {};
+    const mainDriveFileId = idxFileId >= 0 ? String(d[idxFileId] || r[idxFileId] || '').trim() : '';
+
+    let currReading = null;
+    let fieldStatus = 'ปกติ';
+    let fieldNote = '';
+    let billingPeriod = '';
+    let driveFileId = mainDriveFileId;
+
+    if (billingLabel) {
+      if (monthlyInfo.exists) {
+        // ยึดแท็บ จดมิเตอร์_MM-YYYY เป็นแหล่งข้อมูลจริงเพียงแหล่งเดียวของรอบบิลนี้
+        const mRec = monthlyInfo.map[normCode] || monthlyInfo.map[code];
+        if (mRec) {
+          currReading = mRec.currReading;
+          fieldStatus = mRec.fieldStatus || 'ปกติ';
+          fieldNote = mRec.fieldNote || '';
+          billingPeriod = billingLabel;
+          if (mRec.driveFileId) driveFileId = mRec.driveFileId;
+        }
+      } else if (idxMonthlyCol >= 0) {
+        // กรณียังไม่มีแท็บรายเดือน ให้ตรวจเฉพาะคอลัมน์ หน่วย_MM/YYYY ของรอบบิลนั้น
+        const mRaw = String(d[idxMonthlyCol] || r[idxMonthlyCol] || '').replace(/,/g, '').trim();
+        if (mRaw !== '' && !isNaN(Number(mRaw))) {
+          currReading = Number(mRaw);
+          billingPeriod = billingLabel;
+        }
+      }
+    } else {
+      const currRaw = idxCurr >= 0 ? String(d[idxCurr] || r[idxCurr] || '').replace(/,/g, '').trim() : '';
+      currReading = currRaw !== '' && !isNaN(Number(currRaw)) ? Number(currRaw) : null;
+    }
+
     const parsedGps = (idxLat >= 0 || idxMapUrl >= 0)
       ? parseGpsFromCells_(
           idxLat >= 0 ? (d[idxLat] || r[idxLat]) : '',
@@ -1845,16 +1961,27 @@ function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet) {
       owner: owner || 'ไม่ระบุชื่อ',
       address: idxAddr >= 0 ? String(d[idxAddr] || r[idxAddr] || '').trim() : '',
       prevReading: idxPrev >= 0 ? (Number(String(d[idxPrev] || r[idxPrev] || '0').replace(/,/g, '')) || 0) : 0,
-      currReading: currRaw !== '' && !isNaN(Number(currRaw)) ? Number(currRaw) : null,
+      currReading: currReading,
+      billingPeriod: billingPeriod,
+      fieldStatus: fieldStatus,
+      fieldNote: fieldNote,
       photoFileName: idxPhoto >= 0 ? String(d[idxPhoto] || r[idxPhoto] || '').trim() : '',
-      driveFileId: idxFileId >= 0 ? String(d[idxFileId] || r[idxFileId] || '').trim() : '',
+      driveFileId: driveFileId,
       lat: savedGps.lat || parsedGps.lat,
       lng: savedGps.lng || parsedGps.lng,
       gpsAccuracy: savedGps.gpsAccuracy !== undefined ? savedGps.gpsAccuracy : null
     });
   }
 
-  return { status: 'ok', sheetName: sheet.getName(), count: data.length, data: data };
+  return {
+    status: 'ok',
+    sheetName: sheet.getName(),
+    billingScoped: Boolean(billingLabel),
+    billingLabel: billingLabel,
+    monthlySource: monthlyInfo.exists ? monthlyInfo.sheetName : (idxMonthlyCol >= 0 ? monthlyColName : 'none'),
+    count: data.length,
+    data: data
+  };
 }
 
 /**
@@ -1962,11 +2089,12 @@ function doPost(e) {
 
     const ss = getTargetSpreadsheet_();
 
-    // 6) ดึงฐานข้อมูลมิเตอร์ + พิกัด GPS (ต้องผ่านการตรวจ PIN ข้างต้นแล้วเท่านั้น)
+    // 6) ดึงฐานข้อมูลมิเตอร์ + พิกัด GPS + สถานะการจดจริงตามรอบบิล จดมิเตอร์_MM-YYYY
     if (payload.action === 'get_meters') {
       const requestedSheet = String(payload.sheet || '').trim();
       const requestedGpsSheet = String(payload.gpsSheet || '').trim();
-      const result = readMetersDatabase_(ss, requestedSheet, requestedGpsSheet);
+      const requestedBillingLabel = String(payload.billingLabel || '').trim();
+      const result = readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBillingLabel);
       result.role = auth.role;
       return buildJsonResponse_(result);
     }
@@ -5676,7 +5804,7 @@ ${imageContextNote}
             });
         }
 
-        function detectHeaderAndMapRows(matrix) {
+        function detectHeaderAndMapRows(matrix, billingLabel = '') {
             if (!Array.isArray(matrix) || matrix.length === 0) return [];
             const maxScan = Math.min(matrix.length, 10);
             const clues = ['รหัส', 'มิเตอร์', 'มาตร', 'ชื่อ', 'ผู้ใช้น้ำ', 'โซน', 'หมู่', 'หน่วย', 'code', 'owner', 'name'];
@@ -5707,7 +5835,11 @@ ${imageContextNote}
             const iOwner = findCol(['ชื่อผู้ใช้น้ำ', 'ชื่อ-นามสกุล', 'ชื่อ-สกุล', 'ชื่อ', 'owner', 'name'], 1);
             const iZone = findCol(['โซน', 'หมู่', 'สาย', 'zone'], 2);
             const iPrev = findCol(['เดือนก่อน', 'ครั้งก่อน', 'หน่วยก่อน', 'หน่วยเดิม', 'ยอดยกมา', 'prev'], 3);
-            const iCurr = findCol(['เดือนนี้', 'ใช้งานเดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'ครั้งนี้', 'หน่วยใหม่', 'curr'], 4);
+            const targetMonthHeader = billingLabel ? (`หน่วย_${billingLabel}`).toLowerCase() : '';
+            const iExactMonth = targetMonthHeader ? headers.findIndex(h => h === targetMonthHeader) : -1;
+            const iCurr = iExactMonth >= 0
+                ? iExactMonth
+                : findCol(['เดือนนี้', 'ใช้งานเดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'ครั้งนี้', 'หน่วยใหม่', 'curr'], 4);
             const iPhotoName = findCol(['ชื่อไฟล์รูปภาพ', 'ไฟล์รูป', 'รูปภาพ', 'photo'], hasHeader ? -1 : 5);
             const iDriveFileId = findCol(['file id', 'fileid', 'รหัสไฟล์'], hasHeader ? -1 : 6);
             const iAddr = findCol(['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
@@ -5923,6 +6055,115 @@ ${imageContextNote}
             });
         }
 
+        function extractDriveFileIdFromUrl(urlOrId) {
+            const s = String(urlOrId ?? '').trim();
+            if (!s) return '';
+            const m1 = s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+            if (m1) return m1[1];
+            const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (m2) return m2[1];
+            return /^[a-zA-Z0-9_-]{15,}$/.test(s) ? s : '';
+        }
+
+        function parseMonthlyReadingsMatrix(matrix) {
+            const map = new Map();
+            if (!Array.isArray(matrix) || matrix.length <= 1) return map;
+            const maxScan = Math.min(matrix.length, 10);
+            const clues = ['รหัส', 'มิเตอร์', 'หน่วยปัจจุบัน', 'รอบเดือน', 'สถานะ', 'code', 'meter'];
+            let bestRow = 0;
+            let bestScore = -1;
+            for (let r = 0; r < maxScan; r++) {
+                const row = matrix[r] || [];
+                let score = 0;
+                for (let c = 0; c < row.length; c++) {
+                    const cell = String(row[c] ?? '').trim().toLowerCase();
+                    if (cell && clues.some(k => cell.includes(k))) score++;
+                }
+                if (score > bestScore) { bestScore = score; bestRow = r; }
+            }
+            const hasHeader = bestScore >= 2;
+            const headers = hasHeader ? (matrix[bestRow] || []).map(v => String(v ?? '').trim().toLowerCase()) : [];
+            const startIdx = hasHeader ? bestRow + 1 : 0;
+
+            const findCol = (keywords, fallback) => {
+                for (let i = 0; i < headers.length; i++) {
+                    if (headers[i] && keywords.some(k => headers[i].includes(k))) return i;
+                }
+                return fallback;
+            };
+
+            const iCode = findCol(['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'รหัส', 'มิเตอร์', 'code', 'meter'], 1);
+            const iCurr = findCol(['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 7);
+            const iStatus = findCol(['สถานะหน้างาน', 'สถานะ', 'status'], 10);
+            const iImgUrl = findCol(['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 13);
+            const iNote = findCol(['หมายเหตุ', 'note'], 15);
+
+            for (let r = startIdx; r < matrix.length; r++) {
+                const row = matrix[r] || [];
+                const code = iCode >= 0 ? String(row[iCode] ?? '').trim() : '';
+                if (!code) continue;
+                const currStr = iCurr >= 0 ? String(row[iCurr] ?? '').replace(/,/g, '').trim() : '';
+                const currNum = currStr !== '' && !isNaN(Number(currStr)) ? Number(currStr) : null;
+                const fieldStatus = (iStatus >= 0 ? String(row[iStatus] ?? '').trim() : '') || 'ปกติ';
+                if (currNum === null && !isFieldIssueStatus(fieldStatus)) continue;
+                const rawNote = iNote >= 0 ? String(row[iNote] ?? '').trim() : '';
+                const bracketNote = rawNote.match(/^\[([^\]]+)\]/);
+                const entry = {
+                    currReading: currNum,
+                    fieldStatus,
+                    fieldNote: bracketNote ? bracketNote[1].trim() : '',
+                    driveFileId: iImgUrl >= 0 ? extractDriveFileIdFromUrl(row[iImgUrl]) : ''
+                };
+                map.set(code, entry);
+                map.set(normalizeMeterCode(code), entry);
+            }
+            return map;
+        }
+
+        async function fetchMonthlyReadingsFromPublicSheet(sheetId, billingLabel) {
+            if (!sheetId || !billingLabel) return null;
+            const tabName = `จดมิเตอร์_${billingLabel.replace('/', '-')}`;
+            try {
+                const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+                const res = await fetchWithTimeout(csvUrl, {}, 10000);
+                if (res.ok) {
+                    const text = await res.text();
+                    if (!text.trim().startsWith('<')) {
+                        const matrix = parseDelimitedTextToMatrix(text);
+                        if (matrix.length > 0 && String(matrix[0].join(' ')).includes('รอบเดือน')) {
+                            return parseMonthlyReadingsMatrix(matrix);
+                        }
+                    }
+                }
+            } catch (_) {}
+            return null;
+        }
+
+        function applyMonthlyOverlayToMeters(list, monthlyMap, billingLabel) {
+            if (!Array.isArray(list) || !monthlyMap) return list;
+            return list.map(item => {
+                const c = String(item.code ?? '').trim();
+                const hit = monthlyMap.get(c) || monthlyMap.get(normalizeMeterCode(c));
+                if (hit) {
+                    return {
+                        ...item,
+                        currReading: hit.currReading,
+                        fieldStatus: hit.fieldStatus || 'ปกติ',
+                        fieldNote: hit.fieldNote || '',
+                        billingPeriod: billingLabel,
+                        driveFileId: hit.driveFileId || item.driveFileId || ''
+                    };
+                }
+                return {
+                    ...item,
+                    currReading: null,
+                    fieldStatus: 'ปกติ',
+                    fieldNote: '',
+                    billingPeriod: ''
+                };
+            });
+        }
+
         function applySyncedMeters(incomingList, sourceLabel) {
             if (!incomingList || incomingList.length === 0) {
                 throw new Error('ไม่พบแถวข้อมูลมิเตอร์ในตาราง');
@@ -5937,9 +6178,12 @@ ${imageContextNote}
                 }
             });
 
-            // เก็บรหัสมิเตอร์ที่ยังค้างอยู่ในคิวออฟไลน์ (ยังไม่ถูกส่งขึ้น Google Sheets)
+            // เก็บรหัสมิเตอร์ที่ยังค้างอยู่ในคิวออฟไลน์ของรอบบิลปัจจุบัน (ยังไม่ถูกส่งขึ้น Google Sheets)
+            const currentBilling = getBillingLabel();
             const pendingQueueCodes = new Set(
-                (colabQueue || []).map(q => normalizeMeterCode(q.code))
+                (colabQueue || [])
+                    .filter(q => !q.billingLabel || q.billingLabel === currentBilling)
+                    .map(q => normalizeMeterCode(q.code))
             );
 
             metersData = incomingList.map(item => {
@@ -5954,10 +6198,12 @@ ${imageContextNote}
                 if (prevLocal) {
                     return {
                         ...item,
-                        // ยึดค่าจากชีต/Excel เป็นหลัก เว้นแต่รายการนั้นยังค้างส่งอยู่ในคิวออฟไลน์
+                        // ยึดค่าจากชีต/Excel เป็นหลัก เว้นแต่รายการนั้นยังค้างส่งอยู่ในคิวออฟไลน์ของรอบบิลนี้
                         currReading: item.currReading !== null
                             ? item.currReading
                             : (isWaitingInOfflineQueue ? prevLocal.currReading : null),
+                        billingPeriod: item.billingPeriod
+                            || (item.currReading !== null ? currentBilling : (isWaitingInOfflineQueue ? (prevLocal.billingPeriod || currentBilling) : '')),
                         lat: useIncomingGps ? incomingGps.lat : prevGps.lat,
                         lng: useIncomingGps ? incomingGps.lng : prevGps.lng,
                         gpsAccuracy: useIncomingGps
@@ -6012,8 +6258,9 @@ ${imageContextNote}
             setHeaderSyncState('loading', 'กำลังซิงก์...');
             const errors = [];
             const targetGpsTab = (gpsSheetName || 'ฐานข้อมูล_Google_Map').trim();
+            const currentBilling = getBillingLabel();
 
-            // Channel 1: Apps Script URL (ส่งแบบ POST พร้อม PIN เพื่อป้องกันคนนอกดึงข้อมูลผ่านลิงก์ตรง)
+            // Channel 1: Apps Script URL (ส่งแบบ POST พร้อม PIN และรอบบิลปัจจุบันเพื่อกรองตามแท็บ จดมิเตอร์_MM-YYYY)
             if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
                 try {
                     const res = await fetchWithTimeout(appsScriptUrl, {
@@ -6022,7 +6269,8 @@ ${imageContextNote}
                             action: 'get_meters',
                             pin: activeStaffPin,
                             sheet: sheetTabName || '',
-                            gpsSheet: targetGpsTab
+                            gpsSheet: targetGpsTab,
+                            billingLabel: currentBilling
                         })
                     }, 22000);
                     const txt = await res.text();
@@ -6041,7 +6289,17 @@ ${imageContextNote}
                             const gpsLookup = await fetchGpsLookupFromPublicSheet(spreadsheetId, targetGpsTab);
                             if (gpsLookup.size > 0) rows = mergeGpsLookupIntoMeters(rows, gpsLookup);
                         }
-                        applySyncedMeters(rows, 'Apps Script');
+                        if (!json.billingScoped && spreadsheetId) {
+                            const pubMonthly = await fetchMonthlyReadingsFromPublicSheet(spreadsheetId, currentBilling);
+                            if (pubMonthly) rows = applyMonthlyOverlayToMeters(rows, pubMonthly, currentBilling);
+                        }
+                        const syncLabel = json.billingScoped
+                            ? `Apps Script • ${currentBilling}`
+                            : 'Apps Script (กรุณาอัปเดต Code.gs)';
+                        applySyncedMeters(rows, syncLabel);
+                        if (!json.billingScoped) {
+                            showToast(`กรุณาคัดลอกโค้ด Code.gs ใหม่ไป Deploy เวอร์ชันใหม่ใน Apps Script เพื่อให้ยึดสถานะตามแท็บ จดมิเตอร์_${currentBilling.replace('/', '-')}`, 'warning');
+                        }
                         return;
                     }
                     throw new Error('ไม่มีข้อมูลใน Apps Script');
@@ -6050,20 +6308,24 @@ ${imageContextNote}
                 }
             }
 
-            // Channel 2: Published CSV URL (ผสานพิกัดจากแท็บ GPS ให้ด้วยถ้ามี spreadsheetId)
+            // Channel 2: Published CSV URL (ผสานพิกัดจากแท็บ GPS และแท็บรายเดือนถ้ามี spreadsheetId)
             if (publishedCsvUrl) {
                 try {
                     const res = await fetchWithTimeout(publishedCsvUrl, {}, 15000);
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const text = await res.text();
                     if (text.trim().startsWith('<')) throw new Error('ลิงก์ส่งกลับเป็น HTML');
-                    let mapped = detectHeaderAndMapRows(parseDelimitedTextToMatrix(text));
+                    let mapped = detectHeaderAndMapRows(parseDelimitedTextToMatrix(text), currentBilling);
                     if (mapped.length > 0) {
                         if (spreadsheetId) {
-                            const gpsLookup = await fetchGpsLookupFromPublicSheet(spreadsheetId, targetGpsTab);
+                            const [gpsLookup, monthlyLookup] = await Promise.all([
+                                fetchGpsLookupFromPublicSheet(spreadsheetId, targetGpsTab),
+                                fetchMonthlyReadingsFromPublicSheet(spreadsheetId, currentBilling)
+                            ]);
                             if (gpsLookup.size > 0) mapped = mergeGpsLookupIntoMeters(mapped, gpsLookup);
+                            if (monthlyLookup) mapped = applyMonthlyOverlayToMeters(mapped, monthlyLookup, currentBilling);
                         }
-                        applySyncedMeters(mapped, 'Published CSV');
+                        applySyncedMeters(mapped, `Published CSV • ${currentBilling}`);
                         return;
                     }
                 } catch (err) {
@@ -6071,9 +6333,10 @@ ${imageContextNote}
                 }
             }
 
-            // Channel 3: Direct CSV Export (ดึงทั้งแท็บหลัก + แท็บพิกัด GPS พร้อมกัน)
+            // Channel 3: Direct CSV Export (ดึงแท็บหลัก + แท็บพิกัด GPS + แท็บรายเดือนพร้อมกัน)
             if (spreadsheetId) {
                 const gpsLookupPromise = fetchGpsLookupFromPublicSheet(spreadsheetId, targetGpsTab);
+                const monthlyLookupPromise = fetchMonthlyReadingsFromPublicSheet(spreadsheetId, currentBilling);
 
                 try {
                     const csvQ = sheetTabName
@@ -6084,25 +6347,27 @@ ${imageContextNote}
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const text = await res.text();
                     if (text.trim().startsWith('<')) throw new Error('ชีตยังไม่เปิดแชร์สาธารณะ');
-                    let mapped = detectHeaderAndMapRows(parseDelimitedTextToMatrix(text));
+                    let mapped = detectHeaderAndMapRows(parseDelimitedTextToMatrix(text), currentBilling);
                     if (mapped.length > 0) {
-                        const gpsLookup = await gpsLookupPromise;
+                        const [gpsLookup, monthlyLookup] = await Promise.all([gpsLookupPromise, monthlyLookupPromise]);
                         if (gpsLookup.size > 0) mapped = mergeGpsLookupIntoMeters(mapped, gpsLookup);
-                        applySyncedMeters(mapped, gpsLookup.size > 0 ? 'CSV + พิกัด GPS' : 'CSV Export');
+                        if (monthlyLookup) mapped = applyMonthlyOverlayToMeters(mapped, monthlyLookup, currentBilling);
+                        applySyncedMeters(mapped, gpsLookup.size > 0 ? `CSV + GPS • ${currentBilling}` : `CSV Export • ${currentBilling}`);
                         return;
                     }
                 } catch (err) {
                     errors.push('CSV Export: ' + err.message);
                 }
 
-                // Channel 4: GViz JSONP fallback (ดึงพร้อมแท็บพิกัด GPS)
+                // Channel 4: GViz JSONP fallback (ดึงพร้อมแท็บพิกัด GPS และแท็บรายเดือน)
                 try {
                     const matrix = await loadGvizJsonp(spreadsheetId, sheetTabName, sheetGid);
-                    let mapped = detectHeaderAndMapRows(matrix);
+                    let mapped = detectHeaderAndMapRows(matrix, currentBilling);
                     if (mapped.length > 0) {
-                        const gpsLookup = await gpsLookupPromise;
+                        const [gpsLookup, monthlyLookup] = await Promise.all([gpsLookupPromise, monthlyLookupPromise]);
                         if (gpsLookup.size > 0) mapped = mergeGpsLookupIntoMeters(mapped, gpsLookup);
-                        applySyncedMeters(mapped, gpsLookup.size > 0 ? 'Sheets JSONP + GPS' : 'Google Sheets JSONP');
+                        if (monthlyLookup) mapped = applyMonthlyOverlayToMeters(mapped, monthlyLookup, currentBilling);
+                        applySyncedMeters(mapped, gpsLookup.size > 0 ? `Sheets JSONP + GPS • ${currentBilling}` : `Google Sheets JSONP • ${currentBilling}`);
                         return;
                     }
                     throw new Error('ตารางว่างหรือรูปแบบคอลัมน์ไม่ตรง');
@@ -6158,7 +6423,7 @@ ${imageContextNote}
                     }
                     matrix = parseDelimitedTextToMatrix(text);
                 }
-                const mapped = detectHeaderAndMapRows(matrix);
+                const mapped = detectHeaderAndMapRows(matrix, getBillingLabel());
                 applySyncedMeters(mapped, file.name);
             } catch (err) {
                 showToast('นำเข้าไฟล์ไม่สำเร็จ: ' + err.message, 'error');
@@ -6316,6 +6581,9 @@ ${imageContextNote}
                 selectedBillingYear = document.getElementById('select-billing-year')?.value || '2569';
                 localStorage.setItem(STORAGE_KEYS.BILLING_PERIOD, getBillingLabel());
                 updateBillingBadgeUI();
+                if (isStaffAuthenticated && activeStaffPin) {
+                    window.syncFromGoogleSheets(false);
+                }
             };
             document.getElementById('select-billing-month')?.addEventListener('change', onBillingChange);
             document.getElementById('select-billing-year')?.addEventListener('change', onBillingChange);
