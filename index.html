@@ -1005,6 +1005,9 @@
                         <p id="drive-map-status-text" class="text-[11px] text-slate-500">แสดงภาพบ้านเรือน + เส้นถนน + ชื่อสถานที่ (แตะสลับโหมดแผนที่ได้)</p>
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" id="btn-center-dontro" title="กลับศูนย์กลางเทศบาลตำบลดอนตรอ" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-display font-semibold flex items-center gap-1 active:scale-95 transition">
+                            <i data-lucide="compass" class="w-3.5 h-3.5"></i> ดอนตรอ
+                        </button>
                         <button type="button" id="btn-fit-map-pins" title="ซูมไปยังหมุดมิเตอร์ทั้งหมดบนแผนที่" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-display font-semibold flex items-center gap-1 active:scale-95 transition">
                             <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> รวมหมุด
                         </button>
@@ -1853,6 +1856,14 @@
         const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw2CrV2zBSUCaV1D17z3jBrnzlMMPR650ORMJhU6QTQbT46GHVhbhFqkWTiOtSHao_n/exec';
         const DONTRO_CENTER = [8.2156, 100.0456];
         const DONTRO_BOUNDS = { north: 8.2450, south: 8.1850, west: 100.0100, east: 100.0800 };
+        const DONTRO_MAP_MIN_ZOOM = 13;
+        const DONTRO_MAP_DEFAULT_ZOOM = 15;
+        const DONTRO_MAP_LOCK_BOUNDS = {  // ขอบเขตแผนที่ ทต.ดอนตรอ + บริเวณข้างเคียง (~5 กม.)
+            north: 8.2900,
+            south: 8.1400,
+            west: 99.9650,
+            east: 100.1250
+        };
         const GPS_CONFIG = {
             TARGET_ACCURACY_M: 8,         // หยุดรอทันทีเมื่อแม่นยำ <= 8 เมตร
             SHARP_LOCK_M: 5,              // หยุดทันทีหากได้ช็อตแรก <= 5 เมตร
@@ -1860,12 +1871,7 @@
             AUTO_UPGRADE_MAX_M: 15,       // อัปเกรดพิกัดเก่าได้เมื่อค่าใหม่ <= 15 เมตร
             AUTO_UPGRADE_MARGIN_M: 5,     // ต้องแม่นยำกว่าค่าเดิมอย่างน้อย 5 เมตร
             MAX_FIX_AGE_MS: 60000,        // อายุพิกัดที่จับตอนถ่ายภาพ (60 วินาที)
-            SERVICE_BOUNDS: {             // กรอบพื้นที่บริการ ทต.ดอนตรอ + เผื่อขอบ ~5 กม.
-                north: 8.2900,
-                south: 8.1400,
-                west: 99.9650,
-                east: 100.1250
-            }
+            SERVICE_BOUNDS: DONTRO_MAP_LOCK_BOUNDS
         };
 
         const GEMINI_MODELS_FLASH_FIRST = [
@@ -3975,22 +3981,6 @@ function loadGpsLookup_(ss, preferredSheetName) {
             refreshAllViews();
             showStaffLockOverlay(reasonMsg);
         }
-
-        window.handleStaffLogoutClick = function () {
-            if (isSavingReading || isBackgroundFlushing) {
-                showToast('กำลังส่งข้อมูลขึ้น Google Sheets กรุณารอสักครู่ก่อนออกจากระบบ', 'warning');
-                return;
-            }
-            const pendingCount = Array.isArray(colabQueue) ? colabQueue.length : 0;
-            const confirmMsg = pendingCount > 0
-                ? `ยังมีรายการค้างส่งขึ้น Google Sheets อยู่ ${pendingCount} รายการ (คิวออฟไลน์ยังเก็บไว้ในเครื่องไม่หาย)\nต้องการออกจากระบบและล็อกหน้าจอเลยหรือไม่?`
-                : 'ต้องการออกจากระบบและล็อกหน้าจอใช่หรือไม่?';
-
-            if (!confirm(confirmMsg)) return;
-
-            forceLogoutAndClearSession('', true);
-            setStaffLoginStatus('ออกจากระบบเรียบร้อยแล้ว กรุณากรอกรหัส PIN เพื่อเข้าใช้งานใหม่', false);
-        };
 
         window.handleStaffLogoutClick = function () {
             if (isSavingReading || isBackgroundFlushing) {
@@ -7777,16 +7767,53 @@ function normalizeFineAngleCw(deg) {
             }
         }
 
+        function getDontroMapMaxBounds() {
+            const b = DONTRO_MAP_LOCK_BOUNDS;
+            return L.latLngBounds([b.south, b.west], [b.north, b.east]);
+        }
+
+        function addDontroAreaFramesToMap(targetMap) {
+            if (!targetMap || !window.L) return null;
+            const outer = DONTRO_MAP_LOCK_BOUNDS;
+            // ม่านโปร่งแสงคลุมนอกเขต ทต.ดอนตรอและบริเวณข้างเคียง (เจาะช่องเฉพาะพื้นที่บริการ)
+            const worldRing = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
+            const serviceHole = [
+                [outer.south, outer.west],
+                [outer.south, outer.east],
+                [outer.north, outer.east],
+                [outer.north, outer.west]
+            ];
+            L.polygon([worldRing, serviceHole], {
+                color: '#0284c7',
+                weight: 1.5,
+                dashArray: '6,4',
+                fillColor: '#0f172a',
+                fillOpacity: 0.28,
+                interactive: false
+            }).addTo(targetMap);
+
+            // เส้นประแสดงแนวเขตหลักเทศบาลตำบลดอนตรอ
+            return L.rectangle(
+                [[DONTRO_BOUNDS.south, DONTRO_BOUNDS.west], [DONTRO_BOUNDS.north, DONTRO_BOUNDS.east]],
+                { color: '#38bdf8', weight: 1.5, dashArray: '6,6', fillColor: '#38bdf8', fillOpacity: 0.04, interactive: false }
+            ).addTo(targetMap);
+        }
+
         function initMainMap() {
             if (mainMap || !window.L) return;
             const bundle = createBaseLayersBundle();
             mainMapBaseLayers = bundle.layers;
             const initialKey = mainMapBaseLayers[preferredMapMode] ? preferredMapMode : 'satHybrid';
+            const lockBounds = getDontroMapMaxBounds();
 
             mainMap = L.map('leaflet-map', {
                 center: DONTRO_CENTER,
-                zoom: 16,
+                zoom: DONTRO_MAP_DEFAULT_ZOOM,
+                minZoom: DONTRO_MAP_MIN_ZOOM,
                 maxZoom: 22,
+                maxBounds: lockBounds,
+                maxBoundsViscosity: 1.0,
+                bounceAtZoomLimits: false,
                 layers: [mainMapBaseLayers[initialKey]]
             });
 
@@ -7801,14 +7828,11 @@ function normalizeFineAngleCw(deg) {
                 }
             });
 
+            dontroBoundaryLayer = addDontroAreaFramesToMap(mainMap);
+
             L.circleMarker(DONTRO_CENTER, {
                 radius: 8, color: '#ffffff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1
             }).bindPopup('<b>สำนักงานเทศบาลตำบลดอนตรอ</b>').addTo(mainMap);
-
-            dontroBoundaryLayer = L.rectangle(
-                [[DONTRO_BOUNDS.south, DONTRO_BOUNDS.west], [DONTRO_BOUNDS.north, DONTRO_BOUNDS.east]],
-                { color: '#38bdf8', weight: 1.5, dashArray: '6,6', fillColor: '#38bdf8', fillOpacity: 0.04 }
-            ).addTo(mainMap);
 
             applySavedOverlaysToMap(mainMap, false);
             mainMapMarkersLayer = L.layerGroup().addTo(mainMap);
@@ -7829,6 +7853,7 @@ function normalizeFineAngleCw(deg) {
             metersData.forEach(m => {
                 const parsed = parseFlexibleLatLng(m.lat, m.lng);
                 if (parsed.lat === null || parsed.lng === null) return;
+                if (!isWithinServiceBounds(parsed.lat, parsed.lng)) return;
                 if (zoneF !== 'all' && m.zone !== zoneF) return;
                 const isIssue = isFieldIssueStatus(m.fieldStatus);
                 const isRec = (m.currReading !== null && m.currReading !== '') && !isIssue;
@@ -7845,8 +7870,9 @@ function normalizeFineAngleCw(deg) {
             if (!mainMap) return;
             const coords = getFilteredMapPinCoords();
             if (coords.length === 0) {
+                mainMap.setView(DONTRO_CENTER, DONTRO_MAP_DEFAULT_ZOOM);
                 if (showFeedback) {
-                    showToast('ยังไม่พบมิเตอร์ที่มีพิกัด GPS ตามตัวกรองที่เลือก', 'warning');
+                    showToast('ยังไม่พบมิเตอร์ที่มีพิกัดในเขต ทต.ดอนตรอ ตามตัวกรองที่เลือก', 'warning');
                 }
                 return;
             }
@@ -7860,7 +7886,7 @@ function normalizeFineAngleCw(deg) {
             }
             pendingAutoFitMapBounds = false;
             if (showFeedback) {
-                showToast(`ซูมแสดงพิกัดมิเตอร์ทั้งหมด ${coords.length} จุดแล้ว`, 'info');
+                showToast(`ซูมแสดงพิกัดมิเตอร์ในเขต ทต.ดอนตรอทั้งหมด ${coords.length} จุดแล้ว`, 'info');
             }
         }
 
@@ -7872,6 +7898,7 @@ function normalizeFineAngleCw(deg) {
             const statusF = document.getElementById('map-status-filter')?.value || 'all';
 
             let totalWithGps = 0;
+            let outOfAreaCount = 0;
             let count = 0;
             const visibleCoords = [];
 
@@ -7879,6 +7906,10 @@ function normalizeFineAngleCw(deg) {
                 const parsed = parseFlexibleLatLng(m.lat, m.lng);
                 if (parsed.lat === null || parsed.lng === null) return;
                 totalWithGps++;
+                if (!isWithinServiceBounds(parsed.lat, parsed.lng)) {
+                    outOfAreaCount++;
+                    return;
+                }
                 if (zoneF !== 'all' && m.zone !== zoneF) return;
 
                 const isNew = isNewMeterEntry(m);
@@ -7935,7 +7966,8 @@ function normalizeFineAngleCw(deg) {
 
             const countEl = document.getElementById('map-pin-count');
             if (countEl) {
-                countEl.textContent = `แสดง ${count.toLocaleString()} จุด (มีพิกัด ${totalWithGps.toLocaleString()}/${metersData.length.toLocaleString()} หลัง)`;
+                const outNote = outOfAreaCount > 0 ? ` • ซ่อนนอกเขต ${outOfAreaCount.toLocaleString()}` : '';
+                countEl.textContent = `แสดง ${count.toLocaleString()} จุด (มีพิกัด ${totalWithGps.toLocaleString()}/${metersData.length.toLocaleString()} หลัง${outNote})`;
             }
 
             if ((autoFit || pendingAutoFitMapBounds) && visibleCoords.length > 0) {
@@ -8035,20 +8067,23 @@ function normalizeFineAngleCw(deg) {
             const freshFieldGps = capturedPhotoGps && (Date.now() - capturedPhotoGps.timestamp <= GPS_CONFIG.MAX_FIX_AGE_MS)
                 ? capturedPhotoGps : null;
 
+            const savedInBounds = hasSavedCoords && isWithinServiceBounds(Number(m.lat), Number(m.lng));
+            const freshInBounds = Boolean(freshFieldGps && isWithinServiceBounds(freshFieldGps.lat, freshFieldGps.lng));
+
             let lat = DONTRO_CENTER[0];
             let lng = DONTRO_CENTER[1];
-            let initialZoom = 17;
+            let initialZoom = DONTRO_MAP_DEFAULT_ZOOM;
             gpsPickerMobileFix = null;
 
-            if (hasSavedCoords) {
+            if (savedInBounds) {
                 lat = Number(m.lat);
                 lng = Number(m.lng);
                 initialZoom = 19;
                 gpsPickerCurrentAccuracy = m.gpsAccuracy ?? null;
-                if (freshFieldGps) {
+                if (freshInBounds) {
                     gpsPickerMobileFix = { lat: freshFieldGps.lat, lng: freshFieldGps.lng, accuracy: freshFieldGps.accuracy };
                 }
-            } else if (freshFieldGps) {
+            } else if (freshInBounds) {
                 lat = freshFieldGps.lat;
                 lng = freshFieldGps.lng;
                 initialZoom = 19;
@@ -8062,11 +8097,13 @@ function normalizeFineAngleCw(deg) {
             document.getElementById('gps-picker-lng').value = lng.toFixed(6);
             updateGpsPickerAccuracyUI(
                 gpsPickerCurrentAccuracy,
-                hasSavedCoords
+                savedInBounds
                     ? 'ซูมและเลื่อนแผนที่ให้เป้าสีแดงตรงตู้มิเตอร์เพื่อล็อกความแม่นยำ ≤ 1 ม.'
-                    : (freshFieldGps
-                        ? `ซูมมาที่พิกัด GPS หน้างาน (±${Math.round(freshFieldGps.accuracy)} ม.) แล้ว — เลื่อนเป้าแดงลงจุดตู้มิเตอร์ได้เลย`
-                        : 'ยังไม่มีพิกัด — กดปุ่ม "1. ดึง GPS มือถือ" แล้วเลื่อนเป้าสีแดงให้ตรงตู้มิเตอร์')
+                    : (hasSavedCoords && !savedInBounds
+                        ? 'พิกัดเดิมอยู่นอกเขต ทต.ดอนตรอ — แสดงพื้นที่ ทต.ดอนตรอ เพื่อเล็งปักหมุดใหม่'
+                        : (freshInBounds
+                            ? `ซูมมาที่พิกัด GPS หน้างาน (±${Math.round(freshFieldGps.accuracy)} ม.) แล้ว — เลื่อนเป้าแดงลงจุดตู้มิเตอร์ได้เลย`
+                            : 'ยังไม่มีพิกัดในเขต — กดปุ่ม "1. ดึง GPS มือถือ" หรือเลื่อนเป้าสีแดงในเขต ทต.ดอนตรอ'))
             );
             document.getElementById('modal-gps-picker')?.classList.remove('hidden');
 
@@ -8075,7 +8112,20 @@ function normalizeFineAngleCw(deg) {
                     const pickerBundle = createBaseLayersBundle();
                     gpsPickerBaseLayers = pickerBundle.layers;
                     const initPickerKey = gpsPickerBaseLayers[preferredMapMode] ? preferredMapMode : 'satHybrid';
-                    gpsPickerMap = L.map('gps-picker-map', { center: [lat, lng], zoom: initialZoom, maxZoom: 22, layers: [gpsPickerBaseLayers[initPickerKey]] });
+                    gpsPickerMap = L.map('gps-picker-map', {
+                        center: [lat, lng],
+                        zoom: initialZoom,
+                        minZoom: DONTRO_MAP_MIN_ZOOM,
+                        maxZoom: 22,
+                        maxBounds: getDontroMapMaxBounds(),
+                        maxBoundsViscosity: 1.0,
+                        bounceAtZoomLimits: false,
+                        layers: [gpsPickerBaseLayers[initPickerKey]]
+                    });
+                    addDontroAreaFramesToMap(gpsPickerMap);
+                    L.circleMarker(DONTRO_CENTER, {
+                        radius: 6, color: '#ffffff', weight: 1.5, fillColor: '#f59e0b', fillOpacity: 0.95, interactive: false
+                    }).addTo(gpsPickerMap);
                     gpsPickerLayerControl = L.control.layers(pickerBundle.controlMap).addTo(gpsPickerMap);
                     gpsPickerMap.on('baselayerchange', (ev) => {
                         const matchedKey = Object.keys(gpsPickerBaseLayers).find(k => gpsPickerBaseLayers[k] === ev.layer);
@@ -9217,6 +9267,11 @@ function normalizeFineAngleCw(deg) {
             // Tab 3: Map Controls & Quick Layer Switcher
             document.getElementById('map-zone-filter')?.addEventListener('change', () => renderMapMarkers(true));
             document.getElementById('map-status-filter')?.addEventListener('change', () => renderMapMarkers(true));
+            document.getElementById('btn-center-dontro')?.addEventListener('click', () => {
+                if (!mainMap) initMainMap();
+                mainMap.setView(DONTRO_CENTER, DONTRO_MAP_DEFAULT_ZOOM, { animate: true });
+                showToast('กลับศูนย์กลางเทศบาลตำบลดอนตรอแล้ว', 'info');
+            });
             document.getElementById('btn-fit-map-pins')?.addEventListener('click', () => {
                 if (!mainMap) initMainMap();
                 fitMapToVisiblePins(true);
@@ -9237,6 +9292,11 @@ function normalizeFineAngleCw(deg) {
                 const pos = await getDeviceGpsPosition({ timeoutMs: 8000, targetAccuracy: GPS_CONFIG.TARGET_ACCURACY_M });
                 if (!pos) { showToast('ไม่สามารถดึงพิกัด GPS ได้', 'warning'); return; }
                 if (!mainMap) initMainMap();
+                if (!isWithinServiceBounds(pos.lat, pos.lng)) {
+                    mainMap.setView(DONTRO_CENTER, DONTRO_MAP_DEFAULT_ZOOM, { animate: true });
+                    showToast('ตำแหน่งปัจจุบันของคุณอยู่นอกเขต ทต.ดอนตรอและบริเวณข้างเคียง (แผนที่ล็อกเฉพาะเขตบริการ)', 'warning');
+                    return;
+                }
                 if (userLocationMarker) mainMap.removeLayer(userLocationMarker);
                 if (userAccuracyCircle) mainMap.removeLayer(userAccuracyCircle);
                 userAccuracyCircle = L.circle([pos.lat, pos.lng], {
@@ -9269,7 +9329,11 @@ function normalizeFineAngleCw(deg) {
                     applySavedOverlaysToAllMaps();
                     if (mainMap && mainGeoJsonOverlayLayer) {
                         const b = mainGeoJsonOverlayLayer.getBounds();
-                        if (b && b.isValid()) mainMap.fitBounds(b, { maxZoom: 18 });
+                        if (b && b.isValid() && getDontroMapMaxBounds().intersects(b)) {
+                            mainMap.fitBounds(b, { maxZoom: 18 });
+                        } else {
+                            mainMap.setView(DONTRO_CENTER, DONTRO_MAP_DEFAULT_ZOOM);
+                        }
                     }
                     document.getElementById('modal-drive-map')?.classList.add('hidden');
                     showToast(`ซ้อนผัง GeoJSON (${count} รายการ) เรียบร้อย — แสดงทั้งแผนที่หลักและหน้าปักหมุด`, 'success');
@@ -9338,6 +9402,13 @@ function normalizeFineAngleCw(deg) {
                 const lat = Number(document.getElementById('gps-picker-lat')?.value);
                 const lng = Number(document.getElementById('gps-picker-lng')?.value);
                 if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && gpsPickerMap) {
+                    if (!isWithinServiceBounds(lat, lng)) {
+                        const c = gpsPickerMap.getCenter();
+                        document.getElementById('gps-picker-lat').value = c.lat.toFixed(6);
+                        document.getElementById('gps-picker-lng').value = c.lng.toFixed(6);
+                        showToast('พิกัดที่กรอกอยู่นอกเขต ทต.ดอนตรอและบริเวณข้างเคียง', 'warning');
+                        return;
+                    }
                     gpsPickerProgrammaticMove = true;
                     gpsPickerMap.setView([lat, lng], Math.max(gpsPickerMap.getZoom(), 19));
                     gpsPickerCurrentAccuracy = 1;
@@ -9354,6 +9425,15 @@ function normalizeFineAngleCw(deg) {
                 updateGpsPickerAccuracyUI(null, 'กำลังจับสัญญาณดาวเทียม (กรุณายืนนิ่งหน้าบ้าน 2-5 วินาที)...');
 
                 const renderPickerFix = (fix, isFinal) => {
+                    if (!fix.withinBounds) {
+                        updateGpsPickerAccuracyUI(
+                            fix.accuracy,
+                            isFinal
+                                ? 'ตำแหน่งมือถืออยู่นอกเขต ทต.ดอนตรอและบริเวณข้างเคียง — กรุณาเลื่อนเป้าสีแดงปักหมุดภายในเขตแผนที่'
+                                : `ตรวจพบสัญญาณนอกเขต ทต.ดอนตรอ (${fix.samples} ตัวอย่าง)...`
+                        );
+                        return;
+                    }
                     document.getElementById('gps-picker-lat').value = fix.lat.toFixed(6);
                     document.getElementById('gps-picker-lng').value = fix.lng.toFixed(6);
                     gpsPickerCurrentAccuracy = fix.accuracy;
@@ -9363,12 +9443,11 @@ function normalizeFineAngleCw(deg) {
                         gpsPickerMap.setView([fix.lat, fix.lng], fix.accuracy <= 25 ? 20 : 18);
                         drawPickerMobileReference(fix);
                     }
-                    const outNote = fix.withinBounds ? '' : ' • นอกเขต ทต.ดอนตรอ';
                     updateGpsPickerAccuracyUI(
                         fix.accuracy,
                         isFinal
-                            ? `ซูมเข้าหน้าบ้านแล้ว (±${Math.round(fix.accuracy)} ม.${outNote}) — เลื่อนเป้าสีแดงให้ตรงจุดติดตั้งมิเตอร์แล้วกดยืนยัน`
-                            : `กำลังปรับสัญญาณ GPS... (${fix.samples} ตัวอย่าง${outNote})`
+                            ? `ซูมเข้าหน้าบ้านแล้ว (±${Math.round(fix.accuracy)} ม.) — เลื่อนเป้าสีแดงให้ตรงจุดติดตั้งมิเตอร์แล้วกดยืนยัน`
+                            : `กำลังปรับสัญญาณ GPS... (${fix.samples} ตัวอย่าง)`
                     );
                 };
 
@@ -9384,7 +9463,11 @@ function normalizeFineAngleCw(deg) {
                     return;
                 }
                 renderPickerFix(pos, true);
-                showToast(`ซูมมาที่ตำแหน่งคุณ (±${Math.round(pos.accuracy)} ม.) เลื่อนเป้าสีแดงให้ตรงตู้มิเตอร์ได้เลย`, pos.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M ? 'success' : 'warning');
+                if (!pos.withinBounds) {
+                    showToast('ตำแหน่งมือถืออยู่นอกเขต ทต.ดอนตรอและบริเวณข้างเคียง (สามารถเลื่อนเป้าสีแดงปักหมุดเองบนแผนที่ได้)', 'warning');
+                } else {
+                    showToast(`ซูมมาที่ตำแหน่งคุณ (±${Math.round(pos.accuracy)} ม.) เลื่อนเป้าสีแดงให้ตรงตู้มิเตอร์ได้เลย`, pos.accuracy <= GPS_CONFIG.MAX_ACCEPTABLE_ACCURACY_M ? 'success' : 'warning');
+                }
             });
 
             document.getElementById('btn-gps-picker-save')?.addEventListener('click', async () => {
@@ -9392,6 +9475,10 @@ function normalizeFineAngleCw(deg) {
                 const lng = Number(document.getElementById('gps-picker-lng').value);
                 if (isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
                     showToast('กรุณาระบุพิกัดให้ถูกต้อง', 'warning');
+                    return;
+                }
+                if (!isWithinServiceBounds(lat, lng)) {
+                    showToast('ไม่สามารถบันทึกได้: พิกัดอยู่นอกเขต ทต.ดอนตรอและบริเวณข้างเคียง', 'warning');
                     return;
                 }
                 const target = metersData.find(m => m.code === gpsPickerTargetCode);
