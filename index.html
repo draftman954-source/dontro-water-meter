@@ -1138,7 +1138,7 @@
 
                 <div class="space-y-2">
                     <div class="relative">
-                        <input type="password" id="input-gemini-api-key" placeholder="วาง Gemini API Key (AIzaSy...)"
+                        <input type="password" id="input-gemini-api-key" placeholder="วาง Gemini API Key (AIzaSy... หรือ AQ....)"
                             class="w-full pl-3.5 pr-20 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500">
                         <button type="button" id="btn-toggle-gemini-key-vis" title="แสดง/ซ่อน Gemini API Key"
                             class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-700 text-[11px] font-display font-semibold flex items-center gap-1 active:scale-95 transition">
@@ -7117,7 +7117,7 @@ function normalizeFineAngleCw(deg) {
         }
 
  // ==================== GEMINI AI VISION (OPTIMIZED: NO 2.5 FLASH, HYBRID + FINE DESKEW + 180° FLIP) ====================
-        const AI_MODEL_CACHE_STORAGE_KEY = 'swm_ai_model_cache_v7';
+        const AI_MODEL_CACHE_STORAGE_KEY = 'swm_ai_model_cache_v8';
         let aiModelCacheHydrated = false;
 
         function hydrateGeminiModelCacheOnce() {
@@ -7185,8 +7185,11 @@ function normalizeFineAngleCw(deg) {
             const models = getOrderedGeminiModels(tier);
             let lastErr = null;
 
+            const isVertexExpressKey = geminiApiKey.startsWith('AQ.');
             for (const model of models) {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+                const url = isVertexExpressKey
+                    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`
+                    : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
                 let currentBody = requestBody;
                 for (let attempt = 0; attempt < 3; attempt++) {
                     try {
@@ -7324,7 +7327,8 @@ function normalizeFineAngleCw(deg) {
                 });
                 if (box) {
                     box.className = 'rounded-xl p-2.5 text-[11px] leading-relaxed break-words bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold';
-                    box.textContent = `✓ เชื่อมต่อสำเร็จ! โมเดลที่ใช้งานได้: ${model}`;
+                    const epLabel = geminiApiKey.startsWith('AQ.') ? 'Vertex AI Express (AQ.)' : 'AI Studio (AIzaSy)';
+                    box.textContent = `✓ เชื่อมต่อสำเร็จ! (${epLabel}) โมเดลที่ใช้งานได้: ${model}`;
                 }
                 showToast(`เชื่อมต่อ Gemini AI สำเร็จ! (โมเดล: ${model})`, 'success');
             } catch (err) {
