@@ -1130,7 +1130,7 @@
                         </div>
                         <div>
                             <h3 class="font-display font-bold text-slate-800 text-sm sm:text-base">ตั้งค่า Gemini AI Key (อ่านเลขมิเตอร์)</h3>
-                            <p class="text-[11px] text-slate-500 mt-0.5">เก็บในเครื่องนี้เท่านั้น • ผู้จดมิเตอร์ใส่ Key ฟรีเองได้ • <code class="font-mono text-sky-700">gemini-3.5-flash-lite / gemini-3.5-flash</code> (Thinking: <span id="settings-ai-thinking-label" class="font-semibold text-sky-700">LOW</span>)</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">เก็บในเครื่องนี้เท่านั้น • ผู้จดมิเตอร์ใส่ Key ฟรีเองได้ • <code class="font-mono text-sky-700">gemini-3.5-flash-lite (สำรอง 3.1/2.5)</code> (Thinking: <span id="settings-ai-thinking-label" class="font-semibold text-sky-700">LOW</span>)</p>
                         </div>
                     </div>
                     <span id="gemini-key-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold shrink-0">ยังไม่ใส่ Key</span>
@@ -1920,12 +1920,24 @@
         };
 
         const GEMINI_MODELS_FLASH_FIRST = [
+            'gemini-3.8-flash',
+            'gemini-3.6-flash',
             'gemini-3.5-flash',
-            'gemini-3.5-flash-lite'
+            'gemini-3.5-flash-lite',
+            'gemini-4-hydrogen',
+            'gemini-3.1-flash-lite',
+            'gemini-2.5-flash',
+            'gemini-2.5-flash-lite'
         ];
         const GEMINI_MODELS_LITE_FIRST = [
             'gemini-3.5-flash-lite',
-            'gemini-3.5-flash'
+            'gemini-3.8-flash',
+            'gemini-3.6-flash',
+            'gemini-4-hydrogen',
+            'gemini-3.1-flash-lite',
+            'gemini-3.5-flash',
+            'gemini-2.5-flash-lite',
+            'gemini-2.5-flash'
         ];
         const GEMINI_MODELS_PRIORITY = GEMINI_MODELS_FLASH_FIRST;
 
@@ -7094,7 +7106,7 @@ function normalizeFineAngleCw(deg) {
         }
 
  // ==================== GEMINI AI VISION (OPTIMIZED: NO 2.5 FLASH, HYBRID + FINE DESKEW + 180° FLIP) ====================
-        const AI_MODEL_CACHE_STORAGE_KEY = 'swm_ai_model_cache_v4';
+        const AI_MODEL_CACHE_STORAGE_KEY = 'swm_ai_model_cache_v5';
         let aiModelCacheHydrated = false;
 
         function hydrateGeminiModelCacheOnce() {
@@ -7165,7 +7177,7 @@ function normalizeFineAngleCw(deg) {
             for (const model of models) {
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
                 let currentBody = requestBody;
-                for (let attempt = 0; attempt < 2; attempt++) {
+                for (let attempt = 0; attempt < 3; attempt++) {
                     try {
                         const res = await fetchWithTimeout(url, {
                             method: 'POST',
@@ -7181,7 +7193,7 @@ function normalizeFineAngleCw(deg) {
                             const finishReason = cand?.finishReason || '';
 
                             // หากโหมด Thinking ใช้โทเคนจนเต็ม maxOutputTokens แล้วไม่เหลือข้อความคำตอบ ให้ลองใหม่ทันทีโดยเพิ่ม maxOutputTokens และปิด thinkingConfig
-                            if (attempt === 0 && (!answerText || finishReason === 'MAX_TOKENS')) {
+                            if (attempt < 2 && (!answerText || finishReason === 'MAX_TOKENS')) {
                                 const retryGen = { ...(currentBody?.generationConfig || {}) };
                                 retryGen.maxOutputTokens = Math.max(Number(retryGen.maxOutputTokens) || 0, 2048);
                                 delete retryGen.thinkingConfig;
@@ -7213,14 +7225,15 @@ function normalizeFineAngleCw(deg) {
                             break;
                         }
                         if (status === 400) {
-                            if (attempt === 0 && currentBody?.generationConfig?.thinkingConfig) {
+                            if (attempt < 2 && currentBody?.generationConfig?.thinkingConfig) {
                                 // ขั้นแรกตัดเฉพาะ thinkingConfig ออก (คง responseSchema ไว้เพื่อให้คืน JSON ตรงโครงสร้าง)
                                 const fallbackGen = { ...currentBody.generationConfig };
                                 delete fallbackGen.thinkingConfig;
                                 currentBody = { ...currentBody, generationConfig: fallbackGen };
                                 continue;
                             }
-                            if (attempt === 0 && currentBody?.generationConfig?.responseSchema) {
+                            if (attempt < 2 && currentBody?.generationConfig?.responseSchema) {
+                                // ขั้นถัดไปหากยัง 400 ให้ตัด responseSchema ออกด้วยเหมือน index (24)/(25)
                                 const fallbackGen = { ...currentBody.generationConfig };
                                 delete fallbackGen.responseSchema;
                                 currentBody = { ...currentBody, generationConfig: fallbackGen };
