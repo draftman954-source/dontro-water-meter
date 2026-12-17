@@ -1137,8 +1137,15 @@
                 </div>
 
                 <div class="space-y-2">
-                    <input type="password" id="input-gemini-api-key" placeholder="วาง Gemini API Key (AIzaSy...)"
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    <div class="relative">
+                        <input type="password" id="input-gemini-api-key" placeholder="วาง Gemini API Key (AIzaSy...)"
+                            class="w-full pl-3.5 pr-20 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <button type="button" id="btn-toggle-gemini-key-vis" title="แสดง/ซ่อน Gemini API Key"
+                            class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-700 text-[11px] font-display font-semibold flex items-center gap-1 active:scale-95 transition">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            <span>แสดง</span>
+                        </button>
+                    </div>
                     <div class="grid grid-cols-2 gap-2">
                         <button type="button" id="btn-save-gemini-key"
                             class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
@@ -1149,6 +1156,7 @@
                             <i data-lucide="zap" class="w-4 h-4 text-emerald-600"></i> ทดสอบ AI
                         </button>
                     </div>
+                    <div id="gemini-test-result-box" class="hidden rounded-xl p-2.5 text-[11px] leading-relaxed break-words"></div>
                     <p class="text-[11px] text-slate-500">ขอ Key ฟรีได้ที่ <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-sky-600 font-semibold underline">aistudio.google.com/apikey</a></p>
                 </div>
             </div>
@@ -1232,8 +1240,15 @@
                     </div>
 
                     <div class="space-y-2">
-                        <input type="password" id="input-gmaps-api-key" placeholder="วาง Google Maps JavaScript API Key (AIzaSy...) หรือเว้นว่าง"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <div class="relative">
+                            <input type="password" id="input-gmaps-api-key" placeholder="วาง Google Maps JavaScript API Key (AIzaSy...) หรือเว้นว่าง"
+                                class="w-full pl-3.5 pr-20 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <button type="button" id="btn-toggle-gmaps-key-vis" title="แสดง/ซ่อน Google Maps API Key"
+                                class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 text-[11px] font-display font-semibold flex items-center gap-1 active:scale-95 transition">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                <span>แสดง</span>
+                            </button>
+                        </div>
                         <button type="button" id="btn-save-gmaps-key"
                             class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
                             <i data-lucide="map-pin" class="w-4 h-4"></i> บันทึก Google Maps API Key
@@ -7106,7 +7121,7 @@ function normalizeFineAngleCw(deg) {
         }
 
  // ==================== GEMINI AI VISION (OPTIMIZED: NO 2.5 FLASH, HYBRID + FINE DESKEW + 180° FLIP) ====================
-        const AI_MODEL_CACHE_STORAGE_KEY = 'swm_ai_model_cache_v5';
+        const AI_MODEL_CACHE_STORAGE_KEY = 'swm_ai_model_cache_v6';
         let aiModelCacheHydrated = false;
 
         function hydrateGeminiModelCacheOnce() {
@@ -7210,10 +7225,34 @@ function normalizeFineAngleCw(deg) {
 
                         const errText = await res.text();
                         const status = res.status;
-                        lastErr = new Error(`HTTP ${status} (${model}): ${errText.slice(0, 140)}`);
+                        let errMsg = errText.slice(0, 220);
+                        try {
+                            const errJson = JSON.parse(errText);
+                            if (errJson?.error?.message) errMsg = String(errJson.error.message);
+                        } catch (_) {}
+                        const errLower = errMsg.toLowerCase();
+                        lastErr = new Error(`HTTP ${status} (${model}): ${errMsg.slice(0, 180)}`);
 
-                        if (status === 401 || status === 403) {
-                            throw new Error(`API Key ไม่ถูกต้องหรือไม่มีสิทธิ์ (HTTP ${status})`);
+                        if (status === 401) {
+                            throw new Error(`API Key ไม่ถูกต้อง (HTTP 401): ${errMsg.slice(0, 160)}`);
+                        }
+                        if (status === 403) {
+                            if (errLower.includes('leaked')) {
+                                throw new Error(`API Key นี้ถูก Google ระงับเพราะพบการรั่วไหล (HTTP 403: leaked) — กรุณาสร้าง Key ใหม่ที่ aistudio.google.com/apikey`);
+                            }
+                            if (errLower.includes('referer') || errLower.includes('referrer')) {
+                                throw new Error(`API Key ติดจำกัดโดเมนเว็บ (HTTP 403: Referrer Blocked) — กรุณาปลดข้อจำกัดใน Google Cloud หรือสร้าง Key ใหม่ใน AI Studio`);
+                            }
+                            if (errLower.includes('has not been used') || errLower.includes('is disabled') || errLower.includes('service_disabled')) {
+                                throw new Error(`โปรเจกต์ของ Key นี้ยังไม่เปิดใช้ Generative Language API (HTTP 403) — กรุณาสร้าง Key ใหม่ผ่าน Google AI Studio`);
+                            }
+                            if (errLower.includes('api key not valid') || errLower.includes('api_key_invalid') || errLower.includes('unregistered callers')) {
+                                throw new Error(`API Key ไม่ถูกต้องหรือถูกปิดใช้งาน (HTTP 403): ${errMsg.slice(0, 140)}`);
+                            }
+                            // หากเป็น 403 เฉพาะโมเดลนี้ (เช่น Key ฟรียังไม่มีสิทธิ์ใช้รุ่น 3.5/3.8) ให้ข้ามไปลองโมเดลสำรองถัดไปอัตโนมัติ
+                            unavailableGeminiModels.add(model);
+                            persistGeminiModelCache();
+                            break;
                         }
                         if (status === 404) {
                             unavailableGeminiModels.add(model);
@@ -7251,7 +7290,7 @@ function normalizeFineAngleCw(deg) {
                         throw lastErr;
                     } catch (err) {
                         lastErr = err;
-                        if (err.message && err.message.includes('API Key ไม่ถูกต้อง')) throw err;
+                        if (err.message && (err.message.includes('API Key ไม่ถูกต้อง') || err.message.includes('API Key นี้ถูก') || err.message.includes('API Key ติดจำกัด') || err.message.includes('Generative Language API'))) throw err;
                         break;
                     }
                 }
@@ -7260,9 +7299,26 @@ function normalizeFineAngleCw(deg) {
         }
 
         async function testGeminiApiKey() {
+            const box = document.getElementById('gemini-test-result-box');
+            const inputVal = (document.getElementById('input-gemini-api-key')?.value || '').trim();
+            if (inputVal && inputVal !== geminiApiKey) {
+                geminiApiKey = inputVal;
+                localStorage.setItem(STORAGE_KEYS.GEMINI_API_KEY, geminiApiKey);
+                unavailableGeminiModels.clear();
+                rateLimitedGeminiModels.clear();
+                lastWorkingModelByTier = { FLASH: '', LITE: '' };
+                lastWorkingGeminiModel = '';
+                localStorage.removeItem(AI_MODEL_CACHE_STORAGE_KEY);
+                updateGeminiKeyBadge();
+            }
             if (!geminiApiKey) {
                 showToast('กรุณากรอกและบันทึก Gemini API Key ก่อนทดสอบ', 'warning');
                 return;
+            }
+            if (box) {
+                box.className = 'rounded-xl p-2.5 text-[11px] leading-relaxed break-words bg-sky-50 border border-sky-200 text-sky-800';
+                box.textContent = 'กำลังทดสอบการเชื่อมต่อ Gemini AI และค้นหารุ่นที่ Key ฟรีของคุณใช้งานได้...';
+                box.classList.remove('hidden');
             }
             showToast('กำลังทดสอบการเชื่อมต่อ Gemini AI...', 'info');
             try {
@@ -7270,8 +7326,16 @@ function normalizeFineAngleCw(deg) {
                     contents: [{ parts: [{ text: 'Reply with OK' }] }],
                     generationConfig: { maxOutputTokens: 256 }
                 });
+                if (box) {
+                    box.className = 'rounded-xl p-2.5 text-[11px] leading-relaxed break-words bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold';
+                    box.textContent = `✓ เชื่อมต่อสำเร็จ! โมเดลที่ใช้งานได้: ${model}`;
+                }
                 showToast(`เชื่อมต่อ Gemini AI สำเร็จ! (โมเดล: ${model})`, 'success');
             } catch (err) {
+                if (box) {
+                    box.className = 'rounded-xl p-2.5 text-[11px] leading-relaxed break-words bg-rose-50 border border-rose-200 text-rose-800';
+                    box.textContent = `✗ ทดสอบไม่สำเร็จ: ${err.message}`;
+                }
                 showToast('ทดสอบ AI ไม่สำเร็จ: ' + err.message, 'error');
             }
         }
@@ -10911,9 +10975,28 @@ function normalizeFineAngleCw(deg) {
             document.getElementById('btn-save-gemini-key')?.addEventListener('click', () => {
                 geminiApiKey = (document.getElementById('input-gemini-api-key')?.value || '').trim();
                 localStorage.setItem(STORAGE_KEYS.GEMINI_API_KEY, geminiApiKey);
+                unavailableGeminiModels.clear();
+                rateLimitedGeminiModels.clear();
+                lastWorkingModelByTier = { FLASH: '', LITE: '' };
+                lastWorkingGeminiModel = '';
+                localStorage.removeItem(AI_MODEL_CACHE_STORAGE_KEY);
+                document.getElementById('gemini-test-result-box')?.classList.add('hidden');
                 updateGeminiKeyBadge();
-                showToast(geminiApiKey ? 'บันทึก Gemini API Key เรียบร้อย' : 'ลบ Gemini API Key แล้ว', 'success');
+                showToast(geminiApiKey ? 'บันทึก Gemini API Key เรียบร้อย (ล้างแคชโมเดลแล้ว)' : 'ลบ Gemini API Key แล้ว', 'success');
             });
+            const bindApiKeyVisibilityToggle = (btnId, inputId) => {
+                const btn = document.getElementById(btnId);
+                btn?.addEventListener('click', () => {
+                    const inp = document.getElementById(inputId);
+                    if (!inp) return;
+                    const wasVisible = inp.type === 'text';
+                    inp.type = wasVisible ? 'password' : 'text';
+                    btn.innerHTML = `<i data-lucide="${wasVisible ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i><span>${wasVisible ? 'แสดง' : 'ซ่อน'}</span>`;
+                    if (window.lucide) lucide.createIcons();
+                });
+            };
+            bindApiKeyVisibilityToggle('btn-toggle-gemini-key-vis', 'input-gemini-api-key');
+            bindApiKeyVisibilityToggle('btn-toggle-gmaps-key-vis', 'input-gmaps-api-key');
             document.getElementById('btn-test-gemini-key')?.addEventListener('click', testGeminiApiKey);
             document.getElementById('btn-save-gmaps-key')?.addEventListener('click', async () => {
                 if (!requireAdminAccess('บันทึก Google Maps API Key')) return;
