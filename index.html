@@ -334,12 +334,17 @@
                         <i data-lucide="lock" id="header-role-icon" class="w-3.5 h-3.5 text-amber-200"></i>
                         <span id="header-role-text">คนจด</span>
                     </button>
-
-                    <button type="button" onclick="window.syncFromGoogleSheets(true)" title="ซิงก์ข้อมูลจาก Google Sheets"
+<button type="button" onclick="window.syncFromGoogleSheets(true)" title="ซิงก์ข้อมูลจาก Google Sheets"
                         class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-xs font-medium border border-white/25 active:scale-95 transition">
                         <span id="header-sync-dot" class="w-2 h-2 rounded-full bg-amber-300"></span>
                         <span id="header-sync-text" class="hidden sm:inline">พร้อมใช้งาน</span>
                         <i data-lucide="refresh-cw" id="header-sync-icon" class="w-3.5 h-3.5"></i>
+                    </button>
+
+                    <button type="button" id="btn-header-logout" onclick="window.handleStaffLogoutClick()" title="ออกจากระบบ / ล็อกหน้าจอ"
+                        class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-rose-500/85 hover:bg-rose-500 backdrop-blur-md text-white text-[11px] font-display font-semibold border border-rose-200/40 shadow-sm active:scale-95 transition">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">ล็อกออก</span>
                     </button>
                 </div>
             </div>
@@ -3946,7 +3951,7 @@ function loadGpsLookup_(ss, preferredSheetName) {
             setTimeout(() => inp?.focus(), 80);
         }
 
-        function forceLogoutAndClearSession(reasonMsg = 'ออกจากระบบและล็อกหน้าจอเรียบร้อย', clearLocalMeters = true) {
+       function forceLogoutAndClearSession(reasonMsg = 'ออกจากระบบและล็อกหน้าจอเรียบร้อย', clearLocalMeters = true) {
             isStaffAuthenticated = false;
             activeStaffPin = '';
             isAdminMode = false;
@@ -3970,6 +3975,38 @@ function loadGpsLookup_(ss, preferredSheetName) {
             refreshAllViews();
             showStaffLockOverlay(reasonMsg);
         }
+
+        window.handleStaffLogoutClick = function () {
+            if (isSavingReading || isBackgroundFlushing) {
+                showToast('กำลังส่งข้อมูลขึ้น Google Sheets กรุณารอสักครู่ก่อนออกจากระบบ', 'warning');
+                return;
+            }
+            const pendingCount = Array.isArray(colabQueue) ? colabQueue.length : 0;
+            const confirmMsg = pendingCount > 0
+                ? `ยังมีรายการค้างส่งขึ้น Google Sheets อยู่ ${pendingCount} รายการ (คิวออฟไลน์ยังเก็บไว้ในเครื่องไม่หาย)\nต้องการออกจากระบบและล็อกหน้าจอเลยหรือไม่?`
+                : 'ต้องการออกจากระบบและล็อกหน้าจอใช่หรือไม่?';
+
+            if (!confirm(confirmMsg)) return;
+
+            forceLogoutAndClearSession('', true);
+            setStaffLoginStatus('ออกจากระบบเรียบร้อยแล้ว กรุณากรอกรหัส PIN เพื่อเข้าใช้งานใหม่', false);
+        };
+
+        window.handleStaffLogoutClick = function () {
+            if (isSavingReading || isBackgroundFlushing) {
+                showToast('กำลังส่งข้อมูลขึ้น Google Sheets กรุณารอสักครู่ก่อนออกจากระบบ', 'warning');
+                return;
+            }
+            const pendingCount = Array.isArray(colabQueue) ? colabQueue.length : 0;
+            const confirmMsg = pendingCount > 0
+                ? `ยังมีรายการค้างส่งขึ้น Google Sheets อยู่ ${pendingCount} รายการ (คิวออฟไลน์ยังเก็บไว้ในเครื่องไม่หาย)\nต้องการออกจากระบบและล็อกหน้าจอเลยหรือไม่?`
+                : 'ต้องการออกจากระบบและล็อกหน้าจอใช่หรือไม่?';
+
+            if (!confirm(confirmMsg)) return;
+
+            forceLogoutAndClearSession('', true);
+            setStaffLoginStatus('ออกจากระบบเรียบร้อยแล้ว กรุณากรอกรหัส PIN เพื่อเข้าใช้งานใหม่', false);
+        };
 
         // ==================== ROLE-BASED ACCESS CONTROL (READER VS ADMIN) ====================
         function applyRoleAccessUI() {
