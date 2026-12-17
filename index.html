@@ -2036,6 +2036,13 @@ function verifyStaffAccess_(pin) {
   return { configured: true, valid: false, role: '' };
 }
 
+function verifyAdminPin_(pin) {
+  const savedPin = String(PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '').trim();
+  if (!savedPin) return { configured: false, valid: false };
+  const inputPin = String(pin || '').trim();
+  return { configured: true, valid: inputPin !== '' && inputPin === savedPin };
+}
+
 function extractDriveFileId_(urlOrId) {
   const s = String(urlOrId || '').trim();
   if (!s) return '';
@@ -2654,6 +2661,284 @@ function writeSingleReadingLocked_(ss, payload, uploadedPhoto, sharedCtx) {
 }
 
 /**
+ * แก้ไขหรือเพิ่มข้อมูลหลักของมิเตอร์ในแท็บ ฐานข้อมูลมิเตอร์ + ซิงก์แท็บรายเดือน + แท็บพิกัด GPS (เฉพาะแอดมิน)
+ */
+function updateMeterMasterLocked_(ss, payload) {
+  const requestedSheet = String(payload.sheet || '').trim();
+  const mainSheet = (requestedSheet && ss.getSheetByName(requestedSheet))
+    || ss.getSheetByName(SHEET_MAIN)
+    || ss.getSheets()[0];
+
+  const billingLabel = String(payload.billingLabel || '').trim();
+  const code = String(payload.code || '').trim();
+  const originalCode = String(payload.originalCode || '').trim();
+  const owner = String(payload.owner || '').trim();
+  const zone = String(payload.zone || '').trim();
+  const address = String(payload.address || '').trim();
+  const prevReading = payload.prevReading !== null && payload.prevReading !== '' && !isNaN(Number(payload.prevReading))
+    ? Number(payload.prevReading) : 0;
+  const hasCurr = payload.currReading !== null && payload.currReading !== undefined && payload.currReading !== '' && !isNaN(Number(payload.currReading));
+  const currReading = hasCurr ? Number(payload.currReading) : '';
+
+  if (!code || !owner) {
+    throw new Error('กรุณาระบุรหัสมิเตอร์และชื่อผู้ใช้น้ำ');
+  }
+
+  const ctx = buildMainSheetContext_(mainSheet, hasCurr ? billingLabel : '');
+  if (!ctx) throw new Error('ไม่พบหัวตารางในแท็บฐานข้อมูลมิเตอร์');
+
+  let monthColToClear = ctx.targetCol;
+  if (!monthColToClear && billingLabel) {
+    const headRowVals = mainSheet.getRange(ctx.headerRowIdx + 1, 1, 1, Math.max(mainSheet.getLastColumn(), 1)).getDisplayValues()[0] || [];
+    const foundMonthIdx = headRowVals.indexOf('หน่วย_' + billingLabel);
+    if (foundMonthIdx >= 0) monthColToClear = foundMonthIdx + 1;
+  }
+
+  const origNorm = originalCode ? normalizeMeterCode_(originalCode) : '';
+  const newNorm = normalizeMeterCode_(code);
+  const matchedRow = (origNorm && ctx.codeToRow[origNorm]) || ctx.codeToRow[newNorm] || -1;
+
+  let actionType = 'added';
+  if (matchedRow > 0) {
+    const rowWidth = Math.max(ctx.totalCols, ctx.targetCol || 0, monthColToClear || 0);
+    const rowVals = mainSheet.getRange(matchedRow, 1, 1, rowWidth).getValues()[0];
+    while (rowVals.length < rowWidth) rowVals.push('');
+    if (ctx.idxCode >= 0) rowVals[ctx.idxCode] = code;
+    if (ctx.idxOwner >= 0) rowVals[ctx.idxOwner] = owner;
+    if (ctx.idxZone >= 0) rowVals[ctx.idxZone] = zone;
+    if (ctx.idxAddr >= 0) rowVals[ctx.idxAddr] = address;
+    if (ctx.idxPrev >= 0) rowVals[ctx.idxPrev] = prevReading;
+    if (ctx.idxCurr >= 0) rowVals[ctx.idxCurr] = hasCurr ? currReading : '';
+    if (ctx.targetCol > 0) rowVals[ctx.targetCol - 1] = hasCurr ? currReading : '';
+    else if (monthColToClear > 0 && !hasCurr) rowVals[monthColToClear - 1] = '';
+    mainSheet.getRange(matchedRow, 1, 1, rowWidth).setValues([rowVals]);
+    actionType = 'updated';
+  } else {
+    const totalCols = Math.max(ctx.totalCols, ctx.targetCol || 0);
+    const newRow = new Array(totalCols).fill('');
+    if (ctx.idxCode >= 0) newRow[ctx.idxCode] = code;
+    if (ctx.idxOwner >= 0) newRow[ctx.idxOwner] = owner;
+    if (ctx.idxZone >= 0) newRow[ctx.idxZone] = zone;
+    if (ctx.idxAddr >= 0) newRow[ctx.idxAddr] = address;
+    if (ctx.idxPrev >= 0) newRow[ctx.idxPrev] = prevReading;
+    if (ctx.idxCurr >= 0) newRow[ctx.idxCurr] = hasCurr ? currReading : '';
+    if (ctx.targetCol > 0) newRow[ctx.targetCol - 1] = hasCurr ? currReading : '';
+    const appendedRowNum = mainSheet.getLastRow() + 1;
+    mainSheet.getRange(appendedRowNum, 1, 1, totalCols).setValues([newRow]);
+    actionType = 'added';
+  }
+
+  // ซิงก์แท็บรายเดือน (จดมิเตอร์_MM-YYYY) เพื่อให้ทุกเครื่องดึงข้อมูลตรงกัน
+  let monthlyUpdated = false;
+  if (billingLabel) {
+    const monthlySheetName = 'จดมิเตอร์_' + billingLabel.replace('/', '-');
+    const existingMonthlySheet = ss.getSheetByName(monthlySheetName);
+    if (existingMonthlySheet || hasCurr) {
+      const mCtx = buildMonthlySheetContext_(ss, billingLabel);
+      const mRowIdx = (origNorm && mCtx.codeToRow[origNorm]) || mCtx.codeToRow[newNorm] || -1;
+      const rate = payload.waterRate !== undefined && !isNaN(Number(payload.waterRate)) ? Number(payload.waterRate) : 5;
+      const fee = payload.serviceFee !== undefined && !isNaN(Number(payload.serviceFee)) ? Number(payload.serviceFee) : 5;
+
+      if (mRowIdx > 0) {
+        const prevRow = mCtx.sheet.getRange(mRowIdx, 1, 1, mCtx.totalCols).getValues()[0];
+        while (prevRow.length < mCtx.totalCols) prevRow.push('');
+        if (mCtx.colZone >= 0) prevRow[mCtx.colZone] = zone;
+        if (mCtx.colCode >= 0) prevRow[mCtx.colCode] = code;
+        if (mCtx.colOwner >= 0) prevRow[mCtx.colOwner] = owner;
+        if (mCtx.colPeriod >= 0) prevRow[mCtx.colPeriod] = billingLabel;
+        if (hasCurr) {
+          const used = Math.max(0, currReading - prevReading);
+          if (mCtx.colCurr >= 0) prevRow[mCtx.colCurr] = currReading;
+          if (mCtx.colBill >= 0) prevRow[mCtx.colBill] = (used * rate) + fee;
+          if (mCtx.colTime >= 0) prevRow[mCtx.colTime] = new Date();
+        } else {
+          if (mCtx.colCurr >= 0) prevRow[mCtx.colCurr] = '';
+          if (mCtx.colBill >= 0) prevRow[mCtx.colBill] = '';
+        }
+        mCtx.sheet.getRange(mRowIdx, 1, 1, prevRow.length).setValues([prevRow]);
+        monthlyUpdated = true;
+      } else if (hasCurr) {
+        const used = Math.max(0, currReading - prevReading);
+        const rowValues = new Array(mCtx.totalCols).fill('');
+        if (mCtx.colZone >= 0) rowValues[mCtx.colZone] = zone;
+        if (mCtx.colCode >= 0) rowValues[mCtx.colCode] = code;
+        if (mCtx.colOwner >= 0) rowValues[mCtx.colOwner] = owner;
+        if (mCtx.colPeriod >= 0) rowValues[mCtx.colPeriod] = billingLabel;
+        if (mCtx.colCurr >= 0) rowValues[mCtx.colCurr] = currReading;
+        if (mCtx.colBill >= 0) rowValues[mCtx.colBill] = (used * rate) + fee;
+        if (mCtx.colStatus >= 0) rowValues[mCtx.colStatus] = 'ปกติ';
+        if (mCtx.colLat >= 0 && payload.lat !== null && payload.lat !== '' && !isNaN(Number(payload.lat))) rowValues[mCtx.colLat] = Number(payload.lat);
+        if (mCtx.colLng >= 0 && payload.lng !== null && payload.lng !== '' && !isNaN(Number(payload.lng))) rowValues[mCtx.colLng] = Number(payload.lng);
+        if (mCtx.colTime >= 0) rowValues[mCtx.colTime] = new Date();
+        if (mCtx.colNote >= 0) rowValues[mCtx.colNote] = '[แอดมินแก้ไข/เพิ่มข้อมูล]';
+        if (mCtx.colType >= 0) rowValues[mCtx.colType] = 'ฐานข้อมูลเดิม';
+        const newMRow = mCtx.sheet.getLastRow() + 1;
+        mCtx.sheet.getRange(newMRow, 1, 1, rowValues.length).setValues([rowValues]);
+        monthlyUpdated = true;
+      }
+    }
+  }
+
+  // ซิงก์แท็บพิกัด GPS (รองรับทั้งอัปเดตพิกัดและแก้ชื่อ/รหัสมิเตอร์)
+  let gpsUpdated = false;
+  const hasLat = payload.lat !== null && payload.lat !== undefined && payload.lat !== '' && !isNaN(Number(payload.lat));
+  const hasLng = payload.lng !== null && payload.lng !== undefined && payload.lng !== '' && !isNaN(Number(payload.lng));
+  const gpsName = payload.gpsSheetName || SHEET_GPS_DB;
+  const existingGpsSheet = ss.getSheetByName(gpsName);
+  if ((hasLat && hasLng) || (existingGpsSheet && originalCode)) {
+    const gpsCtx = buildGpsSheetContext_(ss, gpsName);
+    const oldGpsRow = (origNorm && gpsCtx.codeToRow[origNorm]) || gpsCtx.codeToRow[newNorm] || -1;
+    if (oldGpsRow > 0) {
+      gpsCtx.sheet.getRange(oldGpsRow, 1, 1, 4).setValues([[code, zone, owner, address]]);
+      if (origNorm && origNorm !== newNorm) {
+        delete gpsCtx.codeToRow[origNorm];
+        gpsCtx.codeToRow[newNorm] = oldGpsRow;
+      }
+    }
+    if (hasLat && hasLng) {
+      gpsUpdated = upsertGpsFast_(gpsCtx, {
+        code: code,
+        zone: zone,
+        owner: owner,
+        address: address,
+        lat: Number(payload.lat),
+        lng: Number(payload.lng),
+        gpsAccuracy: payload.gpsAccuracy !== undefined && payload.gpsAccuracy !== null ? Number(payload.gpsAccuracy) : 1
+      }, true);
+    }
+  }
+
+  return {
+    actionType: actionType,
+    code: code,
+    sheetName: mainSheet.getName(),
+    monthlyUpdated: monthlyUpdated,
+    gpsUpdated: gpsUpdated
+  };
+}
+
+/**
+ * เปิดรอบบิลเดือนใหม่บน Google Sheets (Rollover):
+ * ยกหน่วยล่าสุดรอบเก่าไปเป็น "หน่วยเดือนก่อน", ล้างคอลัมน์ "เดือนนี้", และสร้างแท็บ จดมิเตอร์_<รอบใหม่>
+ */
+function rolloverBillingLocked_(ss, payload) {
+  const fromBillingLabel = String(payload.fromBillingLabel || '').trim();
+  const toBillingLabel = String(payload.toBillingLabel || '').trim();
+  if (!toBillingLabel) {
+    throw new Error('ไม่ได้ระบุรอบบิลเดือนใหม่ (toBillingLabel)');
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  const rolloverKey = fromBillingLabel + '->' + toBillingLabel;
+  const lastRolloverKey = String(props.getProperty('LAST_ROLLOVER_KEY') || '').trim();
+  if (lastRolloverKey && lastRolloverKey === rolloverKey && !payload.force) {
+    return {
+      alreadyRolledOver: true,
+      fromBillingLabel: fromBillingLabel,
+      toBillingLabel: toBillingLabel,
+      rolledCount: 0,
+      newMonthlySheetName: 'จดมิเตอร์_' + toBillingLabel.replace('/', '-')
+    };
+  }
+
+  const requestedSheet = String(payload.sheet || '').trim();
+  const mainSheet = (requestedSheet && ss.getSheetByName(requestedSheet))
+    || ss.getSheetByName(SHEET_MAIN)
+    || ss.getSheets()[0];
+
+  const range = mainSheet.getDataRange();
+  const rows = range.getValues();
+  const displayRows = range.getDisplayValues();
+  if (!rows || rows.length <= 1) {
+    throw new Error('ไม่พบข้อมูลมิเตอร์ในแท็บ ' + mainSheet.getName());
+  }
+
+  const headerRowIdx = findHeaderRowIndex_(displayRows);
+  const headers = displayRows[headerRowIdx] || [];
+  const idxCode = detectColIdx_(headers, ['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'รหัส', 'มิเตอร์', 'code'], 0);
+  const idxPrev = detectColIdx_(headers, ['เดือนก่อน', 'ครั้งก่อน', 'หน่วยก่อน', 'หน่วยเดิม', 'ยอดยกมา', 'prev'], 3);
+  const idxCurr = detectColIdx_(headers, ['เดือนนี้', 'ใช้งานเดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 4);
+  if (idxPrev < 0) {
+    throw new Error('ไม่พบคอลัมน์หน่วยเดือนก่อนในแท็บ ' + mainSheet.getName());
+  }
+
+  const monthlyInfo = fromBillingLabel ? loadMonthlyReadingsLookup_(ss, fromBillingLabel) : { exists: false, map: {} };
+  const fromColHeader = fromBillingLabel ? ('หน่วย_' + fromBillingLabel) : '';
+  let idxFromCol = -1;
+  if (fromColHeader) {
+    for (let h = 0; h < headers.length; h++) {
+      if (String(headers[h] || '').trim() === fromColHeader) {
+        idxFromCol = h;
+        break;
+      }
+    }
+  }
+  const fallbackReadings = (payload.fallbackReadings && typeof payload.fallbackReadings === 'object') ? payload.fallbackReadings : {};
+
+  const dataRowCount = rows.length - (headerRowIdx + 1);
+  const prevColValues = [];
+  const currColValues = [];
+  let rolledCount = 0;
+
+  for (let i = headerRowIdx + 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    const d = displayRows[i] || [];
+    const code = idxCode >= 0 ? String(d[idxCode] || r[idxCode] || '').trim() : '';
+    const norm = code ? normalizeMeterCode_(code) : '';
+
+    let latestNum = null;
+    if (norm && monthlyInfo.exists) {
+      const mRec = monthlyInfo.map[norm] || monthlyInfo.map[code];
+      if (mRec && mRec.currReading !== null && mRec.currReading !== '' && !isNaN(Number(mRec.currReading))) {
+        latestNum = Number(mRec.currReading);
+      }
+    }
+    if (latestNum === null && idxFromCol >= 0) {
+      const rawF = String(d[idxFromCol] || r[idxFromCol] || '').replace(/,/g, '').trim();
+      if (rawF !== '' && !isNaN(Number(rawF))) latestNum = Number(rawF);
+    }
+    if (latestNum === null && idxCurr >= 0) {
+      const rawC = String(d[idxCurr] || r[idxCurr] || '').replace(/,/g, '').trim();
+      if (rawC !== '' && !isNaN(Number(rawC))) latestNum = Number(rawC);
+    }
+    if (latestNum === null && norm && fallbackReadings[norm] !== undefined && fallbackReadings[norm] !== null && !isNaN(Number(fallbackReadings[norm]))) {
+      latestNum = Number(fallbackReadings[norm]);
+    }
+
+    if (latestNum !== null) {
+      prevColValues.push([latestNum]);
+      rolledCount++;
+    } else {
+      prevColValues.push([r[idxPrev]]);
+    }
+    currColValues.push(['']);
+  }
+
+  const startRow = headerRowIdx + 2;
+  if (dataRowCount > 0) {
+    mainSheet.getRange(startRow, idxPrev + 1, dataRowCount, 1).setValues(prevColValues);
+    if (idxCurr >= 0) {
+      mainSheet.getRange(startRow, idxCurr + 1, dataRowCount, 1).setValues(currColValues);
+    }
+  }
+
+  const newMonthlyCtx = buildMonthlySheetContext_(ss, toBillingLabel);
+
+  props.setProperty('LAST_ROLLOVER_KEY', rolloverKey);
+  props.setProperty('ACTIVE_BILLING_PERIOD', toBillingLabel);
+
+  return {
+    alreadyRolledOver: false,
+    fromBillingLabel: fromBillingLabel,
+    toBillingLabel: toBillingLabel,
+    rolledCount: rolledCount,
+    totalRows: dataRowCount,
+    sheetName: mainSheet.getName(),
+    newMonthlySheetName: newMonthlyCtx.sheetName
+  };
+}
+
+/**
  * HTTP GET: ปิดการแจกข้อมูลมิเตอร์ผ่าน GET เพื่อป้องกันบุคคลภายนอกที่รู้ลิงก์ /exec เปิดดูข้อมูลได้โดยตรง
  */
 function doGet(e) {
@@ -2788,6 +3073,74 @@ function doPost(e) {
         }, true);
         SpreadsheetApp.flush();
         return buildJsonResponse_({ status: 'ok', gps_updated: gpsSaved });
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
+    // 7.5) แก้ไข / เพิ่มข้อมูลฐานข้อมูลมิเตอร์ (เฉพาะแอดมิน ภายใต้ LockService)
+    if (payload.action === 'update_meter_master') {
+      const adminCheck = verifyAdminPin_(payload.adminPin || payload.pin);
+      if (!adminCheck.configured || !adminCheck.valid) {
+        Utilities.sleep(800);
+        return buildJsonResponse_({
+          status: 'error',
+          adminRequired: true,
+          message: 'เฉพาะแอดมินเท่านั้นที่มีสิทธิ์แก้ไขหรือเพิ่มข้อมูลมิเตอร์บน Google Sheets'
+        });
+      }
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(15000)) {
+        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
+      }
+      try {
+        const res = updateMeterMasterLocked_(ss, payload);
+        SpreadsheetApp.flush();
+        return buildJsonResponse_({
+          status: 'ok',
+          supportsBatch: true,
+          action: 'update_meter_master',
+          result: res.actionType,
+          code: res.code,
+          sheetName: res.sheetName,
+          monthlyUpdated: res.monthlyUpdated,
+          gpsUpdated: res.gpsUpdated
+        });
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
+    // 7.6) เปิดรอบบิลเดือนใหม่ / ยกยอดขึ้นรอบถัดไปบน Google Sheets (เฉพาะแอดมิน ภายใต้ LockService)
+    if (payload.action === 'rollover_billing') {
+      const adminCheck = verifyAdminPin_(payload.adminPin || payload.pin);
+      if (!adminCheck.configured || !adminCheck.valid) {
+        Utilities.sleep(800);
+        return buildJsonResponse_({
+          status: 'error',
+          adminRequired: true,
+          message: 'เฉพาะแอดมินเท่านั้นที่มีสิทธิ์เปิดรอบบิลเดือนใหม่บน Google Sheets'
+        });
+      }
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(25000)) {
+        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองเปิดรอบบิลใหม่อีกครั้ง' });
+      }
+      try {
+        const res = rolloverBillingLocked_(ss, payload);
+        SpreadsheetApp.flush();
+        return buildJsonResponse_({
+          status: 'ok',
+          supportsBatch: true,
+          action: 'rollover_billing',
+          alreadyRolledOver: res.alreadyRolledOver,
+          fromBillingLabel: res.fromBillingLabel,
+          toBillingLabel: res.toBillingLabel,
+          rolledCount: res.rolledCount,
+          totalRows: res.totalRows || 0,
+          sheetName: res.sheetName || SHEET_MAIN,
+          newMonthlySheetName: res.newMonthlySheetName
+        });
       } finally {
         lock.releaseLock();
       }
@@ -3450,6 +3803,7 @@ function loadGpsLookup_(ss, preferredSheetName) {
 
         async function enqueueOfflinePayload(payload) {
             const clientId = payload.clientId || generateUploadClientId();
+            const targetAction = String(payload.action || 'save_reading');
             const targetNorm = normalizeMeterCode(payload.code);
             const targetPeriod = String(payload.billingLabel || '').trim();
             try {
@@ -3462,7 +3816,8 @@ function loadGpsLookup_(ss, preferredSheetName) {
                         const existing = getAllReq.result || [];
                         let inheritedPhoto = '';
                         for (const old of existing) {
-                            if (normalizeMeterCode(old.code) === targetNorm && String(old.billingLabel || '').trim() === targetPeriod) {
+                            const oldAction = String(old.action || 'save_reading');
+                            if (oldAction === targetAction && normalizeMeterCode(old.code) === targetNorm && String(old.billingLabel || '').trim() === targetPeriod) {
                                 if (!payload.imageBase64 && old.imageBase64) inheritedPhoto = old.imageBase64;
                                 if (old.queueId !== undefined) store.delete(old.queueId);
                             }
@@ -7228,10 +7583,13 @@ function normalizeFineAngleCw(deg) {
                     let processedInRound = 0;
                     let roundSuccess = 0;
 
-                    if (appsScriptSupportsBatch && snapshot.length > 1) {
-                        for (let i = 0; i < snapshot.length; i += SAVE_BATCH_CHUNK_SIZE) {
+                    const readingItems = snapshot.filter(it => !it.action || it.action === 'save_reading');
+                    const otherItems = snapshot.filter(it => it.action && it.action !== 'save_reading');
+
+                    if (appsScriptSupportsBatch && readingItems.length > 1) {
+                        for (let i = 0; i < readingItems.length; i += SAVE_BATCH_CHUNK_SIZE) {
                             if (kickedOut) break;
-                            const chunk = snapshot.slice(i, i + SAVE_BATCH_CHUNK_SIZE);
+                            const chunk = readingItems.slice(i, i + SAVE_BATCH_CHUNK_SIZE);
                             if (onProgress) onProgress(processedInRound, totalSnapshot);
 
                             try {
@@ -7287,43 +7645,59 @@ function normalizeFineAngleCw(deg) {
                             processedInRound += chunk.length;
                             if (onProgress) onProgress(Math.min(processedInRound, totalSnapshot), totalSnapshot);
                         }
-                    } else {
-                        for (const item of snapshot) {
-                            if (kickedOut) break;
-                            if (onProgress) onProgress(processedInRound, totalSnapshot);
-                            try {
-                                const sendObj = { ...item, pin: activeStaffPin };
-                                delete sendObj.queueId;
-                                const res = await fetchWithTimeout(appsScriptUrl, {
-                                    method: 'POST',
-                                    body: JSON.stringify(sendObj)
-                                }, 20000);
-                                if (!res.ok) throw new Error('HTTP ' + res.status);
-                                const respText = await res.text();
-                                if (!respText.trim().startsWith('{')) throw new Error('Apps Script ไม่ตอบกลับเป็น JSON');
-                                const parsedResp = JSON.parse(respText);
+                    }
 
-                                if (parsedResp.unauthorized) {
-                                    kickedOut = true;
-                                    forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
-                                    break;
-                                }
-                                if (parsedResp.status === 'error') {
-                                    throw new Error(parsedResp.message || 'Apps Script error');
-                                }
-                                if (parsedResp.supportsBatch === true) {
-                                    markAppsScriptSupportsBatch(true);
-                                }
-                                await deleteOfflineQueueItemsByKeys([item.queueId], [item.clientId]);
-                                sentCount++;
-                                roundSuccess++;
-                            } catch (err) {
-                                console.warn('Single upload failed, keeping safely in IndexedDB:', err);
+                    const singleQueue = (appsScriptSupportsBatch && readingItems.length > 1)
+                        ? otherItems
+                        : snapshot;
+
+                    for (const item of singleQueue) {
+                        if (kickedOut) break;
+                        if (item.action === 'update_meter_master' && !sessionAdminPin) {
+                            processedInRound++;
+                            if (onProgress) onProgress(Math.min(processedInRound, totalSnapshot), totalSnapshot);
+                            continue;
+                        }
+                        if (onProgress) onProgress(processedInRound, totalSnapshot);
+                        try {
+                            const sendObj = { ...item, pin: activeStaffPin };
+                            if (item.action === 'update_meter_master' && sessionAdminPin) {
+                                sendObj.adminPin = sessionAdminPin;
+                            }
+                            delete sendObj.queueId;
+                            const res = await fetchWithTimeout(appsScriptUrl, {
+                                method: 'POST',
+                                body: JSON.stringify(sendObj)
+                            }, 20000);
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            const respText = await res.text();
+                            if (!respText.trim().startsWith('{')) throw new Error('Apps Script ไม่ตอบกลับเป็น JSON');
+                            const parsedResp = JSON.parse(respText);
+
+                            if (parsedResp.unauthorized) {
+                                kickedOut = true;
+                                forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านเจ้าหน้าที่ถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
                                 break;
                             }
-                            processedInRound++;
-                            if (onProgress) onProgress(processedInRound, totalSnapshot);
+                            if (parsedResp.adminRequired) {
+                                processedInRound++;
+                                continue;
+                            }
+                            if (parsedResp.status === 'error') {
+                                throw new Error(parsedResp.message || 'Apps Script error');
+                            }
+                            if (parsedResp.supportsBatch === true) {
+                                markAppsScriptSupportsBatch(true);
+                            }
+                            await deleteOfflineQueueItemsByKeys([item.queueId], [item.clientId]);
+                            sentCount++;
+                            roundSuccess++;
+                        } catch (err) {
+                            console.warn('Single upload failed, keeping safely in IndexedDB:', err);
+                            break;
                         }
+                        processedInRound++;
+                        if (onProgress) onProgress(Math.min(processedInRound, totalSnapshot), totalSnapshot);
                     }
 
                     if (roundSuccess === 0) break;
@@ -7475,7 +7849,7 @@ function normalizeFineAngleCw(deg) {
         }
         window.openEditMeterModal = openEditMeterModal;
 
-        function handleSaveEditMeter() {
+        async function handleSaveEditMeter() {
             if (!requireAdminAccess('บันทึกการแก้ไขฐานข้อมูลมิเตอร์')) return;
             const code = (document.getElementById('edit-meter-code')?.value || '').trim();
             const owner = (document.getElementById('edit-meter-owner')?.value || '').trim();
@@ -7483,9 +7857,30 @@ function normalizeFineAngleCw(deg) {
                 showToast('กรุณากรอกรหัสมิเตอร์และชื่อผู้ใช้น้ำ', 'warning');
                 return;
             }
-            const currRaw = document.getElementById('edit-meter-curr')?.value;
-            const latRaw = document.getElementById('edit-meter-lat')?.value;
-            const lngRaw = document.getElementById('edit-meter-lng')?.value;
+            const currRaw = (document.getElementById('edit-meter-curr')?.value ?? '').trim();
+            const latRaw = (document.getElementById('edit-meter-lat')?.value ?? '').trim();
+            const lngRaw = (document.getElementById('edit-meter-lng')?.value ?? '').trim();
+
+            if ((latRaw !== '' && lngRaw === '') || (latRaw === '' && lngRaw !== '')) {
+                showToast('กรุณากรอกพิกัดละติจูดและลองจิจูดให้ครบทั้ง 2 ช่อง (หรือเว้นว่างทั้งคู่)', 'warning');
+                return;
+            }
+            let latVal = null;
+            let lngVal = null;
+            if (latRaw !== '' && lngRaw !== '') {
+                latVal = Number(latRaw);
+                lngVal = Number(lngRaw);
+                if (isNaN(latVal) || isNaN(lngVal) || Math.abs(latVal) > 90 || Math.abs(lngVal) > 180) {
+                    showToast('ค่าพิกัดละติจูด/ลองจิจูดไม่ถูกต้อง', 'warning');
+                    return;
+                }
+                if (!isWithinServiceBounds(latVal, lngVal)) {
+                    showToast('พิกัดที่กรอกอยู่นอกเขต ทต.ดอนตรอและบริเวณข้างเคียง กรุณาตรวจสอบอีกครั้ง', 'warning');
+                    return;
+                }
+                latVal = Number(latVal.toFixed(6));
+                lngVal = Number(lngVal.toFixed(6));
+            }
 
             const updated = {
                 code,
@@ -7493,29 +7888,134 @@ function normalizeFineAngleCw(deg) {
                 owner,
                 address: (document.getElementById('edit-meter-address')?.value || '').trim(),
                 prevReading: Number(document.getElementById('edit-meter-prev')?.value) || 0,
-                currReading: currRaw !== '' ? Number(currRaw) : null,
-                lat: latRaw !== '' ? Number(latRaw) : null,
-                lng: lngRaw !== '' ? Number(lngRaw) : null
+                currReading: currRaw !== '' && !isNaN(Number(currRaw)) ? Number(currRaw) : null,
+                lat: latVal,
+                lng: lngVal
             };
 
-            if (editingMeterOriginalCode) {
-                const idx = metersData.findIndex(m => m.code === editingMeterOriginalCode);
-                if (idx >= 0) {
-                    metersData[idx] = { ...metersData[idx], ...updated };
-                }
-            } else {
-                const dup = metersData.findIndex(m => m.code === code);
-                if (dup >= 0) {
-                    metersData[dup] = { ...metersData[dup], ...updated };
-                } else {
-                    metersData.unshift({ ...updated, fieldStatus: 'ปกติ', fieldNote: '' });
-                }
+            const origCode = editingMeterOriginalCode || '';
+            const saveBtn = document.getElementById('btn-save-edit-meter');
+            const origBtnText = saveBtn ? saveBtn.textContent : 'บันทึกข้อมูล';
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'กำลังบันทึกขึ้นชีต...';
             }
 
-            saveMetersLocal();
-            document.getElementById('modal-edit-meter')?.classList.add('hidden');
-            refreshAllViews();
-            showToast(`บันทึกข้อมูลมิเตอร์ ${code} เรียบร้อย`, 'success');
+            let savedToSheet = false;
+            let outdatedScript = false;
+            let syncFailReason = '';
+
+            const masterPayload = {
+                action: 'update_meter_master',
+                pin: activeStaffPin,
+                adminPin: sessionAdminPin,
+                sheet: sheetTabName,
+                gpsSheetName,
+                billingLabel: getBillingLabel(),
+                waterRate,
+                serviceFee,
+                originalCode: origCode,
+                ...updated,
+                gpsAccuracy: (latVal !== null && lngVal !== null) ? 1 : null
+            };
+
+            try {
+                if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                    try {
+                        const res = await fetchWithTimeout(appsScriptUrl, {
+                            method: 'POST',
+                            body: JSON.stringify(masterPayload)
+                        }, 18000);
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        const respText = await res.text();
+                        if (respText.trim().startsWith('<')) {
+                            throw new Error('Apps Script ตอบกลับเป็น HTML (เช็กการ Deploy เป็นเว็บแอป)');
+                        }
+                        const parsedResp = JSON.parse(respText);
+                        if (parsedResp.unauthorized) {
+                            document.getElementById('modal-edit-meter')?.classList.add('hidden');
+                            forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                            return;
+                        }
+                        if (parsedResp.adminRequired) {
+                            showToast(parsedResp.message || 'สิทธิ์แอดมินไม่ถูกต้อง กรุณาปลดล็อกโหมดแอดมินใหม่', 'error');
+                            return;
+                        }
+                        if (parsedResp.status === 'error') {
+                            const msg = String(parsedResp.message || 'Apps Script error');
+                            if (msg.includes('ไม่รู้จักคำสั่ง')) {
+                                outdatedScript = true;
+                            }
+                            throw new Error(msg);
+                        }
+                        savedToSheet = true;
+                    } catch (err) {
+                        syncFailReason = err.message || String(err);
+                        if (!outdatedScript) {
+                            const queueCopy = { ...masterPayload };
+                            delete queueCopy.pin;
+                            delete queueCopy.adminPin;
+                            await enqueueOfflinePayload(queueCopy);
+                        }
+                    }
+                }
+
+                // อัปเดตข้อมูลในเครื่อง
+                let updatedMeterObj = null;
+                if (origCode) {
+                    const idx = metersData.findIndex(m => m.code === origCode);
+                    if (idx >= 0) {
+                        metersData[idx] = {
+                            ...metersData[idx],
+                            ...updated,
+                            gpsAccuracy: (latVal !== null && lngVal !== null) ? 1 : metersData[idx].gpsAccuracy
+                        };
+                        updatedMeterObj = metersData[idx];
+                    }
+                }
+                if (!updatedMeterObj) {
+                    const dup = metersData.findIndex(m => m.code === code);
+                    if (dup >= 0) {
+                        metersData[dup] = {
+                            ...metersData[dup],
+                            ...updated,
+                            gpsAccuracy: (latVal !== null && lngVal !== null) ? 1 : metersData[dup].gpsAccuracy
+                        };
+                        updatedMeterObj = metersData[dup];
+                    } else {
+                        updatedMeterObj = {
+                            ...updated,
+                            fieldStatus: 'ปกติ',
+                            fieldNote: '',
+                            gpsAccuracy: (latVal !== null && lngVal !== null) ? 1 : null
+                        };
+                        metersData.unshift(updatedMeterObj);
+                    }
+                }
+
+                if (selectedMeter && (selectedMeter.code === origCode || selectedMeter.code === code)) {
+                    selectMeterForScan(updatedMeterObj);
+                }
+
+                saveMetersLocal();
+                document.getElementById('modal-edit-meter')?.classList.add('hidden');
+                refreshAllViews();
+
+                if (savedToSheet) {
+                    showToast(`บันทึกข้อมูลมิเตอร์ ${code} ลง Google Sheets เรียบร้อย`, 'success');
+                } else if (outdatedScript) {
+                    showToast(`บันทึกในเครื่องแล้ว • กรุณาคัดลอกโค้ด Code.gs เวอร์ชันใหม่ไป Deploy เพื่อให้การแก้ไขมิเตอร์ซิงก์ขึ้นชีตได้`, 'warning');
+                } else if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                    showToast(`บันทึกมิเตอร์ ${code} ในเครื่องแล้ว (เก็บเข้าคิวรอส่งขึ้นชีตเมื่อออนไลน์: ${syncFailReason})`, 'warning');
+                } else {
+                    showToast(`บันทึกข้อมูลมิเตอร์ ${code} ในเครื่องเรียบร้อย (ยังไม่ได้เชื่อม Apps Script)`, 'success');
+                }
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = origBtnText;
+                }
+            }
         }
 
         function buildExportRowsForMeters(list) {
@@ -9641,54 +10141,159 @@ function normalizeFineAngleCw(deg) {
                 }
             });
 
-            // Rollover Billing Month (with confirmation modal)
+            // Rollover Billing Month (syncs directly to Google Sheets + creates new monthly tab)
             document.getElementById('btn-rollover-billing-month')?.addEventListener('click', () => {
                 if (!requireAdminAccess('เปิดรอบบิลเดือนใหม่')) return;
+                const pendingQueue = Array.isArray(colabQueue) ? colabQueue.length : 0;
+                if (pendingQueue > 0) {
+                    showToast(`ยังมีรายการค้างส่งในคิวออฟไลน์ ${pendingQueue} รายการ กรุณากด "ส่งคิวค้างส่ง" ให้ครบก่อนเปิดรอบบิลใหม่`, 'warning');
+                    return;
+                }
                 let nextM = Number(selectedBillingMonth) + 1;
                 let nextY = Number(selectedBillingYear);
                 if (nextM > 12) { nextM = 1; nextY += 1; }
                 const nextLabel = `${String(nextM).padStart(2, '0')}/${nextY}`;
                 const desc = document.getElementById('rollover-confirm-desc');
-                if (desc) desc.textContent = `ยกยอดหน่วยล่าสุดรอบ ${getBillingLabel()} ไปเป็นหน่วยเดือนก่อน และเปิดรอบบิลใหม่ ${nextLabel} ทันที`;
+                if (desc) {
+                    desc.textContent = appsScriptUrl && appsScriptUrl.startsWith('http')
+                        ? `ระบบจะยกยอดหน่วยล่าสุดรอบ ${getBillingLabel()} ไปเป็น "หน่วยเดือนก่อน" บน Google Sheets พร้อมสร้างแท็บ จดมิเตอร์_${nextLabel.replace('/', '-')} สำหรับรอบบิลใหม่ทันที`
+                        : `ยกยอดหน่วยล่าสุดรอบ ${getBillingLabel()} ไปเป็นหน่วยเดือนก่อน และเปิดรอบบิลใหม่ ${nextLabel} (ในเครื่อง)`;
+                }
                 document.getElementById('modal-rollover-confirm')?.classList.remove('hidden');
             });
             document.getElementById('btn-cancel-rollover')?.addEventListener('click', () => {
                 document.getElementById('modal-rollover-confirm')?.classList.add('hidden');
             });
-            document.getElementById('btn-confirm-rollover')?.addEventListener('click', () => {
-                let recordedCount = 0;
-                metersData.forEach(m => {
-                    if (m.currReading !== null && m.currReading !== '' && !isNaN(Number(m.currReading))) {
-                        m.prevReading = Number(m.currReading);
-                        recordedCount++;
-                    }
-                    m.currReading = null;
-                    m.fieldStatus = 'ปกติ';
-                    m.fieldNote = '';
-                });
+            document.getElementById('btn-confirm-rollover')?.addEventListener('click', async () => {
+                if (!requireAdminAccess('เปิดรอบบิลเดือนใหม่')) return;
+                const pendingQueue = Array.isArray(colabQueue) ? colabQueue.length : 0;
+                if (pendingQueue > 0) {
+                    showToast(`ยังมีรายการค้างส่ง ${pendingQueue} รายการ กรุณาส่งคิวให้ครบก่อนเปิดรอบบิลใหม่`, 'warning');
+                    return;
+                }
+
+                const fromBillingLabel = getBillingLabel();
                 let nextM = Number(selectedBillingMonth) + 1;
                 let nextY = Number(selectedBillingYear);
                 if (nextM > 12) { nextM = 1; nextY += 1; }
-                selectedBillingMonth = String(nextM).padStart(2, '0');
-                selectedBillingYear = String(nextY);
-                localStorage.setItem(STORAGE_KEYS.BILLING_PERIOD, getBillingLabel());
-                const mSel = document.getElementById('select-billing-month');
-                const ySel = document.getElementById('select-billing-year');
-                if (mSel) mSel.value = selectedBillingMonth;
-                if (ySel) {
-                    if (![...ySel.options].some(o => o.value === selectedBillingYear)) {
-                        const opt = document.createElement('option');
-                        opt.value = selectedBillingYear;
-                        opt.textContent = selectedBillingYear;
-                        ySel.appendChild(opt);
-                    }
-                    ySel.value = selectedBillingYear;
+                const toBillingLabel = `${String(nextM).padStart(2, '0')}/${nextY}`;
+
+                const confirmBtn = document.getElementById('btn-confirm-rollover');
+                const cancelBtn = document.getElementById('btn-cancel-rollover');
+                const origBtnText = confirmBtn ? confirmBtn.textContent : 'ยืนยันเปิดรอบบิล';
+                if (confirmBtn) {
+                    confirmBtn.disabled = true;
+                    confirmBtn.textContent = 'กำลังยกยอดขึ้นชีต...';
                 }
-                updateBillingBadgeUI();
-                saveMetersLocal();
-                refreshAllViews();
-                document.getElementById('modal-rollover-confirm')?.classList.add('hidden');
-                showToast(`เปิดรอบบิลใหม่ ${getBillingLabel()} และยกยอด ${recordedCount} หลังเรียบร้อย`, 'success');
+                if (cancelBtn) cancelBtn.disabled = true;
+
+                let serverRolledCount = null;
+                let serverAlreadyRolled = false;
+
+                try {
+                    if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                        const fallbackReadings = {};
+                        metersData.forEach(m => {
+                            if (m.currReading !== null && m.currReading !== '' && !isNaN(Number(m.currReading))) {
+                                fallbackReadings[normalizeMeterCode(m.code)] = Number(m.currReading);
+                            }
+                        });
+
+                        const res = await fetchWithTimeout(appsScriptUrl, {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                action: 'rollover_billing',
+                                pin: activeStaffPin,
+                                adminPin: sessionAdminPin,
+                                sheet: sheetTabName,
+                                fromBillingLabel,
+                                toBillingLabel,
+                                fallbackReadings
+                            })
+                        }, 30000);
+
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        const respText = await res.text();
+                        if (respText.trim().startsWith('<')) {
+                            throw new Error('Apps Script ตอบกลับเป็น HTML (เช็กการ Deploy เวอร์ชันใหม่)');
+                        }
+                        const parsedResp = JSON.parse(respText);
+                        if (parsedResp.unauthorized) {
+                            document.getElementById('modal-rollover-confirm')?.classList.add('hidden');
+                            forceLogoutAndClearSession(parsedResp.message || 'รหัสผ่านถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                            return;
+                        }
+                        if (parsedResp.adminRequired) {
+                            throw new Error(parsedResp.message || 'สิทธิ์แอดมินไม่ถูกต้อง กรุณาปลดล็อกโหมดแอดมินใหม่');
+                        }
+                        if (parsedResp.status === 'error') {
+                            const msg = String(parsedResp.message || 'ยกยอดขึ้น Google Sheets ไม่สำเร็จ');
+                            if (msg.includes('ไม่รู้จักคำสั่ง')) {
+                                throw new Error('โค้ด Apps Script บนเซิร์ฟเวอร์ยังเป็นเวอร์ชันเก่า กรุณากด "ดูโค้ด Code.gs" คัดลอกไป Deploy เวอร์ชันใหม่ก่อนเปิดรอบบิล');
+                            }
+                            throw new Error(msg);
+                        }
+                        serverAlreadyRolled = Boolean(parsedResp.alreadyRolledOver);
+                        serverRolledCount = Number(parsedResp.rolledCount) || 0;
+                    }
+
+                    // อัปเดตรอบบิลและยอดยกไปบนเครื่องให้ตรงกับ Google Sheets
+                    let localRecordedCount = 0;
+                    metersData.forEach(m => {
+                        if (m.currReading !== null && m.currReading !== '' && !isNaN(Number(m.currReading))) {
+                            m.prevReading = Number(m.currReading);
+                            localRecordedCount++;
+                        }
+                        m.currReading = null;
+                        m.billingPeriod = '';
+                        m.fieldStatus = 'ปกติ';
+                        m.fieldNote = '';
+                    });
+                    selectedBillingMonth = String(nextM).padStart(2, '0');
+                    selectedBillingYear = String(nextY);
+                    localStorage.setItem(STORAGE_KEYS.BILLING_PERIOD, getBillingLabel());
+                    const mSel = document.getElementById('select-billing-month');
+                    const ySel = document.getElementById('select-billing-year');
+                    if (mSel) mSel.value = selectedBillingMonth;
+                    if (ySel) {
+                        if (![...ySel.options].some(o => o.value === selectedBillingYear)) {
+                            const opt = document.createElement('option');
+                            opt.value = selectedBillingYear;
+                            opt.textContent = selectedBillingYear;
+                            ySel.appendChild(opt);
+                        }
+                        ySel.value = selectedBillingYear;
+                    }
+                    selectedMeter = null;
+                    isEditingSavedMeter = false;
+                    document.getElementById('selected-meter-card')?.classList.add('hidden');
+                    const searchInp = document.getElementById('scan-meter-search');
+                    if (searchInp) searchInp.value = '';
+                    updateBillingBadgeUI();
+                    recalculateScanBill();
+                    saveMetersLocal();
+                    refreshAllViews();
+                    document.getElementById('modal-rollover-confirm')?.classList.add('hidden');
+
+                    if (appsScriptUrl && appsScriptUrl.startsWith('http')) {
+                        if (serverAlreadyRolled) {
+                            showToast(`รอบบิล ${toBillingLabel} ถูกยกยอดไว้บน Google Sheets แล้ว — กำลังซิงก์ฐานข้อมูลล่าสุด`, 'info');
+                        } else {
+                            showToast(`เปิดรอบบิลใหม่ ${toBillingLabel} บน Google Sheets และยกยอด ${serverRolledCount} หลังเรียบร้อย`, 'success');
+                        }
+                        window.syncFromGoogleSheets(false);
+                    } else {
+                        showToast(`เปิดรอบบิลใหม่ ${toBillingLabel} และยกยอด ${localRecordedCount} หลังในเครื่องเรียบร้อย`, 'success');
+                    }
+                } catch (err) {
+                    showToast('เปิดรอบบิลไม่สำเร็จ: ' + (err.message || err), 'error');
+                } finally {
+                    if (confirmBtn) {
+                        confirmBtn.disabled = false;
+                        confirmBtn.textContent = origBtnText;
+                    }
+                    if (cancelBtn) cancelBtn.disabled = false;
+                }
             });
 
             // Staff Logout / Lock Button
