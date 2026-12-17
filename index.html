@@ -7185,7 +7185,7 @@ function normalizeFineAngleCw(deg) {
             const models = getOrderedGeminiModels(tier);
             let lastErr = null;
 
-            const isVertexExpressKey = geminiApiKey.startsWith('AQ.');
+            const isVertexExpressKey = false;
             for (const model of models) {
                 const url = isVertexExpressKey
                     ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${encodeURIComponent(geminiApiKey)}`
@@ -7243,7 +7243,7 @@ function normalizeFineAngleCw(deg) {
                                 throw new Error(`API Key ติดจำกัดโดเมนเว็บ (HTTP 403: Referrer Blocked) — กรุณาปลดข้อจำกัดใน Google Cloud หรือสร้าง Key ใหม่ใน AI Studio`);
                             }
                             if (errLower.includes('has not been used') || errLower.includes('is disabled') || errLower.includes('service_disabled')) {
-                                throw new Error(`โปรเจกต์ของ Key นี้ยังไม่เปิดใช้ Generative Language API (HTTP 403) — กรุณาสร้าง Key ใหม่ผ่าน Google AI Studio`);
+                               throw new Error(`Generative Language API / Google API ปฏิเสธ (HTTP 403): ${errMsg.slice(0, 220)}`);
                             }
                             if (errLower.includes('api key not valid') || errLower.includes('api_key_invalid') || errLower.includes('unregistered callers')) {
                                 throw new Error(`API Key ไม่ถูกต้องหรือถูกปิดใช้งาน (HTTP 403): ${errMsg.slice(0, 140)}`);
@@ -7327,7 +7327,7 @@ function normalizeFineAngleCw(deg) {
                 });
                 if (box) {
                     box.className = 'rounded-xl p-2.5 text-[11px] leading-relaxed break-words bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold';
-                    const epLabel = geminiApiKey.startsWith('AQ.') ? 'Vertex AI Express (AQ.)' : 'AI Studio (AIzaSy)';
+                   const epLabel = 'Gemini API';
                     box.textContent = `✓ เชื่อมต่อสำเร็จ! (${epLabel}) โมเดลที่ใช้งานได้: ${model}`;
                 }
                 showToast(`เชื่อมต่อ Gemini AI สำเร็จ! (โมเดล: ${model})`, 'success');
