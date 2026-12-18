@@ -36,6 +36,9 @@
     <!-- SheetJS for Excel/CSV Import -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
+    <!-- QR Code Decoder (jsQR) -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
     <style>
         :root {
             --aqua-primary: #0284c7;
@@ -656,7 +659,7 @@
                     <div id="ai-quick-edit-box" class="rounded-2xl p-2.5 bg-gradient-to-br from-emerald-50/90 to-sky-50/90 border-2 border-emerald-200/90">
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <label for="input-ai-code-edit" class="block text-[11px] font-semibold text-slate-700 mb-1">รหัสมิเตอร์ (AI / แก้ไขได้)</label>
+                                <label for="input-ai-code-edit" class="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-700 mb-1"><span>รหัสมิเตอร์ (QR / AI / แก้ไขได้)</span><span id="qr-detected-badge" class="hidden px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold leading-none">QR</span></label>
                                 <input type="text" id="input-ai-code-edit" placeholder="เช่น 01286"
                                     class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-300 font-display font-bold text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                             </div>
@@ -4064,6 +4067,8 @@ function buildPhotoViewerHtml_(isSidebar) {
         let currentOriginalPhotoObjectUrl = '';
         let lastZoomCropDataUrl = '';
         let lastAiResult = null;
+        let lastDetectedQrRaw = '';
+        let lastDetectedQrCode = '';
         let lastWorkingGeminiModel = '';
         let lastWorkingModelByTier = { FLASH: '', LITE: '' };
         const unavailableGeminiModels = new Set();
@@ -5983,8 +5988,108 @@ function buildPhotoViewerHtml_(isSidebar) {
             }
             currentOriginalPhotoImg = null;
             lastZoomCropDataUrl = '';
+            lastDetectedQrRaw = '';
+            lastDetectedQrCode = '';
+            updateQrDetectedBadgeUI('');
             document.getElementById('ai-zoom-crop-box')?.classList.add('hidden');
         }
+
+        function updateQrDetectedBadgeUI(qrCode = '', qrRaw = '') {
+            const badge = document.getElementById('qr-detected-badge');
+            if (!badge) return;
+            const cleanCode = String(qrCode || '').trim();
+            if (cleanCode) {
+                badge.textContent = 'QR';
+                badge.title = qrRaw && qrRaw !== cleanCode ? `อ่านจาก QR Code: ${qrRaw}` : `อ่านรหัส ${cleanCode} จาก QR Code`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+                badge.title = '';
+            }
+        }
+
+        function extractMeterCodeFromQr(rawText) {
+            const text = String(rawText || '').trim();
+            if (!text) return '';
+
+            // 1) กรณี QR เป็น URL เช่น https://.../?code=324 หรือ ?meter=01286
+            const urlMatch = text.match(/[?&](?:code|meter|meter_code|id)=([0-9A-Za-z-]+)/i);
+            if (urlMatch) return formatFieldMeterCode(urlMatch[1]);
+
+            // 2) กรณี QR เป็น JSON เช่น {"code":"324"}
+            if (text.startsWith('{') && text.endsWith('}')) {
+                try {
+                    const obj = JSON.parse(text);
+                    const c = obj.code || obj.meter_code || obj.meterCode || obj.id || '';
+                    if (c !== '' && c !== null && c !== undefined) return formatFieldMeterCode(String(c));
+                } catch (_) {}
+            }
+
+            // 3) กรณี QR เป็นรูปแบบ key:value เช่น CODE:324 หรือ METER=01286
+            const kvMatch = text.match(/(?:code|meter|id)\s*[:=]\s*([0-9A-Za-z-]+)/i);
+            if (kvMatch) return formatFieldMeterCode(kvMatch[1]);
+
+            // 4) กรณี QR เป็นรหัสมิเตอร์ตรงๆ เช่น 324 หรือ 01286
+            return formatFieldMeterCode(text);
+        }
+
+        async function decodeQrFromImage(srcImg) {
+            if (!srcImg) return null;
+            const origW = srcImg.naturalWidth || srcImg.width || 0;
+            const origH = srcImg.naturalHeight || srcImg.height || 0;
+            if (!origW || !origH) return null;
+
+            // 1) ลองใช้ Native BarcodeDetector ก่อน (เร็วมากบน Android/Chrome และรองรับ QR เอียง)
+            if ('BarcodeDetector' in window) {
+                try {
+                    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+                    const barcodes = await detector.detect(srcImg);
+                    if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                        const raw = String(barcodes[0].rawValue).trim();
+                        if (raw) {
+                            return { raw, code: extractMeterCodeFromQr(raw), engine: 'BarcodeDetector' };
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            // 2) Fallback ด้วย jsQR (รองรับ iOS Safari / ทุกเบราว์เซอร์) ลองทั้งภาพเต็มและครอปกลางหน้าปัด
+            if (typeof window.jsQR !== 'function') return null;
+
+            const attempts = [
+                { sx: 0, sy: 0, sw: origW, sh: origH, maxDim: 1200 },
+                { sx: origW * 0.15, sy: origH * 0.15, sw: origW * 0.70, sh: origH * 0.70, maxDim: 960 },
+                { sx: origW * 0.25, sy: origH * 0.25, sw: origW * 0.50, sh: origH * 0.50, maxDim: 760 }
+            ];
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+            for (const a of attempts) {
+                let w = Math.max(1, Math.round(a.sw));
+                let h = Math.max(1, Math.round(a.sh));
+                if (w > a.maxDim || h > a.maxDim) {
+                    if (w > h) { h = Math.max(1, Math.round((h * a.maxDim) / w)); w = a.maxDim; }
+                    else { w = Math.max(1, Math.round((w * a.maxDim) / h)); h = a.maxDim; }
+                }
+                canvas.width = w;
+                canvas.height = h;
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(srcImg, a.sx, a.sy, a.sw, a.sh, 0, 0, w, h);
+
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const result = window.jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
+                if (result && result.data) {
+                    const raw = String(result.data).trim();
+                    if (raw) {
+                        return { raw, code: extractMeterCodeFromQr(raw), engine: 'jsQR' };
+                    }
+                }
+            }
+            return null;
+        }
+
 
         function enhanceCanvasForMeterReading(canvas, contrastFactor = 1.15, sharpenAmount = 0.40) {
             try {
@@ -6654,15 +6759,29 @@ function normalizeFineAngleCw(deg) {
 
                 if (item.hasAiRun) {
                     applyCachedBatchItemAiToEditor(item);
-                } else if (opts.autoAnalyze && geminiApiKey) {
-                    await analyzePhotoWithGemini();
                 } else {
-                    document.getElementById('ai-result-card')?.classList.add('hidden');
-                    document.getElementById('ai-slots-preview')?.classList.add('hidden');
-                    const aiCodeEdit = document.getElementById('input-ai-code-edit');
-                    const aiReadEdit = document.getElementById('input-ai-reading-edit');
-                    if (aiCodeEdit) aiCodeEdit.value = item.detectedCode || '';
-                    if (aiReadEdit) aiReadEdit.value = item.reading ?? '';
+                    const qrRes = await decodeQrFromImage(currentOriginalPhotoImg);
+                    if (qrRes && qrRes.code) {
+                        lastDetectedQrRaw = qrRes.raw;
+                        lastDetectedQrCode = qrRes.code;
+                        item.qrCode = qrRes.code;
+                        item.qrRaw = qrRes.raw;
+                        if (!item.detectedCode) item.detectedCode = qrRes.code;
+                        updateQrDetectedBadgeUI(qrRes.code, qrRes.raw);
+                    }
+                    if (opts.autoAnalyze && geminiApiKey) {
+                        await analyzePhotoWithGemini();
+                    } else {
+                        document.getElementById('ai-result-card')?.classList.add('hidden');
+                        document.getElementById('ai-slots-preview')?.classList.add('hidden');
+                        const aiCodeEdit = document.getElementById('input-ai-code-edit');
+                        const aiReadEdit = document.getElementById('input-ai-reading-edit');
+                        if (aiCodeEdit) aiCodeEdit.value = item.detectedCode || '';
+                        if (aiReadEdit) aiReadEdit.value = item.reading ?? '';
+                        if (item.detectedCode) {
+                            handleAiCodeManualInput(item.detectedCode, { showSuggestions: false });
+                        }
+                    }
                 }
             } catch (err) {
                 showToast('ไม่สามารถเปิดรูปในคิวได้: ' + err.message, 'error');
@@ -6670,6 +6789,9 @@ function normalizeFineAngleCw(deg) {
         }
 
         function applyCachedBatchItemAiToEditor(item) {
+            lastDetectedQrCode = item.qrCode || '';
+            lastDetectedQrRaw = item.qrRaw || '';
+            updateQrDetectedBadgeUI(lastDetectedQrCode, lastDetectedQrRaw);
             lastAiResult = {
                 meter_code: item.detectedCode || '',
                 reading: item.reading,
@@ -6791,6 +6913,8 @@ function normalizeFineAngleCw(deg) {
                     status: 'pending',
                     hasAiRun: false,
                     detectedCode: '',
+                    qrCode: '',
+                    qrRaw: '',
                     matchedMeterCode: null,
                     reading: '',
                     reading4Str: '',
@@ -6846,8 +6970,25 @@ function normalizeFineAngleCw(deg) {
                 document.getElementById('photo-preview-wrapper')?.classList.remove('hidden');
                 resetPreviewTransform();
 
+                // สแกน QR Code จากภาพทันที (ทำงานในเครื่อง ไม่เสียโควตา AI และจับคู่มิเตอร์ได้ทันทีแม้ยังไม่ใส่ API Key)
+                const qrRes = await decodeQrFromImage(currentOriginalPhotoImg);
+                if (qrRes && qrRes.code) {
+                    lastDetectedQrRaw = qrRes.raw;
+                    lastDetectedQrCode = qrRes.code;
+                    updateQrDetectedBadgeUI(qrRes.code, qrRes.raw);
+                    const aiCodeEdit = document.getElementById('input-ai-code-edit');
+                    if (aiCodeEdit) aiCodeEdit.value = qrRes.code;
+                    handleAiCodeManualInput(qrRes.code, { showSuggestions: true });
+                } else {
+                    lastDetectedQrRaw = '';
+                    lastDetectedQrCode = '';
+                    updateQrDetectedBadgeUI('');
+                }
+
                 if (geminiApiKey) {
                     analyzePhotoWithGemini();
+                } else if (qrRes && qrRes.code) {
+                    showToast(`สแกน QR Code สำเร็จ: รหัส ${qrRes.code} (ใส่ Gemini API Key เพื่ออ่านเลขหน่วยน้ำอัตโนมัติ)`, 'success');
                 } else {
                     showToast(`แสดงภาพแล้ว (ต้นฉบับ ${res.origWidth}×${res.origHeight}px • ใส่ Gemini API Key เพื่ออ่านอัตโนมัติ)`, 'info');
                 }
@@ -7560,22 +7701,63 @@ function normalizeFineAngleCw(deg) {
             return { model, parsed: parseGeminiJsonPayload(data) };
         }
 
-        async function runSingleCallGeminiMeterAnalysis(srcImg, fallbackBase64, onStatusUpdate = null) {
+        async function runSingleCallGeminiMeterAnalysis(srcImg, fallbackBase64, onStatusUpdate = null, opts = {}) {
             const tStart = performance.now();
             const enableSmartAutoZoom = aiAutoZoomMode !== 'SINGLE';
+
+            // ตรวจ QR Code ก่อนสร้าง Prompt: หากมี QR แล้วจะตัดคำสั่งอ่านรหัสปากกาเคมีออกเพื่อให้ AI อ่านเฉพาะเลข 4 หลักเร็วขึ้นและประหยัด Token
+            let qrResult = (opts && opts.preDecodedQr && opts.preDecodedQr.code) ? opts.preDecodedQr : null;
+            if (!qrResult) {
+                qrResult = await decodeQrFromImage(srcImg).catch(() => null);
+            }
+            const qrCode = qrResult?.code || '';
+            const qrRaw = qrResult?.raw || '';
+            const hasQrCode = Boolean(qrCode);
+
             const fullImgForAi = buildResizedFullImageForAi(768, 0.78, srcImg);
 
-            const pass1Prompt = enableSmartAutoZoom
-                ? `อ่านมิเตอร์น้ำประปา (SANWA/Asahi รองรับภาพเอียงทุกองศา/กลับหัว/กระจกฝ้า):
+            let pass1Prompt = '';
+            if (hasQrCode) {
+                pass1Prompt = enableSmartAutoZoom
+                    ? `อ่านเฉพาะตัวเลขหน่วยน้ำมิเตอร์ประปา (SANWA/Asahi รองรับภาพเอียงทุกองศา/กลับหัว/กระจกฝ้า ข้ามการอ่านรหัสมิเตอร์และ QR Code):
+1. หาตำแหน่งและมุมเอียง: ระบุ dial_box_2d=[ymin,xmin,ymax,xmax] (0-1000) ครอบช่องตัวเลข 4 หลัก+คำว่า m³ ระบุ m3_position ("right"|"top"|"left"|"bottom") และมุมที่ต้องหมุนตามเข็มนาฬิกา dial_angle_cw (0-359 เช่น 0, 32, 90, 270, 282) เพื่อให้แถวตัวเลข 4 หลักตั้งตรงแนวนอน 0° โดย m³ อยู่ขวาสุด
+2. อ่านลูกกลิ้ง 4 หลักเต็มเข้าหา m³: slot_1 (พัน) → slot_4 (หน่วย) ห้ามเติม 0 นำหน้าเอง ห้ามรวมหลักแดง/เข็มเล็ก หากช่องใดเห็นเลข 2 ตัวซ้อนกัน (ครึ่งช่อง) ให้ใส่รูป "8/9", "6/7", "1/2", "3/4", "9/0" ลงใน slot นั้น ตั้ง half_turned=true และใน reading เลือกเลขที่หมุนผ่านแล้วเสมอ (ค่าน้อยกว่า หรือ 9 สำหรับ 9/0) พร้อมระบุเข็มกลม x0.1 ใน x01_needle (0-9 หรือ null)
+3. ประเมิน reading_confidence ("high" เฉพาะภาพตั้งตรง 0° ตัวเลขใหญ่ชัดมาก, นอกนั้น "medium" หรือ "low")`
+                    : `อ่านเฉพาะตัวเลขหน่วยน้ำมิเตอร์ประปา (SANWA/Asahi รองรับภาพเอียง/กลับหัว/กระจกฝ้า ข้ามการอ่านรหัสมิเตอร์และ QR Code):
+1. อ่านลูกกลิ้ง 4 หลักเต็มเรียงเข้าหาหน่วย m³/ลบ.ม.: slot_1 (พัน) → slot_4 (หน่วย) ห้ามเติม 0 นำหน้าเอง ห้ามรวมหลักแดง/เข็มเล็ก หากช่องใดหมุนครึ่งช่องเห็น 2 ตัวซ้อนกันให้ใส่รูป "8/9", "6/7", "1/2", "3/4", "9/0" ลงใน slot นั้น ตั้ง half_turned=true และใน reading เลือกเลขที่หมุนผ่านแล้วเสมอ พร้อมอ่านเข็ม x0.1 (x01_needle=0..9 หรือ null)
+2. สรุป notes สั้นไม่เกิน 8 คำ`;
+            } else {
+                pass1Prompt = enableSmartAutoZoom
+                    ? `อ่านมิเตอร์น้ำประปา (SANWA/Asahi รองรับภาพเอียงทุกองศา/กลับหัว/กระจกฝ้า):
 1. หาตำแหน่งและมุมเอียง: ระบุ dial_box_2d=[ymin,xmin,ymax,xmax] (0-1000) ครอบช่องตัวเลข 4 หลัก+คำว่า m³ ระบุ m3_position ("right"|"top"|"left"|"bottom") และมุมที่ต้องหมุนตามเข็มนาฬิกา dial_angle_cw (0-359 เช่น 0, 32, 90, 270, 282) เพื่อให้แถวตัวเลข 4 หลักตั้งตรงแนวนอน 0° โดย m³ อยู่ขวาสุด
 2. อ่านลูกกลิ้ง 4 หลักเต็มเข้าหา m³: slot_1 (พัน) → slot_4 (หน่วย) ห้ามเติม 0 นำหน้าเอง ห้ามรวมหลักแดง/เข็มเล็ก หากช่องใดเห็นเลข 2 ตัวซ้อนกัน (ครึ่งช่อง) ให้ใส่รูป "8/9", "6/7", "1/2", "3/4", "9/0" ลงใน slot นั้น ตั้ง half_turned=true และใน reading เลือกเลขที่หมุนผ่านแล้วเสมอ (ค่าน้อยกว่า หรือ 9 สำหรับ 9/0) พร้อมระบุเข็มกลม x0.1 ใน x01_needle (0-9 หรือ null)
 3. ประเมิน reading_confidence ("high" เฉพาะภาพตั้งตรง 0° ตัวเลขใหญ่ชัดมาก, นอกนั้น "medium" หรือ "low")
 4. รหัสปากกาเคมี (Anti-Upside-Down): อ่านเฉพาะตัวเลขบนฝาปิด (lid_code) และกระจก (glass_code) สรุปที่ meter_code ระวังเจ้าหน้าที่มักเขียนเลขบนฝาตอนเปิดฝาหงายขึ้น จึงอาจกลับหัวเทียบกับคำว่า "MADE IN THAILAND" ให้ยึดธรรมชาติลายมือคนและเทียบกับเลขบนกระจก ห้ามนำเลขซีเรียลขอบทองเหลือง (เช่น 2560) มาปน`
-                : `อ่านมิเตอร์น้ำประปา (SANWA/Asahi รองรับภาพเอียง/กลับหัว/กระจกฝ้า):
+                    : `อ่านมิเตอร์น้ำประปา (SANWA/Asahi รองรับภาพเอียง/กลับหัว/กระจกฝ้า):
 1. อ่านลูกกลิ้ง 4 หลักเต็มเรียงเข้าหาหน่วย m³/ลบ.ม.: slot_1 (พัน) → slot_4 (หน่วย) ห้ามเติม 0 นำหน้าเอง ห้ามรวมหลักแดง/เข็มเล็ก หากช่องใดหมุนครึ่งช่องเห็น 2 ตัวซ้อนกันให้ใส่รูป "8/9", "6/7", "1/2", "3/4", "9/0" ลงใน slot นั้น ตั้ง half_turned=true และใน reading เลือกเลขที่หมุนผ่านแล้วเสมอ พร้อมอ่านเข็ม x0.1 (x01_needle=0..9 หรือ null)
 2. รหัสปากกาเคมี: อ่านเฉพาะตัวเลขบนฝาปิด (lid_code) และกระจก (glass_code) สรุปที่ meter_code ระวังเลขบนฝาอาจเขียนกลับหัวเทียบกับ "MADE IN THAILAND" ให้ยึดธรรมชาติลายมือและเทียบกับกระจก ห้ามใช้เลขซีเรียลขอบทองเหลือง
 3. สรุป notes สั้นไม่เกิน 10 คำ`;
+            }
 
+            const baseReadingProps = {
+                slot_1: { type: 'STRING' },
+                slot_2: { type: 'STRING' },
+                slot_3: { type: 'STRING' },
+                slot_4: { type: 'STRING' },
+                x01_needle: { type: 'INTEGER', nullable: true },
+                reading: { type: 'INTEGER', nullable: true },
+                half_turned: { type: 'BOOLEAN' },
+                half_turned_detail: { type: 'STRING' },
+                condition: { type: 'STRING' },
+                notes: { type: 'STRING' }
+            };
+            const codeProps = hasQrCode
+                ? {}
+                : {
+                    glass_code: { type: 'STRING' },
+                    lid_code: { type: 'STRING' },
+                    meter_code: { type: 'STRING' }
+                };
             const pass1Schema = enableSmartAutoZoom
                 ? {
                     type: 'OBJECT',
@@ -7584,47 +7766,36 @@ function normalizeFineAngleCw(deg) {
                         m3_position: { type: 'STRING' },
                         dial_angle_cw: { type: 'INTEGER' },
                         reading_confidence: { type: 'STRING' },
-                        slot_1: { type: 'STRING' },
-                        slot_2: { type: 'STRING' },
-                        slot_3: { type: 'STRING' },
-                        slot_4: { type: 'STRING' },
-                        x01_needle: { type: 'INTEGER', nullable: true },
-                        reading: { type: 'INTEGER', nullable: true },
-                        half_turned: { type: 'BOOLEAN' },
-                        half_turned_detail: { type: 'STRING' },
-                        glass_code: { type: 'STRING' },
-                        lid_code: { type: 'STRING' },
-                        meter_code: { type: 'STRING' },
-                        condition: { type: 'STRING' },
-                        notes: { type: 'STRING' }
+                        ...baseReadingProps,
+                        ...codeProps
                     },
-                    required: ['dial_box_2d', 'm3_position', 'dial_angle_cw', 'reading_confidence', 'slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition']
+                    required: hasQrCode
+                        ? ['dial_box_2d', 'm3_position', 'dial_angle_cw', 'reading_confidence', 'slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'condition']
+                        : ['dial_box_2d', 'm3_position', 'dial_angle_cw', 'reading_confidence', 'slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition']
                 }
                 : {
                     type: 'OBJECT',
                     properties: {
-                        slot_1: { type: 'STRING' },
-                        slot_2: { type: 'STRING' },
-                        slot_3: { type: 'STRING' },
-                        slot_4: { type: 'STRING' },
-                        x01_needle: { type: 'INTEGER', nullable: true },
-                        reading: { type: 'INTEGER', nullable: true },
-                        half_turned: { type: 'BOOLEAN' },
-                        half_turned_detail: { type: 'STRING' },
-                        glass_code: { type: 'STRING' },
-                        lid_code: { type: 'STRING' },
-                        meter_code: { type: 'STRING' },
-                        condition: { type: 'STRING' },
-                        notes: { type: 'STRING' }
+                        ...baseReadingProps,
+                        ...codeProps
                     },
-                    required: ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition']
+                    required: hasQrCode
+                        ? ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'condition']
+                        : ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'reading', 'half_turned', 'meter_code', 'condition']
                 };
 
             if (typeof onStatusUpdate === 'function') {
-                onStatusUpdate(
-                    enableSmartAutoZoom ? 'รอบที่ 1/2: หาหน้าปัดและอ่านรหัสมิเตอร์...' : 'Gemini AI กำลังอ่านรหัสและหน่วยน้ำ (1 รอบเร็ว)...',
-                    enableSmartAutoZoom ? 'ภาพ 768px + ตรวจมุมเอียงละเอียด (0°–359°) + รหัสปากกาเคมี' : 'ภาพ 768px + Schema กระชับ + กฎครึ่งช่อง'
-                );
+                if (hasQrCode) {
+                    onStatusUpdate(
+                        enableSmartAutoZoom ? `QR รหัส ${qrCode} • รอบที่ 1/2: หาหน้าปัดและอ่านเลข 4 หลัก...` : `QR รหัส ${qrCode} • AI อ่านเฉพาะเลขหน่วยน้ำ (โหมดเร็ว)...`,
+                        enableSmartAutoZoom ? 'ได้รหัสจาก QR แล้ว • ข้ามการอ่านรหัสปากกาเคมีเพื่อลด Token' : 'ได้รหัสจาก QR แล้ว • Prompt สั้นอ่านเฉพาะลูกกลิ้ง 4 หลัก'
+                    );
+                } else {
+                    onStatusUpdate(
+                        enableSmartAutoZoom ? 'รอบที่ 1/2: หาหน้าปัดและอ่านรหัสมิเตอร์...' : 'Gemini AI กำลังอ่านรหัสและหน่วยน้ำ (1 รอบเร็ว)...',
+                        enableSmartAutoZoom ? 'ภาพ 768px + ตรวจมุมเอียงละเอียด (0°–359°) + รหัสปากกาเคมี' : 'ภาพ 768px + Schema กระชับ + กฎครึ่งช่อง'
+                    );
+                }
             }
 
             const pass1Tier = enableSmartAutoZoom ? 'LITE' : aiModelTier;
@@ -7638,7 +7809,7 @@ function normalizeFineAngleCw(deg) {
                 generationConfig: {
                     responseMimeType: 'application/json',
                     responseSchema: pass1Schema,
-                    maxOutputTokens: (!enableSmartAutoZoom && aiThinkingLevel === 'MEDIUM') ? 2048 : 1024,
+                    maxOutputTokens: (!enableSmartAutoZoom && aiThinkingLevel === 'MEDIUM') ? 2048 : (hasQrCode ? 768 : 1024),
                     thinkingConfig: {
                         thinkingLevel: enableSmartAutoZoom ? 'LOW' : aiThinkingLevel
                     }
@@ -7650,8 +7821,15 @@ function normalizeFineAngleCw(deg) {
             let finalParsed = { ...parsed1 };
             let finalInfo = extractReadingFromAiParsed(parsed1);
 
-            const resolvedCodeInfo = resolveSmartMeterCodeFromAi(parsed1);
-            const detectedCode = resolvedCodeInfo.code;
+            const resolvedCodeInfo = hasQrCode
+                ? { code: qrCode, flippedNote: '' }
+                : resolveSmartMeterCodeFromAi(parsed1);
+            // ให้สิทธิ์รหัสมิเตอร์จาก QR Code ก่อน (แม่นยำ 100%) หากไม่มี QR ให้ใช้รหัสจาก AI เดิมตามปกติ
+            const detectedCode = qrCode || resolvedCodeInfo.code;
+            const codeSource = hasQrCode ? 'QR' : 'AI';
+            if (hasQrCode) {
+                finalParsed.meter_code = qrCode;
+            }
 
             const rotCw = enableSmartAutoZoom ? resolveDialRotationCw(parsed1) : 0;
             const tiltFromUpright = Math.min(rotCw, 360 - rotCw);
@@ -7708,6 +7886,7 @@ function normalizeFineAngleCw(deg) {
 
             const needleTag = finalInfo.x01Needle !== null ? `เข็ม x0.1≈${finalInfo.x01Needle}` : '';
             const codeCompare = [
+                qrCode ? `QR: ${qrCode}` : '',
                 parsed1.lid_code ? `ฝาปิด: ${parsed1.lid_code}` : '',
                 parsed1.glass_code ? `กระจก: ${parsed1.glass_code}` : '',
                 resolvedCodeInfo.flippedNote,
@@ -7715,9 +7894,10 @@ function normalizeFineAngleCw(deg) {
             ].filter(Boolean).join(' | ');
             const halfInfo = finalParsed.half_turned_detail ? ` (${finalParsed.half_turned_detail})` : '';
             const elapsedSec = ((performance.now() - tStart) / 1000).toFixed(1);
+            const qrFastPrefix = hasQrCode ? '📷 QR-Fast • ' : '';
             const modeDesc = usedPass2
-                ? `🎯 ซูม+หมุนตรง ${rotCw}° (${elapsedSec} วิ${finalParsed.pass1_reading && finalParsed.pass1_reading !== finalInfo.reading4Str ? ` • แก้ ${finalParsed.pass1_reading}→${finalInfo.reading4Str}` : ''})`
-                : (enableSmartAutoZoom ? `🎯 อ่านชัดใน 1 รอบ (${elapsedSec} วิ)` : `⚡ โหมดประหยัด 1 รอบ (${elapsedSec} วิ)`);
+                ? `${qrFastPrefix}🎯 ซูม+หมุนตรง ${rotCw}° (${elapsedSec} วิ${finalParsed.pass1_reading && finalParsed.pass1_reading !== finalInfo.reading4Str ? ` • แก้ ${finalParsed.pass1_reading}→${finalInfo.reading4Str}` : ''})`
+                : (enableSmartAutoZoom ? `${qrFastPrefix}🎯 อ่านชัดใน 1 รอบ (${elapsedSec} วิ)` : `${qrFastPrefix}⚡ โหมดประหยัด 1 รอบ (${elapsedSec} วิ)`);
             const notesText = [
                 modeDesc,
                 codeCompare ? `[${codeCompare}]` : '',
@@ -7730,6 +7910,9 @@ function normalizeFineAngleCw(deg) {
                 parsed: finalParsed,
                 info: finalInfo,
                 detectedCode,
+                qrCode,
+                qrRaw,
+                codeSource,
                 centerCrop: zoomCrop,
                 hasDual: usedPass2,
                 rotationApplied: rotCw,
@@ -7759,19 +7942,28 @@ function normalizeFineAngleCw(deg) {
                 renderBatchPhotoQueue();
             }
 
+            const preDecodedQr = lastDetectedQrCode ? { code: lastDetectedQrCode, raw: lastDetectedQrRaw } : null;
             setAiLoadingMessage(
-                aiAutoZoomMode !== 'SINGLE' ? 'รอบที่ 1/2: ค้นหาหน้าปัดและอ่านรหัสมิเตอร์...' : 'Gemini AI กำลังอ่านรหัสและหน่วยน้ำ (1 รอบ)...',
-                aiAutoZoomMode !== 'SINGLE' ? 'ตรวจตำแหน่งช่องตัวเลข + มุมเอียง + รหัสปากกาเคมี' : 'โหมดประหยัดโควตา (ภาพเต็ม 1280px)'
+                preDecodedQr
+                    ? (aiAutoZoomMode !== 'SINGLE' ? `QR รหัส ${preDecodedQr.code} • รอบที่ 1/2: อ่านเลข 4 หลัก...` : `QR รหัส ${preDecodedQr.code} • AI อ่านเฉพาะเลขหน่วยน้ำ...`)
+                    : (aiAutoZoomMode !== 'SINGLE' ? 'รอบที่ 1/2: ค้นหาหน้าปัดและอ่านรหัสมิเตอร์...' : 'Gemini AI กำลังอ่านรหัสและหน่วยน้ำ (1 รอบ)...'),
+                preDecodedQr
+                    ? 'ได้รหัสจาก QR แล้ว • ใช้ Prompt สั้นประหยัด Token'
+                    : (aiAutoZoomMode !== 'SINGLE' ? 'ตรวจตำแหน่งช่องตัวเลข + มุมเอียง + รหัสปากกาเคมี' : 'โหมดประหยัดโควตา (ภาพเต็ม 768px)')
             );
 
             try {
                 const res = await runSingleCallGeminiMeterAnalysis(
                     currentOriginalPhotoImg || document.getElementById('photo-preview-img'),
                     currentPhotoAiBase64,
-                    (mainMsg, subMsg) => setAiLoadingMessage(mainMsg, subMsg)
+                    (mainMsg, subMsg) => setAiLoadingMessage(mainMsg, subMsg),
+                    { preDecodedQr }
                 );
-                const { model, parsed, info, detectedCode, centerCrop, hasDual, rotationApplied, notesText } = res;
-                const modelBadgeText = `${model} • ${hasDual ? `🎯 ซูม+หมุน ${rotationApplied || 0}°` : '⚡ 1-Call'} • ${aiThinkingLevel}`;
+                const { model, parsed, info, detectedCode, qrCode, qrRaw, codeSource, centerCrop, hasDual, rotationApplied, notesText } = res;
+                lastDetectedQrCode = qrCode || '';
+                lastDetectedQrRaw = qrRaw || '';
+                updateQrDetectedBadgeUI(lastDetectedQrCode, lastDetectedQrRaw);
+                const modelBadgeText = `${qrCode ? '📷 QR + ' : ''}${model} • ${hasDual ? `🎯 ซูม+หมุน ${rotationApplied || 0}°` : '⚡ 1-Call'} • ${aiThinkingLevel}`;
 
                 lastAiResult = {
                     ...parsed,
@@ -7809,6 +8001,8 @@ function normalizeFineAngleCw(deg) {
                 if (activeItem) {
                     activeItem.hasAiRun = true;
                     activeItem.detectedCode = detectedCode;
+                    activeItem.qrCode = qrCode || '';
+                    activeItem.qrRaw = qrRaw || '';
                     activeItem.reading = info.detectedReading;
                     activeItem.reading4Str = info.reading4Str;
                     activeItem.halfTurned = info.isHalfTurned;
@@ -7833,7 +8027,7 @@ function normalizeFineAngleCw(deg) {
                 } else {
                     showToast(
                         info.detectedReading !== ''
-                            ? `AI อ่านได้ (${res.elapsedSec} วิ) รหัส ${detectedCode || '-'} • หน่วย ${info.reading4Str} (${info.detectedReading})`
+                            ? `${codeSource === 'QR' ? 'QR+AI' : 'AI'} อ่านได้ (${res.elapsedSec} วิ) รหัส ${detectedCode || '-'} • หน่วย ${info.reading4Str} (${info.detectedReading})`
                             : 'AI วิเคราะห์ภาพแล้ว กรุณาตรวจสอบตัวเลข',
                         'success'
                     );
@@ -7886,15 +8080,18 @@ function normalizeFineAngleCw(deg) {
                 try {
                     // โหลดภาพต้นฉบับตรงๆ ไม่เสียเวลาย่อ 1600px ซ้ำซ้อนก่อนส่ง AI
                     loadedObj = await loadOriginalImageFromFile(item.file);
-                    const res = await runSingleCallGeminiMeterAnalysis(loadedObj.originalImg, '');
+                    const preDecodedQr = item.qrCode ? { code: item.qrCode, raw: item.qrRaw } : null;
+                    const res = await runSingleCallGeminiMeterAnalysis(loadedObj.originalImg, '', null, { preDecodedQr });
                     item.hasAiRun = true;
                     item.detectedCode = res.detectedCode;
+                    item.qrCode = res.qrCode || '';
+                    item.qrRaw = res.qrRaw || '';
                     item.reading = res.info.detectedReading;
                     item.reading4Str = res.info.reading4Str;
                     item.halfTurned = res.info.isHalfTurned;
                     item.aiNotes = res.notesText;
                     item.condition = res.parsed.condition || 'ปกติ';
-                    item.aiModel = `${res.model} • ${res.hasDual ? `🎯 ซูม+หมุน ${res.rotationApplied || 0}°` : '⚡ 1-Call'} • ${aiThinkingLevel}`;
+                    item.aiModel = `${res.qrCode ? '📷 QR + ' : ''}${res.model} • ${res.hasDual ? `🎯 ซูม+หมุน ${res.rotationApplied || 0}°` : '⚡ 1-Call'} • ${aiThinkingLevel}`;
                     item.zoomCropUrl = res.centerCrop?.dataUrl || '';
                     item.zoomCropMeta = res.centerCrop ? `หมุน ${res.rotationApplied || 0}° • ${res.centerCrop.cropW}×${res.centerCrop.cropH}px` : '';
                     item.errorMsg = '';
@@ -10635,7 +10832,9 @@ function normalizeFineAngleCw(deg) {
 
             // Sync AI Editable Inputs <-> Reading Input <-> Active Batch Item
             document.getElementById('input-ai-code-edit')?.addEventListener('input', (e) => {
-                handleAiCodeManualInput(e.target.value, { showSuggestions: true });
+                const typed = String(e.target.value || '').trim();
+                updateQrDetectedBadgeUI(lastDetectedQrCode && typed === lastDetectedQrCode ? lastDetectedQrCode : '', lastDetectedQrRaw);
+                handleAiCodeManualInput(typed, { showSuggestions: true });
                 syncActiveBatchItemFromEditor();
             });
             document.getElementById('input-ai-reading-edit')?.addEventListener('input', (e) => {
