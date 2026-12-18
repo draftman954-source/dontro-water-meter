@@ -875,6 +875,37 @@
                     </div>
                 </div>
 
+                <!-- Tiered Water Tariff Rules & Live Calculation Breakdown -->
+                <div class="rounded-2xl p-3 bg-gradient-to-br from-sky-50/90 to-cyan-50/60 border border-sky-200/90 space-y-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <p class="text-[11px] font-display font-bold text-sky-900 flex items-center gap-1.5">
+                            <i data-lucide="layers" class="w-3.5 h-3.5 text-sky-600"></i>
+                            <span>เงื่อนไขอัตราค่าน้ำประปา (อัตราก้าวหน้าแบบขั้นบันได)</span>
+                        </p>
+                        <span id="units-service-fee-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-white text-sky-800 border border-sky-200 font-semibold">ค่าบำรุงมาตร 5 ฿</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 text-center">
+                        <div id="tier-card-1" class="rounded-xl p-2 bg-white border border-slate-200 transition">
+                            <p class="text-[10px] font-semibold text-slate-500">1 – 30 หน่วย</p>
+                            <p class="font-display font-bold text-sky-800 text-xs sm:text-sm"><span id="tier-rate-1">5</span> ฿/หน่วย</p>
+                            <p id="tier-sub-1" class="text-[10px] font-mono text-slate-400 mt-0.5">-</p>
+                        </div>
+                        <div id="tier-card-2" class="rounded-xl p-2 bg-white border border-slate-200 transition">
+                            <p class="text-[10px] font-semibold text-slate-500">31 – 50 หน่วย</p>
+                            <p class="font-display font-bold text-amber-700 text-xs sm:text-sm"><span id="tier-rate-2">6</span> ฿/หน่วย</p>
+                            <p id="tier-sub-2" class="text-[10px] font-mono text-slate-400 mt-0.5">-</p>
+                        </div>
+                        <div id="tier-card-3" class="rounded-xl p-2 bg-white border border-slate-200 transition">
+                            <p class="text-[10px] font-semibold text-slate-500">51 หน่วยขึ้นไป</p>
+                            <p class="font-display font-bold text-rose-700 text-xs sm:text-sm"><span id="tier-rate-3">7</span> ฿/หน่วย</p>
+                            <p id="tier-sub-3" class="text-[10px] font-mono text-slate-400 mt-0.5">-</p>
+                        </div>
+                    </div>
+                    <p id="calc-tier-breakdown" class="text-[11px] text-slate-600 bg-white/85 rounded-xl px-2.5 py-1.5 border border-sky-100 leading-relaxed">
+                        กรอกเลขมิเตอร์ปัจจุบันเพื่อดูรายละเอียดการคำนวณค่าน้ำแต่ละช่วง
+                    </p>
+                </div>
+
                 <!-- Anomaly Guard Alert -->
                 <div id="anomaly-warning-box" class="hidden rounded-2xl p-3 bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs flex items-start gap-2.5">
                     <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
@@ -1422,14 +1453,26 @@
                 <!-- Water Rate Configuration Card -->
                 <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
                     <h3 class="font-display font-bold text-slate-800 text-sm flex items-center gap-2">
-                        <i data-lucide="coins" class="w-4 h-4 text-sky-600"></i> ตั้งค่าอัตราค่าน้ำประปา
+                        <i data-lucide="coins" class="w-4 h-4 text-sky-600"></i> ตั้งค่าอัตราค่าน้ำประปา (ขั้นบันได)
                     </h3>
                     <div class="grid grid-cols-3 gap-2">
                         <div>
-                            <label for="input-water-rate" class="block text-[11px] font-semibold text-slate-600 mb-1">ค่าน้ำ/หน่วย (฿)</label>
+                            <label for="input-water-rate" class="block text-[11px] font-semibold text-slate-600 mb-1">1–30 หน่วย (฿)</label>
                             <input type="number" id="input-water-rate" min="0" step="0.5" value="5"
                                 class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 font-display font-bold text-sm">
                         </div>
+                        <div>
+                            <label for="input-water-rate-tier2" class="block text-[11px] font-semibold text-slate-600 mb-1">31–50 หน่วย (฿)</label>
+                            <input type="number" id="input-water-rate-tier2" min="0" step="0.5" value="6"
+                                class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 font-display font-bold text-sm">
+                        </div>
+                        <div>
+                            <label for="input-water-rate-tier3" class="block text-[11px] font-semibold text-slate-600 mb-1">&gt; 50 หน่วย (฿)</label>
+                            <input type="number" id="input-water-rate-tier3" min="0" step="0.5" value="7"
+                                class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 font-display font-bold text-sm">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label for="input-service-fee" class="block text-[11px] font-semibold text-slate-600 mb-1">ค่าบำรุงมาตร (฿)</label>
                             <input type="number" id="input-service-fee" min="0" step="1" value="5"
@@ -2391,9 +2434,24 @@ function extractDriveFileId_(urlOrId) {
 /**
  * อ่านค่าพารามิเตอร์กลางจากแท็บ ตั้งค่าระบบ (ค่าน้ำ, ค่าบำรุง, รอบบิล, เกณฑ์หน่วยสูง, ขอบเขต GPS)
  */
+function calculateTieredWaterBill_(unitsUsed, settings) {
+  const s = settings || {};
+  const r1 = (s.waterRate !== undefined && !isNaN(Number(s.waterRate))) ? Number(s.waterRate) : 5;
+  const r2 = (s.waterRateTier2 !== undefined && !isNaN(Number(s.waterRateTier2))) ? Number(s.waterRateTier2) : 6;
+  const r3 = (s.waterRateTier3 !== undefined && !isNaN(Number(s.waterRateTier3))) ? Number(s.waterRateTier3) : 7;
+  const fee = (s.serviceFee !== undefined && !isNaN(Number(s.serviceFee))) ? Number(s.serviceFee) : 5;
+  const u = Math.max(0, Number(unitsUsed) || 0);
+  const t1 = Math.min(u, 30);
+  const t2 = Math.min(Math.max(0, u - 30), 20);
+  const t3 = Math.max(0, u - 50);
+  return (t1 * r1) + (t2 * r2) + (t3 * r3) + fee;
+}
+
 function readSystemSettings_(ss) {
   const defaults = {
     waterRate: 5,
+    waterRateTier2: 6,
+    waterRateTier3: 7,
     serviceFee: 5,
     activeBillingPeriod: '',
     highUsageThreshold: 50,
@@ -2410,7 +2468,9 @@ function readSystemSettings_(ss) {
     const val = String(vals[i][1] || '').trim();
     if (!key || !val) continue;
     const num = Number(val.replace(/,/g, ''));
-    if (key.indexOf('ค่าน้ำต่อหน่วย') !== -1 && !isNaN(num)) defaults.waterRate = num;
+    if ((key.indexOf('31-50') !== -1 || key.indexOf('ขั้น 2') !== -1) && !isNaN(num)) defaults.waterRateTier2 = num;
+    else if ((key.indexOf('50 หน่วยขึ้นไป') !== -1 || key.indexOf('51') !== -1 || key.indexOf('ขั้น 3') !== -1) && !isNaN(num)) defaults.waterRateTier3 = num;
+    else if (key.indexOf('ค่าน้ำต่อหน่วย') !== -1 && !isNaN(num)) defaults.waterRate = num;
     else if (key.indexOf('ค่าบำรุงมาตร') !== -1 && !isNaN(num)) defaults.serviceFee = num;
     else if (key.indexOf('รอบบิลปัจจุบัน') !== -1) defaults.activeBillingPeriod = val;
     else if (key.indexOf('เกณฑ์แจ้งเตือนหน่วยสูง') !== -1 && !isNaN(num)) defaults.highUsageThreshold = num;
@@ -2431,7 +2491,13 @@ function saveSystemSettingsLocked_(ss, payload) {
   let updated = false;
   for (let i = 0; i < keys.length; i++) {
     const k = String(keys[i][0] || '').trim();
-    if (k.indexOf('ค่าน้ำต่อหน่วย') !== -1 && payload.waterRate !== undefined && !isNaN(Number(payload.waterRate))) {
+    if ((k.indexOf('31-50') !== -1 || k.indexOf('ขั้น 2') !== -1) && payload.waterRateTier2 !== undefined && !isNaN(Number(payload.waterRateTier2))) {
+      sheet.getRange(i + 1, 2).setValue(Number(payload.waterRateTier2));
+      updated = true;
+    } else if ((k.indexOf('50 หน่วยขึ้นไป') !== -1 || k.indexOf('51') !== -1 || k.indexOf('ขั้น 3') !== -1) && payload.waterRateTier3 !== undefined && !isNaN(Number(payload.waterRateTier3))) {
+      sheet.getRange(i + 1, 2).setValue(Number(payload.waterRateTier3));
+      updated = true;
+    } else if (k.indexOf('ค่าน้ำต่อหน่วย') !== -1 && payload.waterRate !== undefined && !isNaN(Number(payload.waterRate))) {
       sheet.getRange(i + 1, 2).setValue(Number(payload.waterRate));
       updated = true;
     } else if (k.indexOf('ค่าบำรุงมาตร') !== -1 && payload.serviceFee !== undefined && !isNaN(Number(payload.serviceFee))) {
@@ -3366,8 +3432,12 @@ function updateMeterMasterLocked_(ss, payload) {
       const mCtx = buildMonthlySheetContext_(ss, billingLabel);
       const mRowIdx = (origNorm && mCtx.codeToRow[origNorm]) || mCtx.codeToRow[newNorm] || -1;
       const settings = readSystemSettings_(ss);
-      const rate = payload.waterRate !== undefined && !isNaN(Number(payload.waterRate)) ? Number(payload.waterRate) : settings.waterRate;
-      const fee = payload.serviceFee !== undefined && !isNaN(Number(payload.serviceFee)) ? Number(payload.serviceFee) : settings.serviceFee;
+      const calcCfg = {
+        waterRate: payload.waterRate !== undefined && !isNaN(Number(payload.waterRate)) ? Number(payload.waterRate) : settings.waterRate,
+        waterRateTier2: payload.waterRateTier2 !== undefined && !isNaN(Number(payload.waterRateTier2)) ? Number(payload.waterRateTier2) : settings.waterRateTier2,
+        waterRateTier3: payload.waterRateTier3 !== undefined && !isNaN(Number(payload.waterRateTier3)) ? Number(payload.waterRateTier3) : settings.waterRateTier3,
+        serviceFee: payload.serviceFee !== undefined && !isNaN(Number(payload.serviceFee)) ? Number(payload.serviceFee) : settings.serviceFee
+      };
       const nowStr = Utilities.formatDate(new Date(), 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
 
       if (mRowIdx > 0) {
@@ -3379,7 +3449,7 @@ function updateMeterMasterLocked_(ss, payload) {
         if (mCtx.colPeriod >= 0) prevRow[mCtx.colPeriod] = billingLabel;
         if (hasCurr) {
           if (mCtx.colCurr >= 0) prevRow[mCtx.colCurr] = currReading;
-          if (mCtx.colBill >= 0) prevRow[mCtx.colBill] = hasPrev ? ((Math.max(0, currReading - prevReading) * rate) + fee) : '';
+          if (mCtx.colBill >= 0) prevRow[mCtx.colBill] = hasPrev ? calculateTieredWaterBill_(Math.max(0, currReading - prevReading), calcCfg) : '';
           if (mCtx.colTime >= 0) prevRow[mCtx.colTime] = nowStr;
         } else {
           if (mCtx.colCurr >= 0) prevRow[mCtx.colCurr] = '';
@@ -3396,7 +3466,7 @@ function updateMeterMasterLocked_(ss, payload) {
         if (mCtx.colOwner >= 0) rowValues[mCtx.colOwner] = owner;
         if (mCtx.colPeriod >= 0) rowValues[mCtx.colPeriod] = billingLabel;
         if (mCtx.colCurr >= 0) rowValues[mCtx.colCurr] = currReading;
-        if (mCtx.colBill >= 0) rowValues[mCtx.colBill] = hasPrev ? ((Math.max(0, currReading - prevReading) * rate) + fee) : '';
+        if (mCtx.colBill >= 0) rowValues[mCtx.colBill] = hasPrev ? calculateTieredWaterBill_(Math.max(0, currReading - prevReading), calcCfg) : '';
         if (mCtx.colStatus >= 0) rowValues[mCtx.colStatus] = 'ปกติ';
         if (mCtx.colReader >= 0) rowValues[mCtx.colReader] = payload.readerName || 'แอดมิน';
         if (mCtx.colTime >= 0) rowValues[mCtx.colTime] = nowStr;
@@ -4097,7 +4167,7 @@ function readMeterHistory_(ss, targetCode, fallbackSettings) {
         }
       }
       if (rec.totalBill === null && rec.unitsUsed !== null) {
-        rec.totalBill = (rec.unitsUsed * settings.waterRate) + settings.serviceFee;
+        rec.totalBill = calculateTieredWaterBill_(rec.unitsUsed, settings);
       }
       runningPrev = rec.currReading;
     }
@@ -4494,7 +4564,9 @@ function buildPhotoViewerHtml_(isSidebar) {
         // ==================== APP STATE ====================
         const NOW_DATE = new Date();
         let metersData = [];
-        let waterRate = 5;
+        let waterRate = 5;       // ขั้นที่ 1: 1-30 หน่วย (บาท/หน่วย)
+        let waterRateTier2 = 6;  // ขั้นที่ 2: 31-50 หน่วย (บาท/หน่วย)
+        let waterRateTier3 = 7;  // ขั้นที่ 3: 51 หน่วยขึ้นไป (> 50 หน่วย) (บาท/หน่วย)
         let serviceFee = 5;
         let highUsageThreshold = 50;
         let staffReaderName = '';
@@ -4758,6 +4830,46 @@ function buildPhotoViewerHtml_(isSidebar) {
                 return Math.max(0, c);
             }
             return Math.max(0, c - p);
+        }
+
+        function calculateWaterBillBreakdown(units, isIssue = false) {
+            const r1 = Number(waterRate) || 0;
+            const r2 = Number(waterRateTier2) || 0;
+            const r3 = Number(waterRateTier3) || 0;
+            const fee = Number(serviceFee) || 0;
+            if (isIssue) {
+                return {
+                    units: 0,
+                    t1Units: 0, t1Cost: 0, r1,
+                    t2Units: 0, t2Cost: 0, r2,
+                    t3Units: 0, t3Cost: 0, r3,
+                    waterCost: 0,
+                    serviceFee: fee,
+                    totalBill: fee
+                };
+            }
+            const u = Math.max(0, Number(units) || 0);
+            const t1Units = Math.min(u, 30);
+            const t2Units = Math.min(Math.max(0, u - 30), 20);
+            const t3Units = Math.max(0, u - 50);
+            const t1Cost = t1Units * r1;
+            const t2Cost = t2Units * r2;
+            const t3Cost = t3Units * r3;
+            const waterCost = t1Cost + t2Cost + t3Cost;
+            const totalBill = waterCost + fee;
+            return {
+                units: u,
+                t1Units, t1Cost, r1,
+                t2Units, t2Cost, r2,
+                t3Units, t3Cost, r3,
+                waterCost,
+                serviceFee: fee,
+                totalBill
+            };
+        }
+
+        function calculateTotalWaterBill(units, isIssue = false) {
+            return calculateWaterBillBreakdown(units, isIssue).totalBill;
         }
 
         function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
@@ -5372,11 +5484,24 @@ function buildPhotoViewerHtml_(isSidebar) {
 
         function syncRateInputsUI() {
             const rInp = document.getElementById('input-water-rate');
+            const r2Inp = document.getElementById('input-water-rate-tier2');
+            const r3Inp = document.getElementById('input-water-rate-tier3');
             const fInp = document.getElementById('input-service-fee');
             const hInp = document.getElementById('input-high-usage-threshold');
             if (rInp) rInp.value = waterRate;
+            if (r2Inp) r2Inp.value = waterRateTier2;
+            if (r3Inp) r3Inp.value = waterRateTier3;
             if (fInp) fInp.value = serviceFee;
             if (hInp) hInp.value = highUsageThreshold;
+
+            const t1Lbl = document.getElementById('tier-rate-1');
+            const t2Lbl = document.getElementById('tier-rate-2');
+            const t3Lbl = document.getElementById('tier-rate-3');
+            const feeBadge = document.getElementById('units-service-fee-badge');
+            if (t1Lbl) t1Lbl.textContent = waterRate;
+            if (t2Lbl) t2Lbl.textContent = waterRateTier2;
+            if (t3Lbl) t3Lbl.textContent = waterRateTier3;
+            if (feeBadge) feeBadge.textContent = `ค่าบำรุงมาตร ${serviceFee} ฿`;
         }
 
         function syncReaderNameInputsUI() {
@@ -5703,6 +5828,8 @@ function buildPhotoViewerHtml_(isSidebar) {
                 if (ratesRaw) {
                     const r = JSON.parse(ratesRaw);
                     if (!isNaN(Number(r.waterRate))) waterRate = Number(r.waterRate);
+                    if (r.waterRateTier2 !== undefined && !isNaN(Number(r.waterRateTier2))) waterRateTier2 = Number(r.waterRateTier2);
+                    if (r.waterRateTier3 !== undefined && !isNaN(Number(r.waterRateTier3))) waterRateTier3 = Number(r.waterRateTier3);
                     if (!isNaN(Number(r.serviceFee))) serviceFee = Number(r.serviceFee);
                     if (r.highUsageThreshold !== undefined && !isNaN(Number(r.highUsageThreshold))) {
                         highUsageThreshold = Number(r.highUsageThreshold);
@@ -5908,7 +6035,7 @@ function buildPhotoViewerHtml_(isSidebar) {
                     if (hasMeterPrevBaseline(m) || st === 'เปลี่ยนมิเตอร์ใหม่') {
                         const u = calculateUnitsUsedForMeter(m.prevReading, m.currReading, st);
                         totalUnits += u;
-                        totalRevenue += (u * waterRate) + serviceFee;
+                        totalRevenue += calculateTotalWaterBill(u, false);
                     }
                 }
             });
@@ -6332,9 +6459,63 @@ function buildPhotoViewerHtml_(isSidebar) {
 
             syncUnitsTabMeterUI();
 
+            const updateTierBreakdownUI = (bd, mode = 'empty') => {
+                const c1 = document.getElementById('tier-card-1');
+                const c2 = document.getElementById('tier-card-2');
+                const c3 = document.getElementById('tier-card-3');
+                const s1 = document.getElementById('tier-sub-1');
+                const s2 = document.getElementById('tier-sub-2');
+                const s3 = document.getElementById('tier-sub-3');
+                const bdEl = document.getElementById('calc-tier-breakdown');
+
+                const baseCls = 'rounded-xl p-2 bg-white border border-slate-200 transition';
+                if (c1) c1.className = baseCls;
+                if (c2) c2.className = baseCls;
+                if (c3) c3.className = baseCls;
+                if (s1) { s1.textContent = '-'; s1.className = 'text-[10px] font-mono text-slate-400 mt-0.5'; }
+                if (s2) { s2.textContent = '-'; s2.className = 'text-[10px] font-mono text-slate-400 mt-0.5'; }
+                if (s3) { s3.textContent = '-'; s3.className = 'text-[10px] font-mono text-slate-400 mt-0.5'; }
+
+                if (mode === 'empty' || !bd) {
+                    if (bdEl) bdEl.textContent = 'กรอกเลขมิเตอร์ปัจจุบันเพื่อดูรายละเอียดการคำนวณค่าน้ำแต่ละช่วง';
+                    return;
+                }
+                if (mode === 'no_base') {
+                    if (bdEl) bdEl.textContent = 'ยังไม่มีเลขฐานเดือนก่อน จึงยังคำนวณจำนวนหน่วยและค่าน้ำขั้นบันไดไม่ได้';
+                    return;
+                }
+                if (mode === 'issue') {
+                    if (bdEl) bdEl.innerHTML = `สถานะติดปัญหาหน้างาน: คิดเฉพาะค่าบำรุงมาตร <b class="text-sky-800">${bd.serviceFee.toLocaleString()} บาท</b>`;
+                    return;
+                }
+
+                if (bd.t1Units > 0) {
+                    if (c1) c1.className = 'rounded-xl p-2 bg-sky-50 border-2 border-sky-400 shadow-sm transition';
+                    if (s1) { s1.textContent = `${bd.t1Units}×${bd.r1} = ${bd.t1Cost.toLocaleString()}฿`; s1.className = 'text-[10px] font-mono font-bold text-sky-800 mt-0.5'; }
+                }
+                if (bd.t2Units > 0) {
+                    if (c2) c2.className = 'rounded-xl p-2 bg-amber-50 border-2 border-amber-400 shadow-sm transition';
+                    if (s2) { s2.textContent = `${bd.t2Units}×${bd.r2} = ${bd.t2Cost.toLocaleString()}฿`; s2.className = 'text-[10px] font-mono font-bold text-amber-800 mt-0.5'; }
+                }
+                if (bd.t3Units > 0) {
+                    if (c3) c3.className = 'rounded-xl p-2 bg-rose-50 border-2 border-rose-400 shadow-sm transition';
+                    if (s3) { s3.textContent = `${bd.t3Units}×${bd.r3} = ${bd.t3Cost.toLocaleString()}฿`; s3.className = 'text-[10px] font-mono font-bold text-rose-800 mt-0.5'; }
+                }
+
+                if (bdEl) {
+                    const parts = [];
+                    if (bd.t1Units > 0) parts.push(`(${bd.t1Units}×${bd.r1})`);
+                    if (bd.t2Units > 0) parts.push(`(${bd.t2Units}×${bd.r2})`);
+                    if (bd.t3Units > 0) parts.push(`(${bd.t3Units}×${bd.r3})`);
+                    const formulaStr = parts.length > 0 ? `${parts.join(' + ')} = ${bd.waterCost.toLocaleString()} ฿` : '0 ฿';
+                    bdEl.innerHTML = `ค่าน้ำ <b>${formulaStr}</b> + ค่าบำรุงมาตร <b>${bd.serviceFee.toLocaleString()} ฿</b> = <b class="text-sky-800">${bd.totalBill.toLocaleString()} บาท</b>`;
+                }
+            };
+
             if (!selectedMeter) {
                 if (unitsEl) unitsEl.textContent = '0';
                 if (billEl) billEl.textContent = '0';
+                updateTierBreakdownUI(null, 'empty');
                 if (warnBox) warnBox.classList.add('hidden');
                 if (inlineWarnBox) inlineWarnBox.classList.add('hidden');
                 if (strip) strip.classList.add('hidden');
@@ -6353,11 +6534,19 @@ function buildPhotoViewerHtml_(isSidebar) {
             let units = 0;
             let bill = 0;
             if (isIssue) {
+                const bd = calculateWaterBillBreakdown(0, true);
                 units = 0;
-                bill = serviceFee;
+                bill = bd.totalBill;
+                updateTierBreakdownUI(bd, 'issue');
             } else if (hasCurr && canComputeBill) {
                 units = calculateUnitsUsedForMeter(prev, curr, currentFieldStatus);
-                bill = (units * waterRate) + serviceFee;
+                const bd = calculateWaterBillBreakdown(units, false);
+                bill = bd.totalBill;
+                updateTierBreakdownUI(bd, 'normal');
+            } else if (hasCurr && !canComputeBill) {
+                updateTierBreakdownUI(null, 'no_base');
+            } else {
+                updateTierBreakdownUI(null, 'empty');
             }
 
             if (unitsEl) unitsEl.textContent = (hasCurr && !canComputeBill) ? 'รอฐาน' : units.toLocaleString();
@@ -9380,7 +9569,7 @@ function normalizeFineAngleCw(deg) {
                     const prevReading = Number(meter.prevReading) || 0;
                     const currReading = Number(item.reading);
                     const unitsUsed = hasPrevBaseline ? calculateUnitsUsedForMeter(prevReading, currReading, 'ปกติ') : '';
-                    const totalBill = hasPrevBaseline ? ((unitsUsed * waterRate) + serviceFee) : '';
+                    const totalBill = hasPrevBaseline ? calculateTotalWaterBill(unitsUsed, false) : '';
 
                     meter.currReading = currReading;
                     meter.billingPeriod = billingLabel;
@@ -9652,7 +9841,7 @@ function normalizeFineAngleCw(deg) {
                 const canComputeBill = isUnreadable || currentFieldStatus === 'เปลี่ยนมิเตอร์ใหม่' || hasPrevBaseline;
                 const prevReading = Number(selectedMeter.prevReading) || 0;
                 const unitsUsed = canComputeBill ? calculateUnitsUsedForMeter(prevReading, currReading, currentFieldStatus) : '';
-                const totalBill = isUnreadable ? serviceFee : (canComputeBill ? ((unitsUsed * waterRate) + serviceFee) : '');
+                const totalBill = isUnreadable ? serviceFee : (canComputeBill ? calculateTotalWaterBill(unitsUsed, false) : '');
                 const billingLabel = getBillingLabel();
                 const savedCode = formatFieldMeterCode(selectedMeter.code);
                 const savedZone = selectedMeter.zone || '';
@@ -10185,7 +10374,7 @@ function normalizeFineAngleCw(deg) {
                                 : (isIssue ? 0 : (old.unitsUsed ?? null));
                             const bill = isIssue
                                 ? serviceFee
-                                : (units !== null ? ((units * waterRate) + serviceFee) : (old.totalBill ?? null));
+                                : (units !== null ? calculateTotalWaterBill(units, false) : (old.totalBill ?? null));
                             store.put({
                                 historyKey,
                                 normCode,
@@ -10259,7 +10448,7 @@ function normalizeFineAngleCw(deg) {
                     const hasPrevBase = hasMeterPrevBaseline(currentMeterObj);
                     const units = isIssue ? 0 : ((hasCurr && (hasPrevBase || st === 'เปลี่ยนมิเตอร์ใหม่'))
                         ? calculateUnitsUsedForMeter(currentMeterObj.prevReading, currentMeterObj.currReading, st) : null);
-                    const bill = isIssue ? serviceFee : (units !== null ? ((units * waterRate) + serviceFee) : null);
+                    const bill = isIssue ? serviceFee : (units !== null ? calculateTotalWaterBill(units, false) : null);
                     const existingCur = byPeriod.get(curPeriod);
                     upsertMap({
                         billingLabel: curPeriod,
@@ -10292,7 +10481,7 @@ function normalizeFineAngleCw(deg) {
                     }
                 }
                 if (rec.totalBill === null && rec.unitsUsed !== null) {
-                    rec.totalBill = isIssue ? serviceFee : ((rec.unitsUsed * waterRate) + serviceFee);
+                    rec.totalBill = isIssue ? serviceFee : calculateTotalWaterBill(rec.unitsUsed, false);
                 }
                 if (!isIssue && rec.currReading !== null) {
                     runningPrev = rec.currReading;
@@ -10806,7 +10995,7 @@ function normalizeFineAngleCw(deg) {
                 const hasPrevBase = hasMeterPrevBaseline(m);
                 const canBill = isIssue || st === 'เปลี่ยนมิเตอร์ใหม่' || hasPrevBase;
                 const used = (isRec && canBill) ? calculateUnitsUsedForMeter(m.prevReading, m.currReading, st) : 0;
-                const bill = isIssue ? serviceFee : ((isRec && canBill) ? (used * waterRate) + serviceFee : 0);
+                const bill = isIssue ? serviceFee : ((isRec && canBill) ? calculateTotalWaterBill(used, false) : 0);
                 const statusBadge = isIssue
                     ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 font-bold">${escapeHtml(st)}</span>`
                     : (isRec
@@ -10957,6 +11146,8 @@ function normalizeFineAngleCw(deg) {
                 gpsSheetName,
                 billingLabel: getBillingLabel(),
                 waterRate,
+                waterRateTier2,
+                waterRateTier3,
                 serviceFee,
                 originalCode: origCode,
                 ...updated,
@@ -11072,7 +11263,7 @@ function normalizeFineAngleCw(deg) {
                 const hasPrevBase = hasMeterPrevBaseline(m);
                 const canBill = isIssue || st === 'เปลี่ยนมิเตอร์ใหม่' || hasPrevBase;
                 const used = (isRec && canBill) ? calculateUnitsUsedForMeter(m.prevReading, m.currReading, st) : '';
-                const bill = isRec ? (isIssue ? serviceFee : (canBill ? ((used * waterRate) + serviceFee) : '')) : '';
+                const bill = isRec ? (isIssue ? serviceFee : (canBill ? calculateTotalWaterBill(used, false) : '')) : '';
                 return [
                     padMeterCode5(m.code || ''),
                     m.zone || '',
@@ -12294,6 +12485,8 @@ function normalizeFineAngleCw(deg) {
                     if (json.settings && typeof json.settings === 'object') {
                         const s = json.settings;
                         if (s.waterRate !== undefined && !isNaN(Number(s.waterRate))) waterRate = Number(s.waterRate);
+                        if (s.waterRateTier2 !== undefined && !isNaN(Number(s.waterRateTier2))) waterRateTier2 = Number(s.waterRateTier2);
+                        if (s.waterRateTier3 !== undefined && !isNaN(Number(s.waterRateTier3))) waterRateTier3 = Number(s.waterRateTier3);
                         if (s.serviceFee !== undefined && !isNaN(Number(s.serviceFee))) serviceFee = Number(s.serviceFee);
                         if (s.highUsageThreshold !== undefined && !isNaN(Number(s.highUsageThreshold))) highUsageThreshold = Number(s.highUsageThreshold);
                         if (s.bounds && !isNaN(Number(s.bounds.south)) && !isNaN(Number(s.bounds.north))) {
@@ -12304,7 +12497,7 @@ function normalizeFineAngleCw(deg) {
                                 east: Number(s.bounds.east)
                             };
                         }
-                        localStorage.setItem(STORAGE_KEYS.RATES, JSON.stringify({ waterRate, serviceFee, highUsageThreshold }));
+                        localStorage.setItem(STORAGE_KEYS.RATES, JSON.stringify({ waterRate, waterRateTier2, waterRateTier3, serviceFee, highUsageThreshold }));
                         syncRateInputsUI();
                     }
                     let rows = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
@@ -13649,9 +13842,12 @@ function normalizeFineAngleCw(deg) {
             // Water Rates & High-Usage Threshold (syncs to ตั้งค่าระบบ on Google Sheets)
             document.getElementById('btn-save-rates')?.addEventListener('click', async () => {
                 waterRate = Number(document.getElementById('input-water-rate')?.value) || 0;
+                waterRateTier2 = Number(document.getElementById('input-water-rate-tier2')?.value) || 0;
+                waterRateTier3 = Number(document.getElementById('input-water-rate-tier3')?.value) || 0;
                 serviceFee = Number(document.getElementById('input-service-fee')?.value) || 0;
                 highUsageThreshold = Math.max(1, Number(document.getElementById('input-high-usage-threshold')?.value) || 50);
-                localStorage.setItem(STORAGE_KEYS.RATES, JSON.stringify({ waterRate, serviceFee, highUsageThreshold }));
+                localStorage.setItem(STORAGE_KEYS.RATES, JSON.stringify({ waterRate, waterRateTier2, waterRateTier3, serviceFee, highUsageThreshold }));
+                syncRateInputsUI();
                 recalculateScanBill();
                 refreshAllViews();
 
@@ -13664,6 +13860,8 @@ function normalizeFineAngleCw(deg) {
                                 pin: activeStaffPin,
                                 adminPin: sessionAdminPin,
                                 waterRate,
+                                waterRateTier2,
+                                waterRateTier3,
                                 serviceFee,
                                 highUsageThreshold
                             })
@@ -13671,12 +13869,12 @@ function normalizeFineAngleCw(deg) {
                         const txt = await res.text();
                         const j = txt.trim().startsWith('{') ? JSON.parse(txt) : null;
                         if (j && j.status === 'ok') {
-                            showToast(`บันทึกอัตราค่าน้ำ ${waterRate} ฿/หน่วย + ค่าบริการ ${serviceFee} ฿ (เตือน >${highUsageThreshold}) ลงแท็บ "ตั้งค่าระบบ" เรียบร้อย`, 'success');
+                            showToast(`บันทึกอัตราขั้นบันได (${waterRate}/${waterRateTier2}/${waterRateTier3} ฿) + ค่าบำรุง ${serviceFee} ฿ ลงแท็บ "ตั้งค่าระบบ" เรียบร้อย`, 'success');
                             return;
                         }
                     } catch (_) {}
                 }
-                showToast(`บันทึกอัตราค่าน้ำ ${waterRate} บาท/หน่วย + ค่าบริการ ${serviceFee} บาท (เตือน >${highUsageThreshold} หน่วย) แล้ว`, 'success');
+                showToast(`บันทึกอัตราขั้นบันได (${waterRate}/${waterRateTier2}/${waterRateTier3} บาท/หน่วย) + ค่าบำรุง ${serviceFee} บาท แล้ว`, 'success');
             });
         }
 
