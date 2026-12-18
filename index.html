@@ -36,8 +36,8 @@
     <!-- SheetJS for Excel/CSV Import -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
-    <!-- QR Code Decoder (jsQR) -->
-    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <!-- QR Code Decoder (jsQR - ใช้ dist/jsQR.js ตามโครงสร้างแพ็กเกจ npm จริง) -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
     <style>
         :root {
@@ -6033,33 +6033,71 @@ function buildPhotoViewerHtml_(isSidebar) {
             return formatFieldMeterCode(text);
         }
 
+        let jsQrLoadPromise = null;
+        function ensureJsQrLoaded() {
+            if (typeof window.jsQR === 'function') return Promise.resolve(true);
+            if (jsQrLoadPromise) return jsQrLoadPromise;
+            const urls = [
+                'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+                'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'
+            ];
+            jsQrLoadPromise = (async () => {
+                for (const url of urls) {
+                    const ok = await new Promise((resolve) => {
+                        const s = document.createElement('script');
+                        s.src = url;
+                        s.async = true;
+                        s.onload = () => resolve(typeof window.jsQR === 'function');
+                        s.onerror = () => resolve(false);
+                        document.head.appendChild(s);
+                    });
+                    if (ok) return true;
+                }
+                return false;
+            })();
+            return jsQrLoadPromise;
+        }
+
         async function decodeQrFromImage(srcImg) {
             if (!srcImg) return null;
             const origW = srcImg.naturalWidth || srcImg.width || 0;
             const origH = srcImg.naturalHeight || srcImg.height || 0;
             if (!origW || !origH) return null;
 
-            // 1) ลองใช้ Native BarcodeDetector ก่อน (เร็วมากบน Android/Chrome และรองรับ QR เอียง)
+            // 1) ลองใช้ Native BarcodeDetector ก่อน (เร็วมากบน Android/Chrome/macOS และรองรับ QR เอียง)
             if ('BarcodeDetector' in window) {
                 try {
-                    const detector = new BarcodeDetector({ formats: ['qr_code'] });
-                    const barcodes = await detector.detect(srcImg);
-                    if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-                        const raw = String(barcodes[0].rawValue).trim();
-                        if (raw) {
-                            return { raw, code: extractMeterCodeFromQr(raw), engine: 'BarcodeDetector' };
+                    const formats = typeof window.BarcodeDetector.getSupportedFormats === 'function'
+                        ? await window.BarcodeDetector.getSupportedFormats()
+                        : ['qr_code'];
+                    if (Array.isArray(formats) && formats.includes('qr_code')) {
+                        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+                        const barcodes = await detector.detect(srcImg);
+                        if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                            const raw = String(barcodes[0].rawValue).trim();
+                            if (raw) {
+                                return { raw, code: extractMeterCodeFromQr(raw), engine: 'BarcodeDetector' };
+                            }
                         }
                     }
                 } catch (_) {}
             }
 
-            // 2) Fallback ด้วย jsQR (รองรับ iOS Safari / ทุกเบราว์เซอร์) ลองทั้งภาพเต็มและครอปกลางหน้าปัด
-            if (typeof window.jsQR !== 'function') return null;
+            // 2) Fallback ด้วย jsQR (รองรับ Windows Chrome, iOS Safari และทุกเบราว์เซอร์)
+            if (typeof window.jsQR !== 'function') {
+                await ensureJsQrLoaded();
+            }
+            if (typeof window.jsQR !== 'function') {
+                console.warn('jsQR library failed to load from CDN.');
+                return null;
+            }
 
             const attempts = [
-                { sx: 0, sy: 0, sw: origW, sh: origH, maxDim: 1200 },
-                { sx: origW * 0.15, sy: origH * 0.15, sw: origW * 0.70, sh: origH * 0.70, maxDim: 960 },
-                { sx: origW * 0.25, sy: origH * 0.25, sw: origW * 0.50, sh: origH * 0.50, maxDim: 760 }
+                { sx: 0, sy: 0, sw: origW, sh: origH, maxDim: 1000, enhance: false },
+                { sx: 0, sy: 0, sw: origW, sh: origH, maxDim: 640, enhance: false },
+                { sx: origW * 0.125, sy: origH * 0.125, sw: origW * 0.75, sh: origH * 0.75, maxDim: 850, enhance: false },
+                { sx: origW * 0.175, sy: origH * 0.22, sw: origW * 0.65, sh: origH * 0.65, maxDim: 750, enhance: false },
+                { sx: origW * 0.125, sy: origH * 0.125, sw: origW * 0.75, sh: origH * 0.75, maxDim: 800, enhance: true }
             ];
 
             const canvas = document.createElement('canvas');
@@ -6078,12 +6116,16 @@ function buildPhotoViewerHtml_(isSidebar) {
                 ctx.imageSmoothingQuality = 'high';
                 ctx.drawImage(srcImg, a.sx, a.sy, a.sw, a.sh, 0, 0, w, h);
 
+                if (a.enhance) {
+                    enhanceCanvasForMeterReading(canvas, 1.35, 0.35);
+                }
+
                 const imgData = ctx.getImageData(0, 0, w, h);
                 const result = window.jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
                 if (result && result.data) {
                     const raw = String(result.data).trim();
                     if (raw) {
-                        return { raw, code: extractMeterCodeFromQr(raw), engine: 'jsQR' };
+                        return { raw, code: extractMeterCodeFromQr(raw), engine: a.enhance ? 'jsQR+contrast' : 'jsQR' };
                     }
                 }
             }
@@ -7160,6 +7202,19 @@ function normalizeFineAngleCw(deg) {
             const imgEl = document.getElementById('photo-preview-img');
             if (imgEl) imgEl.src = currentPhotoDataUrl;
             resetPreviewTransform();
+            if (!lastDetectedQrCode) {
+                const qrRes = await decodeQrFromImage(newImg);
+                if (qrRes && qrRes.code) {
+                    lastDetectedQrRaw = qrRes.raw;
+                    lastDetectedQrCode = qrRes.code;
+                    updateQrDetectedBadgeUI(qrRes.code, qrRes.raw);
+                    const aiCodeEdit = document.getElementById('input-ai-code-edit');
+                    if (aiCodeEdit) aiCodeEdit.value = qrRes.code;
+                    handleAiCodeManualInput(qrRes.code, { showSuggestions: true });
+                    showToast(`หมุนภาพ 90° และสแกน QR Code สำเร็จ: รหัส ${qrRes.code}`, 'success');
+                    return;
+                }
+            }
             showToast('หมุนภาพ 90° แล้ว กด "อ่านใหม่ทั้งภาพ" หรือ "อ่านส่วนที่ซูม" ได้เลย', 'info');
         }
 
