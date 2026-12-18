@@ -505,35 +505,23 @@
                     </label>
                 </div>
 
-                <!-- Live QR + Camera Scanner Button (LINE-Speed Instant Viewfinder) -->
-                <button type="button" id="btn-open-live-qr-camera"
-                    class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-600 hover:from-emerald-600 hover:via-teal-600 hover:to-sky-700 text-white font-display font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
-                    <i data-lucide="qr-code" class="w-5 h-5 shrink-0"></i>
-                    <span>สแกน QR + ถ่ายภาพสด (เร็วเหมือน LINE)</span>
-                    <span id="qr-engine-ready-dot" class="w-2 h-2 rounded-full bg-amber-300 shrink-0" title="สถานะตัวอ่าน QR ความเร็วสูง"></span>
-                </button>
-
-                <!-- Capture & Upload Buttons -->
+                <!-- Merged Camera + Live QR Scanner & Gallery Buttons -->
                 <div class="grid grid-cols-2 gap-2.5">
                     <input type="file" id="input-camera-capture" accept="image/*" capture="environment" class="hidden">
                     <button type="button" id="btn-open-camera"
-                        class="py-3 px-3 rounded-2xl premium-gradient text-white font-display font-bold text-xs sm:text-sm shadow-md shadow-sky-600/20 flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
-                        <i data-lucide="camera" class="w-4 h-4 shrink-0"></i> กล้องเครื่อง (ถ่ายภาพ)
+                        class="py-3.5 px-3 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-600 hover:from-emerald-600 hover:via-teal-600 hover:to-sky-700 text-white font-display font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/25 flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                        <i data-lucide="scan-line" class="w-4 h-4 shrink-0"></i>
+                        <span class="truncate">ถ่ายภาพ / สแกน QR</span>
+                        <span id="qr-engine-ready-dot" class="w-2 h-2 rounded-full bg-amber-300 shrink-0" title="สถานะตัวอ่าน QR ความเร็วสูง"></span>
                     </button>
 
                     <input type="file" id="input-photo-upload" accept="image/*" multiple class="hidden">
                     <button type="button" id="btn-open-gallery"
-                        class="py-3 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                        class="py-3.5 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
                         <i data-lucide="images" class="w-4 h-4 text-sky-600 shrink-0"></i>
                         <span class="truncate">เลือกรูป (หลายรูป)</span>
                     </button>
                 </div>
-
-                <!-- Simulate Meter Image Button for Testing -->
-                <button type="button" id="btn-simulate-meter-photo"
-                    class="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-sky-50 text-slate-600 hover:text-sky-800 border border-dashed border-slate-300 hover:border-sky-300 font-display font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-[0.99] transition">
-                    <i data-lucide="flask-conical" class="w-3.5 h-3.5 text-sky-600"></i> จำลองภาพหน้าปัดมิเตอร์เพื่อทดสอบ AI / แว่นขยาย
-                </button>
 
                 <!-- Live Field GPS Precision Bar -->
                 <div id="scan-gps-status-bar" class="rounded-2xl px-3 py-2 bg-slate-50 border border-slate-200/90 flex items-center justify-between gap-2 text-xs">
@@ -7837,104 +7825,6 @@ function normalizeFineAngleCw(deg) {
             }
         }
 
-        function generateSimulatedMeterPhoto() {
-            if (selectedMeter && isMeterRecorded(selectedMeter)) {
-                isEditingSavedMeter = true;
-                updateConfirmButtonsUI();
-            }
-            const target = selectedMeter || metersData[0] || { code: '01286', prevReading: 220 };
-            const simCode = String(target.code || '01286').replace(/^0+/, '') || '1286';
-            const simReading = Math.min(9999, (Number(target.prevReading) || 220) + 14);
-            const digitsStr = String(simReading).padStart(4, '0');
-
-            const canvas = document.createElement('canvas');
-            canvas.width = 900;
-            canvas.height = 680;
-            const ctx = canvas.getContext('2d');
-
-            // Background concrete
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Brass body & blue ring
-            ctx.beginPath();
-            ctx.arc(450, 360, 250, 0, Math.PI * 2);
-            ctx.fillStyle = '#0369a1';
-            ctx.fill();
-            ctx.lineWidth = 18;
-            ctx.strokeStyle = '#ca8a04';
-            ctx.stroke();
-
-            // White dial face
-            ctx.beginPath();
-            ctx.arc(450, 360, 210, 0, Math.PI * 2);
-            ctx.fillStyle = '#f8fafc';
-            ctx.fill();
-
-            // Brand SANWA & m3
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 34px Prompt, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('SANWA', 450, 245);
-            ctx.font = 'bold 20px sans-serif';
-            ctx.fillStyle = '#475569';
-            ctx.fillText('m³  Qn 1.5', 450, 275);
-
-            // Black & red roller digits
-            const startX = 292;
-            const boxW = 54;
-            for (let i = 0; i < 4; i++) {
-                ctx.fillStyle = '#0f172a';
-                ctx.fillRect(startX + i * 62, 305, boxW, 74);
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 46px monospace';
-                ctx.fillText(digitsStr[i], startX + i * 62 + boxW / 2, 358);
-            }
-            ctx.fillStyle = '#dc2626';
-            ctx.fillRect(startX + 4 * 62, 305, boxW, 74);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 46px monospace';
-            ctx.fillText('6', startX + 4 * 62 + boxW / 2, 358);
-
-            // Marker pen code written on glass
-            ctx.save();
-            ctx.translate(450, 465);
-            ctx.rotate(-0.04);
-            ctx.fillStyle = '#111827';
-            ctx.font = 'bold 54px Prompt, sans-serif';
-            ctx.fillText(simCode, 0, 0);
-            ctx.restore();
-
-            // Lid with marker code at top
-            ctx.fillStyle = '#1e40af';
-            ctx.fillRect(320, 28, 260, 82);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 46px Prompt, sans-serif';
-            ctx.fillText(simCode, 450, 86);
-
-            releaseOriginalPhotoMemory();
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-            currentPhotoDataUrl = dataUrl;
-            currentPhotoBase64 = dataUrl.split(',')[1] || '';
-            currentPhotoAiBase64 = currentPhotoBase64;
-
-            const imgEl = document.getElementById('photo-preview-img');
-            if (imgEl) imgEl.src = currentPhotoDataUrl;
-            document.getElementById('photo-preview-wrapper')?.classList.remove('hidden');
-            resetPreviewTransform();
-
-            loadImageFromUrl(dataUrl).then((simImg) => {
-                currentOriginalPhotoImg = simImg;
-                if (geminiApiKey) {
-                    analyzePhotoWithGemini();
-                } else {
-                    showToast(`สร้างภาพจำลองมิเตอร์รหัส ${simCode} (เลข ${digitsStr}) แล้ว`, 'info');
-                }
-            }).catch(() => {
-                if (geminiApiKey) analyzePhotoWithGemini();
-            });
-        }
-
         function applyPreviewTransform() {
             const img = document.getElementById('photo-preview-img');
             const label = document.getElementById('zoom-level-text');
@@ -11614,8 +11504,8 @@ function normalizeFineAngleCw(deg) {
                 window.openGpsPickerForCode(selectedMeter.code, { autoLocateIfEmpty: true });
             });
 
-            // LINE-Speed Live QR + Meter Camera Events
-            document.getElementById('btn-open-live-qr-camera')?.addEventListener('click', openLiveQrCameraModal);
+            // Merged Camera + LINE-Speed Live QR Scanner & Gallery Events
+            document.getElementById('btn-open-camera')?.addEventListener('click', openLiveQrCameraModal);
             document.getElementById('btn-close-live-qr-camera')?.addEventListener('click', stopLiveQrCamera);
             document.getElementById('btn-live-qr-shutter')?.addEventListener('click', captureFrameFromLiveQrCamera);
             document.getElementById('btn-live-qr-use-code-only')?.addEventListener('click', useLiveQrCodeOnlyWithoutPhoto);
@@ -11638,15 +11528,7 @@ function normalizeFineAngleCw(deg) {
                 startPhotoGpsCapture(10000);
                 document.getElementById('input-camera-capture')?.click();
             });
-
-            // Camera, Gallery & Simulate Photo
-            document.getElementById('btn-open-camera')?.addEventListener('click', () => {
-                // อุ่นเครื่องจับพิกัดตั้งแต่ตอนกดเปิดกล้องหน้าตู้มิเตอร์
-                startPhotoGpsCapture(10000);
-                document.getElementById('input-camera-capture')?.click();
-            });
             document.getElementById('btn-open-gallery')?.addEventListener('click', () => document.getElementById('input-photo-upload')?.click());
-            document.getElementById('btn-simulate-meter-photo')?.addEventListener('click', generateSimulatedMeterPhoto);
             document.getElementById('input-camera-capture')?.addEventListener('change', (e) => {
                 handleSelectedPhotoFile(e.target.files?.[0], 'camera');
                 e.target.value = '';
