@@ -6058,7 +6058,7 @@ function buildPhotoViewerHtml_(isSidebar) {
             }
         }
 
-        function buildResizedFullImageForAi(maxDim = 768, quality = 0.78, customSrcImg = null) {
+        function buildResizedFullImageForAi(maxDim = 1280, quality = 0.85, customSrcImg = null) {
             const previewEl = document.getElementById('photo-preview-img');
             const srcImg = customSrcImg || (previewEl?.naturalWidth ? previewEl : currentOriginalPhotoImg);
             if (!srcImg) return { base64: currentPhotoAiBase64, w: 0, h: 0 };
