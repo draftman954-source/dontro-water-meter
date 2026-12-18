@@ -361,6 +361,11 @@
                         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                         <span class="hidden sm:inline">ล็อกออก</span>
                     </button>
+
+                    <button type="button" id="btn-header-settings-gear" onclick="window.toggleSettingsGearView()" title="ตั้งค่าระบบ / เชื่อมต่อ Google Sheets & AI"
+                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/30 flex items-center justify-center shrink-0 shadow-sm active:scale-95 transition">
+                        <i data-lucide="settings" id="header-settings-gear-icon" class="w-4 h-4 transition-transform duration-300"></i>
+                    </button>
                 </div>
             </div>
 
@@ -1072,8 +1077,23 @@
             </div>
         </section>
 
-        <!-- ==================== TAB 4: เชื่อมต่อ GOOGLE SHEETS & AI ==================== -->
+        <!-- ==================== SETTINGS / SHEETS PANEL (OPENED VIA TOP-RIGHT GEAR) ==================== -->
         <section id="tab-sheets" class="tab-panel hidden space-y-4">
+            <div class="glass-card rounded-2xl px-4 py-3 flex items-center justify-between gap-2 border border-sky-200">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="font-display font-bold text-slate-800 text-sm leading-tight truncate">ตั้งค่าระบบ &amp; เชื่อมต่อ Google Sheets</h2>
+                        <p class="text-[11px] text-slate-500 truncate">ซิงก์ข้อมูล, คีย์ Gemini AI, และสิทธิ์ผู้ดูแลระบบ</p>
+                    </div>
+                </div>
+                <button type="button" onclick="window.closeSettingsGearView()"
+                    class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 font-display font-semibold text-xs flex items-center gap-1 shrink-0 active:scale-95 transition">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> กลับ
+                </button>
+            </div>
 
             <!-- Shared Field Sync & Offline Queue Card (Available to Both Meter Reader & Admin) -->
             <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 border-2 border-emerald-200/80">
@@ -1432,26 +1452,22 @@
 
     <!-- ==================== BOTTOM NAVIGATION ==================== -->
     <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-sky-100 shadow-[0_-4px_20px_rgba(2,132,199,0.08)]">
-        <div class="max-w-2xl mx-auto grid grid-cols-5 gap-1 px-1.5 py-1.5">
+        <div class="max-w-2xl mx-auto grid grid-cols-4 gap-1 px-2 py-1.5">
             <button type="button" data-tab="scan" class="nav-btn active flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-sky-600 transition">
                 <i data-lucide="scan-line" class="w-5 h-5 mb-0.5"></i>
-                <span class="text-[10px] sm:text-[11px] font-display truncate">จดมิเตอร์</span>
+                <span class="text-[11px] font-display truncate">จดมิเตอร์</span>
             </button>
             <button type="button" data-tab="units" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-sky-600 transition">
                 <i data-lucide="calculator" class="w-5 h-5 mb-0.5"></i>
-                <span class="text-[10px] sm:text-[11px] font-display truncate">หน่วยน้ำ</span>
+                <span class="text-[11px] font-display truncate">หน่วยน้ำ</span>
             </button>
             <button type="button" data-tab="db" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-sky-600 transition">
                 <i data-lucide="database" class="w-5 h-5 mb-0.5"></i>
-                <span class="text-[10px] sm:text-[11px] font-display truncate">ฐานข้อมูล</span>
+                <span class="text-[11px] font-display truncate">ฐานข้อมูล</span>
             </button>
             <button type="button" data-tab="map" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-sky-600 transition">
                 <i data-lucide="map-pin" class="w-5 h-5 mb-0.5"></i>
-                <span class="text-[10px] sm:text-[11px] font-display truncate">แผนที่</span>
-            </button>
-            <button type="button" data-tab="sheets" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-slate-500 hover:text-sky-600 transition">
-                <i data-lucide="refresh-cw" class="w-5 h-5 mb-0.5"></i>
-                <span class="text-[10px] sm:text-[11px] font-display truncate">เชื่อมต่อชีต</span>
+                <span class="text-[11px] font-display truncate">แผนที่</span>
             </button>
         </div>
     </nav>
@@ -1994,6 +2010,120 @@
                 class="w-16 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-sky-200 font-display font-semibold text-[11px] border border-white/20 active:scale-95 transition">
                 กล้องเดิม
             </button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: INDIVIDUAL WATER USAGE HISTORY & METER PHOTOS ==================== -->
+    <div id="modal-meter-history" class="hidden fixed inset-0 z-[75] bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-4">
+        <div class="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden border border-sky-200">
+            <!-- Top Accent Bar -->
+            <div class="h-1.5 w-full premium-gradient shrink-0"></div>
+
+            <!-- Modal Header -->
+            <div class="px-4 sm:px-5 pt-4 pb-3 border-b border-slate-100 flex items-start justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span id="history-meter-code" class="px-2.5 py-0.5 rounded-lg bg-sky-700 text-white font-display font-bold text-xs">00000</span>
+                        <span id="history-meter-zone" class="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 text-[11px] font-semibold">-</span>
+                        <span id="history-record-count-pill" class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">0 รอบ</span>
+                    </div>
+                    <h3 id="history-meter-owner" class="font-display font-bold text-slate-800 text-base mt-1 leading-snug truncate">ประวัติการใช้น้ำ</h3>
+                    <p id="history-meter-address" class="text-xs text-slate-500 truncate">-</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="btn-refresh-meter-history" title="รีเฟรชประวัติจาก Google Sheets"
+                        class="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 active:scale-95 transition">
+                        <i data-lucide="refresh-cw" id="icon-refresh-meter-history" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" id="btn-close-meter-history" title="ปิดหน้าต่าง"
+                        class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 active:scale-95 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hidden file input for attaching / updating a meter photo on any billing month -->
+            <input type="file" id="input-history-attach-photo" accept="image/*" class="hidden">
+
+            <!-- Scrollable Body -->
+            <div class="flex-1 overflow-y-auto px-4 sm:px-5 py-3.5 space-y-3.5">
+                <!-- Sync Source / Loading Notice -->
+                <div id="history-status-banner" class="hidden rounded-2xl px-3 py-2 text-[11px] font-medium flex items-center gap-2"></div>
+
+                <!-- 4-Card Summary KPIs -->
+                <div class="grid grid-cols-4 gap-1.5 text-center">
+                    <div class="rounded-2xl p-2 bg-sky-50 border border-sky-200/70">
+                        <p class="text-[10px] text-sky-700">จำนวนรอบ</p>
+                        <p id="history-stat-months" class="font-display font-bold text-sky-900 text-sm sm:text-base">0</p>
+                    </div>
+                    <div class="rounded-2xl p-2 bg-emerald-50 border border-emerald-200/70">
+                        <p class="text-[10px] text-emerald-700">เฉลี่ย/เดือน</p>
+                        <p id="history-stat-avg" class="font-display font-bold text-emerald-900 text-sm sm:text-base">0</p>
+                    </div>
+                    <div class="rounded-2xl p-2 bg-amber-50 border border-amber-200/70">
+                        <p class="text-[10px] text-amber-700">สูงสุด(หน่วย)</p>
+                        <p id="history-stat-max" class="font-display font-bold text-amber-900 text-sm sm:text-base">0</p>
+                    </div>
+                    <div class="rounded-2xl p-2 bg-cyan-50 border border-cyan-200/70">
+                        <p class="text-[10px] text-cyan-700">ค่าน้ำรวม(฿)</p>
+                        <p id="history-stat-bill" class="font-display font-bold text-cyan-900 text-sm sm:text-base">0</p>
+                    </div>
+                </div>
+
+                <!-- Monthly Usage Trend Mini Bar Chart -->
+                <div id="history-chart-card" class="hidden rounded-2xl p-3 bg-slate-50 border border-slate-200/90 space-y-2">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-display font-bold text-slate-700 flex items-center gap-1">
+                            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-sky-600"></i> แนวโน้มการใช้น้ำย้อนหลัง (หน่วย)
+                        </span>
+                        <span id="history-chart-range" class="text-[10px] text-slate-500">ล่าสุด 6 รอบ</span>
+                    </div>
+                    <div id="history-chart-bars" class="flex items-end gap-2 h-24 pt-4 px-1"></div>
+                </div>
+
+                <!-- History Timeline List -->
+                <div id="history-timeline-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center gap-2 shrink-0">
+                <button type="button" id="btn-history-jump-scan"
+                    class="flex-1 py-2.5 px-3 rounded-2xl premium-gradient text-white font-display font-bold text-xs sm:text-sm shadow flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                    <i data-lucide="scan-line" class="w-4 h-4"></i> จดมิเตอร์รอบปัจจุบัน
+                </button>
+                <button type="button" id="btn-history-close-footer"
+                    class="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-display font-semibold text-xs sm:text-sm active:scale-95 transition">
+                    ปิด
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: HISTORY PHOTO LIGHTBOX (ZOOM & ROTATE) ==================== -->
+    <div id="modal-history-photo-viewer" class="hidden fixed inset-0 z-[95] bg-slate-950/95 backdrop-blur-sm text-white flex flex-col select-none">
+        <div class="px-3.5 py-3 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <p id="hist-photo-title" class="font-display font-bold text-sm text-white truncate">รูปถ่ายมิเตอร์</p>
+                <p id="hist-photo-subtitle" class="text-[11px] text-sky-300 truncate">-</p>
+            </div>
+            <button type="button" id="btn-close-hist-photo"
+                class="p-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-white active:scale-95 transition shrink-0">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        <div id="hist-photo-stage" class="flex-1 relative overflow-hidden flex items-center justify-center p-3">
+            <div id="hist-photo-loading" class="hidden flex flex-col items-center gap-2 text-sky-200 text-xs">
+                <i data-lucide="loader-2" class="w-7 h-7 spin-slow text-sky-400"></i>
+                <span>กำลังโหลดภาพความละเอียดสูง...</span>
+            </div>
+            <img id="hist-photo-img" src="" alt="ภาพมิเตอร์น้ำย้อนหลัง" class="max-w-full max-h-full object-contain transition-transform duration-150">
+        </div>
+        <div class="px-3 py-3 bg-slate-900/95 border-t border-slate-800 flex items-center justify-center gap-1.5 flex-wrap">
+            <button type="button" id="btn-hist-zoom-out" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold active:scale-95 transition">➖ ย่อ</button>
+            <button type="button" id="btn-hist-zoom-reset" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold active:scale-95 transition">100%</button>
+            <button type="button" id="btn-hist-zoom-in" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold active:scale-95 transition">➕ ขยาย</button>
+            <button type="button" id="btn-hist-rotate" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-sky-700 text-xs font-bold active:scale-95 transition">↻ หมุน 90°</button>
+            <a id="btn-hist-open-drive" href="#" target="_blank" rel="noopener" class="hidden px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-display font-bold active:scale-95 transition">↗ เปิดใน Drive</a>
         </div>
     </div>
 
@@ -3618,6 +3748,35 @@ function doPost(e) {
       return buildJsonResponse_(result);
     }
 
+    // 6.1) ดึงประวัติการใช้น้ำย้อนหลังทุกเดือนของมิเตอร์รายบุคคล (จากทุกแท็บ จดมิเตอร์_MM-YYYY)
+    if (payload.action === 'get_meter_history') {
+      const targetCode = String(payload.code || '').trim();
+      if (!targetCode) return buildJsonResponse_({ status: 'error', message: 'กรุณาระบุรหัสมิเตอร์' });
+      return buildJsonResponse_(readMeterHistory_(ss, targetCode));
+    }
+
+    // 6.2) ดึงรูปภาพมิเตอร์จาก Google Drive เป็น Base64 Data URL (สำหรับแสดงในแอปแม้ไฟล์เป็นส่วนตัว)
+    if (payload.action === 'get_drive_photo') {
+      return buildJsonResponse_(getDrivePhotoDataUrl_(payload.fileId || payload.imageUrl || ''));
+    }
+
+    // 6.3) แนบหรือเปลี่ยนรูปถ่ายมิเตอร์สำหรับรอบเดือนที่เลือกในประวัติย้อนหลัง
+    if (payload.action === 'attach_history_photo') {
+      const folderMemo = {};
+      const uploadedPhoto = uploadPhotoToDriveIfPresent_(payload, folderMemo);
+      const lock = LockService.getScriptLock();
+      if (!lock.tryLock(15000)) {
+        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
+      }
+      try {
+        const res = attachPhotoToHistoryRecordLocked_(ss, payload, uploadedPhoto);
+        SpreadsheetApp.flush();
+        return buildJsonResponse_(res);
+      } finally {
+        lock.releaseLock();
+      }
+    }
+
     // 6.5) บันทึกอัตราค่าน้ำ/ตั้งค่าลงแท็บ ตั้งค่าระบบ (เฉพาะแอดมิน)
     if (payload.action === 'save_settings') {
       const adminCheck = verifyAdminPin_(payload.adminPin || payload.pin);
@@ -3810,6 +3969,226 @@ function doPost(e) {
   } catch (err) {
     return buildJsonResponse_({ status: 'error', message: err.message || String(err) });
   }
+}
+
+/**
+ * แปลงรอบเดือน MM/YYYY เป็นตัวเลขเรียงลำดับ (เช่น 12/2569 -> 256912)
+ */
+function parseBillingPeriodOrder_(label) {
+  const m = String(label || '').trim().match(/^(\d{1,2})[\/\-](\d{4})$/);
+  if (!m) return 0;
+  return (Number(m[2]) * 100) + Number(m[1]);
+}
+
+/**
+ * อ่านประวัติการใช้น้ำย้อนหลังทุกเดือนของมิเตอร์รายบุคคลจากทุกแท็บ จดมิเตอร์_MM-YYYY
+ * พร้อมคำนวณหน่วยน้ำที่ใช้แต่ละรอบและคืนลิงก์รูปถ่าย Google Drive
+ */
+function readMeterHistory_(ss, targetCode, fallbackSettings) {
+  const normTarget = normalizeMeterCode_(targetCode);
+  if (!normTarget) return { status: 'ok', code: String(targetCode || ''), history: [] };
+
+  const settings = fallbackSettings || readSystemSettings_(ss);
+  const issueStatuses = ['บ้านปิด/เข้าไม่ได้', 'น้ำท่วม/โคลนกลบ', 'มิเตอร์ชำรุด/ไม่หมุน'];
+  const sheets = ss.getSheets();
+  const recordsByPeriod = {};
+
+  for (let s = 0; s < sheets.length; s++) {
+    const sh = sheets[s];
+    const name = String(sh.getName() || '').trim();
+    const match = name.match(/^จดมิเตอร์_(\d{1,2})[-\/](\d{4})$/);
+    if (!match) continue;
+    const mm = (match[1].length === 1 ? '0' : '') + match[1];
+    const yyyy = match[2];
+    const periodLabel = mm + '/' + yyyy;
+
+    if (sh.getLastRow() <= 1) continue;
+    const range = sh.getDataRange();
+    const vals = range.getValues();
+    const disp = range.getDisplayValues();
+    const headerRowIdx = findHeaderRowIndex_(disp);
+    const headers = disp[headerRowIdx] || [];
+
+    const idxCode = detectColIdx_(headers, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'รหัส', 'code'], 0);
+    const idxZone = detectColIdx_(headers, ['โซน/หมู่บ้าน', 'โซน', 'หมู่', 'zone'], 1);
+    const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ', 'owner'], 2);
+    const idxCurr = detectColIdx_(headers, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'curr'], 4);
+    const idxBill = detectColIdx_(headers, ['ค่าน้ำ', 'ยอดเงิน', 'bill'], 5);
+    const idxStatus = detectColIdx_(headers, ['สถานะหน้างาน', 'สถานะ', 'status'], 6);
+    const idxReader = detectColIdx_(headers, ['ผู้จดมิเตอร์', 'ผู้จด', 'reader'], 7);
+    const idxTime = detectColIdx_(headers, ['เวลาบันทึก', 'วันที่', 'time'], 8);
+    const idxImg = detectColIdx_(headers, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
+    const idxNote = detectColIdx_(headers, ['หมายเหตุ', 'note'], 10);
+
+    for (let r = headerRowIdx + 1; r < vals.length; r++) {
+      const cRaw = idxCode >= 0 ? String(disp[r][idxCode] || vals[r][idxCode] || '').trim() : '';
+      if (!cRaw) continue;
+      if (normalizeMeterCode_(cRaw) !== normTarget) continue;
+
+      const currStr = idxCurr >= 0 ? String(disp[r][idxCurr] || vals[r][idxCurr] || '').replace(/,/g, '').trim() : '';
+      const currNum = currStr !== '' && !isNaN(Number(currStr)) ? Number(currStr) : null;
+      const billStr = idxBill >= 0 ? String(disp[r][idxBill] || vals[r][idxBill] || '').replace(/,/g, '').trim() : '';
+      const billNum = billStr !== '' && !isNaN(Number(billStr)) ? Number(billStr) : null;
+      const fieldStatus = (idxStatus >= 0 ? String(disp[r][idxStatus] || vals[r][idxStatus] || '').trim() : '') || 'ปกติ';
+      const readerName = idxReader >= 0 ? String(disp[r][idxReader] || vals[r][idxReader] || '').trim() : '';
+      const recordedAt = idxTime >= 0 ? String(disp[r][idxTime] || '').trim() : '';
+      const rawUrl = idxImg >= 0 ? String(disp[r][idxImg] || vals[r][idxImg] || '').trim() : '';
+      const driveFileId = extractDriveFileId_(rawUrl);
+      const imageUrl = driveFileId ? ('https://drive.google.com/file/d/' + driveFileId + '/view') : rawUrl;
+      const notes = idxNote >= 0 ? String(disp[r][idxNote] || vals[r][idxNote] || '').trim() : '';
+
+      const isIssue = issueStatuses.indexOf(fieldStatus) !== -1;
+      if (currNum === null && !isIssue && !driveFileId) continue;
+
+      recordsByPeriod[periodLabel] = {
+        billingLabel: periodLabel,
+        periodOrder: parseBillingPeriodOrder_(periodLabel),
+        zone: idxZone >= 0 ? String(disp[r][idxZone] || '').trim() : '',
+        owner: idxOwner >= 0 ? String(disp[r][idxOwner] || '').trim() : '',
+        currReading: currNum,
+        prevReading: null,
+        unitsUsed: null,
+        totalBill: billNum,
+        fieldStatus: fieldStatus,
+        readerName: readerName,
+        recordedAt: recordedAt,
+        driveFileId: driveFileId,
+        imageUrl: imageUrl,
+        notes: notes,
+        sheetName: name
+      };
+      break;
+    }
+  }
+
+  // เรียงจากเก่าไปใหม่เพื่อคำนวณเลขเดือนก่อนและหน่วยที่ใช้ในแต่ละรอบ
+  const ascList = Object.keys(recordsByPeriod)
+    .map(function (k) { return recordsByPeriod[k]; })
+    .sort(function (a, b) { return a.periodOrder - b.periodOrder; });
+
+  // หาฐานเดือนก่อนของรอบแรกสุดจากแท็บ สรุปตรวจสอบ (ถ้ามี)
+  if (ascList.length > 0) {
+    try {
+      const prevLkp = loadPrevReadingsLookup_(ss, ascList[0].billingLabel);
+      if (prevLkp && prevLkp.map && prevLkp.map[normTarget] !== undefined) {
+        ascList[0].prevReading = Number(prevLkp.map[normTarget]);
+      }
+    } catch (_) {}
+  }
+
+  let runningPrev = ascList.length > 0 ? ascList[0].prevReading : null;
+  for (let i = 0; i < ascList.length; i++) {
+    const rec = ascList[i];
+    if (rec.prevReading === null && runningPrev !== null) {
+      rec.prevReading = runningPrev;
+    }
+    const isIssue = issueStatuses.indexOf(rec.fieldStatus) !== -1;
+    if (isIssue) {
+      rec.unitsUsed = 0;
+      if (rec.totalBill === null) rec.totalBill = settings.serviceFee;
+    } else if (rec.currReading !== null) {
+      if (rec.fieldStatus === 'เปลี่ยนมิเตอร์ใหม่') {
+        rec.unitsUsed = Math.max(0, rec.currReading);
+      } else if (rec.prevReading !== null) {
+        if (rec.fieldStatus === 'ครบรอบ 9999 -> 0000') {
+          rec.unitsUsed = Math.max(0, (10000 - rec.prevReading) + rec.currReading);
+        } else {
+          rec.unitsUsed = Math.max(0, rec.currReading - rec.prevReading);
+        }
+      }
+      if (rec.totalBill === null && rec.unitsUsed !== null) {
+        rec.totalBill = (rec.unitsUsed * settings.waterRate) + settings.serviceFee;
+      }
+      runningPrev = rec.currReading;
+    }
+  }
+
+  // คืนค่าเรียงจากเดือนล่าสุดไปเก่าสุด
+  const descList = ascList.reverse();
+  return {
+    status: 'ok',
+    code: String(toSheetMeterCode_(targetCode)),
+    count: descList.length,
+    history: descList
+  };
+}
+
+/**
+ * อ่านรูปภาพจาก Google Drive ด้วย File ID คืนเป็น Data URL (รองรับไฟล์ส่วนตัวที่ไม่ได้แชร์สาธารณะ)
+ */
+function getDrivePhotoDataUrl_(fileId) {
+  const cleanId = extractDriveFileId_(fileId);
+  if (!cleanId) return { status: 'error', message: 'ไม่พบรหัสไฟล์ Google Drive' };
+  try {
+    const file = DriveApp.getFileById(cleanId);
+    const blob = file.getBlob();
+    const bytes = blob.getBytes();
+    const mime = blob.getContentType() || 'image/jpeg';
+    if (bytes.length > 5 * 1024 * 1024) {
+      return {
+        status: 'ok',
+        fileId: cleanId,
+        fileName: file.getName(),
+        dataUrl: 'https://drive.google.com/thumbnail?id=' + cleanId + '&sz=w1600'
+      };
+    }
+    return {
+      status: 'ok',
+      fileId: cleanId,
+      fileName: file.getName(),
+      dataUrl: 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes)
+    };
+  } catch (err) {
+    return { status: 'error', message: 'เปิดไฟล์รูปไม่สำเร็จ: ' + (err.message || err) };
+  }
+}
+
+/**
+ * แนบหรือเปลี่ยนรูปถ่ายมิเตอร์สำหรับรอบบิลที่ระบุ (อัปโหลดลง Drive + อัปเดตคอลัมน์ลิงก์รูปใน จดมิเตอร์_MM-YYYY)
+ */
+function attachPhotoToHistoryRecordLocked_(ss, payload, uploadedPhoto) {
+  const billingLabel = String(payload.billingLabel || '').trim();
+  if (!billingLabel) throw new Error('ไม่ได้ระบุรอบเดือน (billingLabel)');
+  if (!uploadedPhoto || !uploadedPhoto.imageUrl) throw new Error('ไม่พบข้อมูลรูปภาพสำหรับอัปโหลด');
+
+  const mCtx = buildMonthlySheetContext_(ss, billingLabel);
+  const codeVal = toSheetMeterCode_(payload.code);
+  const targetNorm = normalizeMeterCode_(payload.code);
+  const matchedRow = mCtx.codeToRow[targetNorm] || -1;
+
+  if (matchedRow > 0) {
+    if (mCtx.colImg >= 0) {
+      mCtx.sheet.getRange(matchedRow, mCtx.colImg + 1).setValue(uploadedPhoto.imageUrl);
+    }
+  } else {
+    const rowValues = new Array(mCtx.totalCols).fill('');
+    if (mCtx.colCode >= 0) rowValues[mCtx.colCode] = codeVal;
+    if (mCtx.colZone >= 0) rowValues[mCtx.colZone] = payload.zone || '';
+    if (mCtx.colOwner >= 0) rowValues[mCtx.colOwner] = payload.owner || '';
+    if (mCtx.colPeriod >= 0) rowValues[mCtx.colPeriod] = billingLabel;
+    if (mCtx.colCurr >= 0 && payload.currReading !== null && payload.currReading !== undefined && payload.currReading !== '') {
+      rowValues[mCtx.colCurr] = Number(payload.currReading);
+    }
+    if (mCtx.colStatus >= 0) rowValues[mCtx.colStatus] = payload.fieldStatus || 'ปกติ';
+    if (mCtx.colReader >= 0) rowValues[mCtx.colReader] = payload.readerName || '';
+    if (mCtx.colTime >= 0) rowValues[mCtx.colTime] = Utilities.formatDate(new Date(), 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
+    if (mCtx.colImg >= 0) rowValues[mCtx.colImg] = uploadedPhoto.imageUrl;
+    if (mCtx.colNote >= 0) rowValues[mCtx.colNote] = '[แนบรูปย้อนหลัง]';
+
+    const newRowNum = mCtx.sheet.getLastRow() + 1;
+    if (mCtx.colCode >= 0) mCtx.sheet.getRange(newRowNum, mCtx.colCode + 1).setNumberFormat('0');
+    if (mCtx.colPeriod >= 0) mCtx.sheet.getRange(newRowNum, mCtx.colPeriod + 1).setNumberFormat('@');
+    mCtx.sheet.getRange(newRowNum, 1, 1, rowValues.length).setValues([rowValues]);
+  }
+
+  return {
+    status: 'ok',
+    code: String(codeVal),
+    billingLabel: billingLabel,
+    sheetName: mCtx.sheetName,
+    driveFileId: uploadedPhoto.fileId,
+    imageUrl: uploadedPhoto.imageUrl
+  };
 }
 
 function loadGpsLookup_(ss, preferredSheetName) {
@@ -4137,6 +4516,14 @@ function buildPhotoViewerHtml_(isSidebar) {
         let allowReaderGpsEdit = false;
         let currentFieldStatus = 'ปกติ';
         let currentFieldNote = '';
+
+        let activeTabName = 'scan';
+        let lastNonSettingsTab = 'scan';
+        let activeHistoryMeterCode = '';
+        let activeHistoryAttachTarget = null; // { code, billingLabel, currReading, fieldStatus }
+        let historyDrivePhotoCache = new Map(); // fileId -> dataUrl
+        let histLightboxZoom = 1;
+        let histLightboxRot = 0;
 
         let selectedMeter = null;
         let isEditingSavedMeter = false;
@@ -5433,12 +5820,30 @@ function buildPhotoViewerHtml_(isSidebar) {
         }
 
         // ==================== TAB NAVIGATION & STATS ====================
+        function updateHeaderSettingsGearUI(isActive) {
+            const btn = document.getElementById('btn-header-settings-gear');
+            const icon = document.getElementById('header-settings-gear-icon');
+            if (btn) {
+                btn.className = isActive
+                    ? 'w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white text-sky-700 border border-white flex items-center justify-center shrink-0 shadow-md ring-2 ring-sky-200/80 active:scale-95 transition'
+                    : 'w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/30 flex items-center justify-center shrink-0 shadow-sm active:scale-95 transition';
+            }
+            if (icon) {
+                icon.classList.toggle('rotate-45', isActive);
+            }
+        }
+
         function switchTab(tabName) {
+            activeTabName = tabName;
+            if (tabName !== 'sheets') {
+                lastNonSettingsTab = tabName;
+            }
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
             document.getElementById(`tab-${tabName}`)?.classList.remove('hidden');
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.tab === tabName);
             });
+            updateHeaderSettingsGearUI(tabName === 'sheets');
             if (tabName === 'map') {
                 setTimeout(() => {
                     if (!mainMap) initMainMap();
@@ -5450,6 +5855,18 @@ function buildPhotoViewerHtml_(isSidebar) {
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
+
+        window.toggleSettingsGearView = function () {
+            if (activeTabName === 'sheets') {
+                switchTab(lastNonSettingsTab || 'scan');
+            } else {
+                switchTab('sheets');
+            }
+        };
+
+        window.closeSettingsGearView = function () {
+            switchTab(lastNonSettingsTab || 'scan');
+        };
 
         function isNewMeterEntry(m) {
             if (!m) return false;
@@ -8064,7 +8481,7 @@ function normalizeFineAngleCw(deg) {
         }
 
         async function callGeminiApiWithFallback(requestBody, opts = {}) {
-            if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีตก่อนใช้งาน');
+            if (!geminiApiKey) throw new Error('กรุณาใส่ Gemini API Key ที่ปุ่มเฟือง (⚙) มุมบนขวาก่อนใช้งาน');
             const tier = opts.preferTier || aiModelTier;
             const models = getOrderedGeminiModels(tier);
             let lastErr = null;
@@ -8670,7 +9087,7 @@ function normalizeFineAngleCw(deg) {
                 return;
             }
             if (!geminiApiKey) {
-                showToast('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีต', 'warning');
+                showToast('กรุณาใส่ Gemini API Key ที่ปุ่มเฟือง (⚙) มุมบนขวา', 'warning');
                 return;
             }
 
@@ -8794,7 +9211,7 @@ function normalizeFineAngleCw(deg) {
                 return;
             }
             if (!geminiApiKey) {
-                showToast('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีตก่อนใช้งาน AI', 'warning');
+                showToast('กรุณาใส่ Gemini API Key ที่ปุ่มเฟือง (⚙) มุมบนขวาก่อนใช้งาน AI', 'warning');
                 return;
             }
             const targets = batchPhotoQueue.filter(i => i.status === 'pending' || i.status === 'error');
@@ -9002,6 +9419,23 @@ function normalizeFineAngleCw(deg) {
                         condition: item.condition || 'ปกติ'
                     };
 
+                    const histThumb = photoBase64 ? await compressPhotoToHistoryDataUrl(photoBase64, 720, 0.70) : '';
+                    await upsertLocalMeterHistoryRecord({
+                        code: formatFieldMeterCode(meter.code),
+                        owner: meter.owner,
+                        zone: meter.zone || '',
+                        billingLabel,
+                        prevReading: hasPrevBaseline ? prevReading : null,
+                        currReading,
+                        unitsUsed,
+                        totalBill,
+                        fieldStatus: 'ปกติ',
+                        readerName: staffReaderName || '',
+                        recordedAt: new Date().toLocaleString('th-TH'),
+                        notes: item.aiNotes || '',
+                        localPhotoDataUrl: histThumb,
+                        source: 'local'
+                    });
                     await enqueueOfflinePayload(payload);
                     item.status = 'saved';
                     stagedCount++;
@@ -9055,7 +9489,7 @@ function normalizeFineAngleCw(deg) {
                 return;
             }
             if (!geminiApiKey) {
-                showToast('กรุณาใส่ Gemini API Key ในแท็บเชื่อมต่อชีต', 'warning');
+                showToast('กรุณาใส่ Gemini API Key ที่ปุ่มเฟือง (⚙) มุมบนขวา', 'warning');
                 return;
             }
 
@@ -9327,6 +9761,27 @@ function normalizeFineAngleCw(deg) {
                     condition: lastAiResult?.condition || 'ปกติ'
                 };
 
+                // เก็บประวัติการใช้น้ำและรูปถ่ายย่อลง IndexedDB ทันทีเพื่อดูย้อนหลังได้แม้ยังไม่ต่อเน็ต
+                const histPhotoDataUrl = currentPhotoDataUrl
+                    ? await compressPhotoToHistoryDataUrl(currentPhotoDataUrl, 760, 0.72)
+                    : (uploadPhotoBase64 ? await compressPhotoToHistoryDataUrl(uploadPhotoBase64, 760, 0.72) : '');
+                await upsertLocalMeterHistoryRecord({
+                    code: savedCode,
+                    owner: selectedMeter.owner,
+                    zone: savedZone,
+                    billingLabel,
+                    prevReading: hasPrevBaseline ? prevReading : null,
+                    currReading,
+                    unitsUsed,
+                    totalBill,
+                    fieldStatus: currentFieldStatus,
+                    readerName: staffReaderName || '',
+                    recordedAt: new Date().toLocaleString('th-TH'),
+                    notes: [currentFieldNote, lastAiResult?.notes || ''].filter(Boolean).join(' • '),
+                    localPhotoDataUrl: histPhotoDataUrl,
+                    source: 'local'
+                });
+
                 // บันทึกลง IndexedDB ในเครื่องทันที (Write-Ahead Safe Queue) ก่อนส่งขึ้นชีตเบื้องหลัง ข้อมูลไม่มีวันหายแม้เน็ตหลุด
                 await enqueueOfflinePayload(payload);
 
@@ -9457,12 +9912,21 @@ function normalizeFineAngleCw(deg) {
                                 if (parsedResp.batch === true && Array.isArray(parsedResp.results)) {
                                     const okQueueIds = [];
                                     const okClientIds = [];
-                                    parsedResp.results.forEach((r, idx) => {
+                                    for (let idx = 0; idx < parsedResp.results.length; idx++) {
+                                        const r = parsedResp.results[idx];
                                         if (r && r.ok === true) {
                                             if (r.clientId) okClientIds.push(r.clientId);
                                             if (chunk[idx] && chunk[idx].queueId !== undefined) okQueueIds.push(chunk[idx].queueId);
+                                            if (r.driveFileId && chunk[idx]) {
+                                                await upsertLocalMeterHistoryRecord({
+                                                    code: chunk[idx].code,
+                                                    billingLabel: chunk[idx].billingLabel || getBillingLabel(),
+                                                    driveFileId: r.driveFileId,
+                                                    imageUrl: r.imageUrl || `https://drive.google.com/file/d/${r.driveFileId}/view`
+                                                });
+                                            }
                                         }
-                                    });
+                                    }
                                     if (okQueueIds.length > 0 || okClientIds.length > 0) {
                                         await deleteOfflineQueueItemsByKeys(okQueueIds, okClientIds);
                                         sentCount += Math.max(okQueueIds.length, okClientIds.length);
@@ -9524,6 +9988,14 @@ function normalizeFineAngleCw(deg) {
                             if (parsedResp.supportsBatch === true) {
                                 markAppsScriptSupportsBatch(true);
                             }
+                            if (parsedResp.driveFileId && item.code) {
+                                await upsertLocalMeterHistoryRecord({
+                                    code: item.code,
+                                    billingLabel: item.billingLabel || getBillingLabel(),
+                                    driveFileId: parsedResp.driveFileId,
+                                    imageUrl: parsedResp.imageUrl || `https://drive.google.com/file/d/${parsedResp.driveFileId}/view`
+                                });
+                            }
                             await deleteOfflineQueueItemsByKeys([item.queueId], [item.clientId]);
                             sentCount++;
                             roundSuccess++;
@@ -9568,6 +10040,730 @@ function normalizeFineAngleCw(deg) {
             }
             await flushPendingUploadQueue({ silent: false });
         }
+
+        // ==================== METER USAGE HISTORY (INDEXEDDB + APPS SCRIPT + PHOTO VIEWER) ====================
+        function parseBillingPeriodOrder(label) {
+            const m = String(label || '').trim().match(/^(\d{1,2})[\/\-](\d{4})$/);
+            if (!m) return 0;
+            return (Number(m[2]) * 100) + Number(m[1]);
+        }
+
+        function openHistoryDb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('IndexedDB not supported'));
+                    return;
+                }
+                const req = window.indexedDB.open('swm_dontro_history_db_v1', 1);
+                req.onupgradeneeded = (ev) => {
+                    const db = ev.target.result;
+                    if (!db.objectStoreNames.contains('meter_history')) {
+                        const store = db.createObjectStore('meter_history', { keyPath: 'historyKey' });
+                        store.createIndex('normCode', 'normCode', { unique: false });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error || new Error('History DB open failed'));
+            });
+        }
+
+        async function compressPhotoToHistoryDataUrl(srcDataUrlOrBase64, maxDim = 760, quality = 0.72) {
+            if (!srcDataUrlOrBase64) return '';
+            const srcUrl = srcDataUrlOrBase64.startsWith('data:')
+                ? srcDataUrlOrBase64
+                : ('data:image/jpeg;base64,' + srcDataUrlOrBase64);
+            try {
+                const img = await loadImageFromUrl(srcUrl);
+                let w = img.naturalWidth || img.width || 0;
+                let h = img.naturalHeight || img.height || 0;
+                if (!w || !h) return '';
+                if (w > maxDim || h > maxDim) {
+                    if (w > h) { h = Math.max(1, Math.round((h * maxDim) / w)); w = maxDim; }
+                    else { w = Math.max(1, Math.round((w * maxDim) / h)); h = maxDim; }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, 0, 0, w, h);
+                return canvas.toDataURL('image/jpeg', quality);
+            } catch (_) {
+                return '';
+            }
+        }
+
+        async function upsertLocalMeterHistoryRecord(rec) {
+            if (!rec || !rec.code || !rec.billingLabel) return;
+            const normCode = normalizeMeterCode(rec.code);
+            const billingLabel = String(rec.billingLabel).trim();
+            const historyKey = `${normCode}::${billingLabel}`;
+            try {
+                const db = await openHistoryDb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction('meter_history', 'readwrite');
+                    const store = tx.objectStore('meter_history');
+                    const getReq = store.get(historyKey);
+                    getReq.onsuccess = () => {
+                        const old = getReq.result || {};
+                        const merged = {
+                            historyKey,
+                            normCode,
+                            code: formatFieldMeterCode(rec.code || old.code || ''),
+                            owner: rec.owner || old.owner || '',
+                            zone: rec.zone || old.zone || '',
+                            billingLabel,
+                            periodOrder: parseBillingPeriodOrder(billingLabel),
+                            prevReading: (rec.prevReading !== undefined && rec.prevReading !== null && rec.prevReading !== '')
+                                ? Number(rec.prevReading) : (old.prevReading ?? null),
+                            currReading: (rec.currReading !== undefined && rec.currReading !== null && rec.currReading !== '')
+                                ? Number(rec.currReading) : (old.currReading ?? null),
+                            unitsUsed: (rec.unitsUsed !== undefined && rec.unitsUsed !== null && rec.unitsUsed !== '')
+                                ? Number(rec.unitsUsed) : (old.unitsUsed ?? null),
+                            totalBill: (rec.totalBill !== undefined && rec.totalBill !== null && rec.totalBill !== '')
+                                ? Number(rec.totalBill) : (old.totalBill ?? null),
+                            fieldStatus: rec.fieldStatus || old.fieldStatus || 'ปกติ',
+                            readerName: rec.readerName || old.readerName || '',
+                            recordedAt: rec.recordedAt || old.recordedAt || new Date().toLocaleString('th-TH'),
+                            notes: (rec.notes !== undefined && rec.notes !== '') ? rec.notes : (old.notes || ''),
+                            driveFileId: rec.driveFileId || old.driveFileId || '',
+                            imageUrl: rec.imageUrl || old.imageUrl || '',
+                            localPhotoDataUrl: rec.localPhotoDataUrl || old.localPhotoDataUrl || '',
+                            source: rec.source || old.source || 'local',
+                            updatedAt: Date.now()
+                        };
+                        store.put(merged);
+                    };
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (err) {
+                console.warn('upsertLocalMeterHistoryRecord warning:', err);
+            }
+        }
+
+        async function loadLocalMeterHistory(code) {
+            const normCode = normalizeMeterCode(code);
+            if (!normCode) return [];
+            try {
+                const db = await openHistoryDb();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction('meter_history', 'readonly');
+                    const idx = tx.objectStore('meter_history').index('normCode');
+                    const req = idx.getAll(IDBKeyRange.only(normCode));
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (_) {
+                return [];
+            }
+        }
+
+        async function syncMetersToLocalHistoryCache(list, billingLabel) {
+            if (!Array.isArray(list) || !billingLabel) return;
+            const bLabel = String(billingLabel).trim();
+            if (!bLabel) return;
+            try {
+                const db = await openHistoryDb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction('meter_history', 'readwrite');
+                    const store = tx.objectStore('meter_history');
+                    list.forEach(m => {
+                        const st = m.fieldStatus || 'ปกติ';
+                        const isIssue = isFieldIssueStatus(st);
+                        const hasCurr = m.currReading !== null && m.currReading !== '' && !isNaN(Number(m.currReading));
+                        if (!hasCurr && !isIssue && !m.driveFileId) return;
+                        const normCode = normalizeMeterCode(m.code);
+                        const historyKey = `${normCode}::${bLabel}`;
+                        const getReq = store.get(historyKey);
+                        getReq.onsuccess = () => {
+                            const old = getReq.result || {};
+                            const hasPrevBase = hasMeterPrevBaseline(m);
+                            const units = (hasCurr && (hasPrevBase || st === 'เปลี่ยนมิเตอร์ใหม่'))
+                                ? calculateUnitsUsedForMeter(m.prevReading, m.currReading, st)
+                                : (isIssue ? 0 : (old.unitsUsed ?? null));
+                            const bill = isIssue
+                                ? serviceFee
+                                : (units !== null ? ((units * waterRate) + serviceFee) : (old.totalBill ?? null));
+                            store.put({
+                                historyKey,
+                                normCode,
+                                code: formatFieldMeterCode(m.code),
+                                owner: m.owner || old.owner || '',
+                                zone: m.zone || old.zone || '',
+                                billingLabel: bLabel,
+                                periodOrder: parseBillingPeriodOrder(bLabel),
+                                prevReading: hasPrevBase ? Number(m.prevReading) : (old.prevReading ?? null),
+                                currReading: hasCurr ? Number(m.currReading) : (old.currReading ?? null),
+                                unitsUsed: units,
+                                totalBill: bill,
+                                fieldStatus: st,
+                                readerName: m.readerName || old.readerName || '',
+                                recordedAt: old.recordedAt || '',
+                                notes: m.fieldNote || old.notes || '',
+                                driveFileId: m.driveFileId || old.driveFileId || '',
+                                imageUrl: m.driveFileId ? `https://drive.google.com/file/d/${m.driveFileId}/view` : (old.imageUrl || ''),
+                                localPhotoDataUrl: old.localPhotoDataUrl || '',
+                                source: 'synced',
+                                updatedAt: Date.now()
+                            });
+                        };
+                    });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (err) {
+                console.warn('syncMetersToLocalHistoryCache warning:', err);
+            }
+        }
+
+        function mergeMeterHistoryLists(localList, remoteList, currentMeterObj) {
+            const byPeriod = new Map();
+            const upsertMap = (rec) => {
+                if (!rec || !rec.billingLabel) return;
+                const key = String(rec.billingLabel).trim();
+                const old = byPeriod.get(key) || {};
+                byPeriod.set(key, {
+                    billingLabel: key,
+                    periodOrder: parseBillingPeriodOrder(key),
+                    prevReading: (rec.prevReading !== undefined && rec.prevReading !== null && rec.prevReading !== '')
+                        ? Number(rec.prevReading) : (old.prevReading ?? null),
+                    currReading: (rec.currReading !== undefined && rec.currReading !== null && rec.currReading !== '')
+                        ? Number(rec.currReading) : (old.currReading ?? null),
+                    unitsUsed: (rec.unitsUsed !== undefined && rec.unitsUsed !== null && rec.unitsUsed !== '')
+                        ? Number(rec.unitsUsed) : (old.unitsUsed ?? null),
+                    totalBill: (rec.totalBill !== undefined && rec.totalBill !== null && rec.totalBill !== '')
+                        ? Number(rec.totalBill) : (old.totalBill ?? null),
+                    fieldStatus: rec.fieldStatus || old.fieldStatus || 'ปกติ',
+                    readerName: rec.readerName || old.readerName || '',
+                    recordedAt: rec.recordedAt || old.recordedAt || '',
+                    notes: rec.notes || old.notes || '',
+                    driveFileId: rec.driveFileId || old.driveFileId || '',
+                    imageUrl: rec.imageUrl || old.imageUrl || '',
+                    localPhotoDataUrl: rec.localPhotoDataUrl || old.localPhotoDataUrl || '',
+                    source: rec.source || old.source || 'local'
+                });
+            };
+
+            (localList || []).forEach(upsertMap);
+            (remoteList || []).forEach(r => upsertMap({ ...r, source: 'sheets' }));
+
+            // เพิ่มข้อมูลรอบปัจจุบันจาก metersData เผื่อยังไม่ได้ถูกบันทึกใน local history
+            if (currentMeterObj) {
+                const st = currentMeterObj.fieldStatus || 'ปกติ';
+                const isIssue = isFieldIssueStatus(st);
+                const hasCurr = currentMeterObj.currReading !== null && currentMeterObj.currReading !== '' && !isNaN(Number(currentMeterObj.currReading));
+                const curPeriod = currentMeterObj.billingPeriod || getBillingLabel();
+                if (hasCurr || isIssue || currentMeterObj.driveFileId) {
+                    const hasPrevBase = hasMeterPrevBaseline(currentMeterObj);
+                    const units = isIssue ? 0 : ((hasCurr && (hasPrevBase || st === 'เปลี่ยนมิเตอร์ใหม่'))
+                        ? calculateUnitsUsedForMeter(currentMeterObj.prevReading, currentMeterObj.currReading, st) : null);
+                    const bill = isIssue ? serviceFee : (units !== null ? ((units * waterRate) + serviceFee) : null);
+                    const existingCur = byPeriod.get(curPeriod);
+                    upsertMap({
+                        billingLabel: curPeriod,
+                        prevReading: hasPrevBase ? Number(currentMeterObj.prevReading) : existingCur?.prevReading,
+                        currReading: hasCurr ? Number(currentMeterObj.currReading) : existingCur?.currReading,
+                        unitsUsed: units !== null ? units : existingCur?.unitsUsed,
+                        totalBill: bill !== null ? bill : existingCur?.totalBill,
+                        fieldStatus: st,
+                        readerName: currentMeterObj.readerName || existingCur?.readerName || '',
+                        notes: currentMeterObj.fieldNote || existingCur?.notes || '',
+                        driveFileId: currentMeterObj.driveFileId || existingCur?.driveFileId || '',
+                        imageUrl: currentMeterObj.driveFileId ? `https://drive.google.com/file/d/${currentMeterObj.driveFileId}/view` : (existingCur?.imageUrl || ''),
+                        localPhotoDataUrl: existingCur?.localPhotoDataUrl || ''
+                    });
+                }
+            }
+
+            // คำนวณ prevReading / unitsUsed ย้อนหลังแบบเรียงเวลาหากมีช่องว่าง
+            const asc = [...byPeriod.values()].sort((a, b) => a.periodOrder - b.periodOrder);
+            let runningPrev = null;
+            asc.forEach(rec => {
+                if (rec.prevReading === null && runningPrev !== null) {
+                    rec.prevReading = runningPrev;
+                }
+                const isIssue = isFieldIssueStatus(rec.fieldStatus);
+                if (rec.unitsUsed === null) {
+                    if (isIssue) rec.unitsUsed = 0;
+                    else if (rec.currReading !== null && (rec.prevReading !== null || rec.fieldStatus === 'เปลี่ยนมิเตอร์ใหม่')) {
+                        rec.unitsUsed = calculateUnitsUsedForMeter(rec.prevReading ?? 0, rec.currReading, rec.fieldStatus);
+                    }
+                }
+                if (rec.totalBill === null && rec.unitsUsed !== null) {
+                    rec.totalBill = isIssue ? serviceFee : ((rec.unitsUsed * waterRate) + serviceFee);
+                }
+                if (!isIssue && rec.currReading !== null) {
+                    runningPrev = rec.currReading;
+                }
+            });
+
+            return asc.reverse();
+        }
+
+        async function fetchDrivePhotoViaAppsScript(fileId) {
+            if (!fileId) return '';
+            if (historyDrivePhotoCache.has(fileId)) return historyDrivePhotoCache.get(fileId);
+            if (!appsScriptUrl || !appsScriptUrl.startsWith('http') || !activeStaffPin) return '';
+            try {
+                const res = await fetchWithTimeout(appsScriptUrl, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'get_drive_photo',
+                        pin: activeStaffPin,
+                        fileId
+                    })
+                }, 20000);
+                const txt = await res.text();
+                if (!txt.trim().startsWith('{')) return '';
+                const json = JSON.parse(txt);
+                if (json.status === 'ok' && json.dataUrl) {
+                    historyDrivePhotoCache.set(fileId, json.dataUrl);
+                    return json.dataUrl;
+                }
+            } catch (_) {}
+            return '';
+        }
+
+        window.handleHistoryThumbError = async function (imgEl, fileId) {
+            if (!imgEl || !fileId || imgEl.dataset.fallbackTried === '1') return;
+            imgEl.dataset.fallbackTried = '1';
+            const dataUrl = await fetchDrivePhotoViaAppsScript(fileId);
+            if (dataUrl) {
+                imgEl.src = dataUrl;
+            } else {
+                imgEl.classList.add('hidden');
+                const fallbackBox = imgEl.parentElement?.querySelector('.hist-thumb-fallback');
+                fallbackBox?.classList.remove('hidden');
+            }
+        };
+
+        function setHistoryStatusBanner(msg = '', type = 'info') {
+            const el = document.getElementById('history-status-banner');
+            if (!el) return;
+            if (!msg) {
+                el.classList.add('hidden');
+                el.innerHTML = '';
+                return;
+            }
+            const styles = {
+                loading: 'bg-sky-50 border border-sky-200 text-sky-800',
+                success: 'bg-emerald-50 border border-emerald-200 text-emerald-800',
+                warning: 'bg-amber-50 border border-amber-200 text-amber-900',
+                info: 'bg-slate-100 border border-slate-200 text-slate-700'
+            };
+            const iconHtml = type === 'loading'
+                ? '<i data-lucide="loader-2" class="w-3.5 h-3.5 shrink-0 spin-slow"></i>'
+                : (type === 'success'
+                    ? '<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0 text-emerald-600"></i>'
+                    : '<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>');
+            el.className = `rounded-2xl px-3 py-2 text-[11px] font-medium flex items-center gap-2 ${styles[type] || styles.info}`;
+            el.innerHTML = `${iconHtml}<span class="leading-snug">${escapeHtml(msg)}</span>`;
+            el.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderMeterHistoryListUI(meter, records) {
+            const listEl = document.getElementById('history-timeline-list');
+            const chartCard = document.getElementById('history-chart-card');
+            const chartBars = document.getElementById('history-chart-bars');
+            const chartRange = document.getElementById('history-chart-range');
+            if (!listEl) return;
+
+            const validUnits = records.filter(r => r.unitsUsed !== null && !isNaN(Number(r.unitsUsed)));
+            const sumUnits = validUnits.reduce((acc, r) => acc + Number(r.unitsUsed), 0);
+            const avgUnits = validUnits.length > 0 ? (sumUnits / validUnits.length) : 0;
+            const maxUnits = validUnits.length > 0 ? Math.max(...validUnits.map(r => Number(r.unitsUsed))) : 0;
+            const totalBillAll = records.reduce((acc, r) => acc + (r.totalBill !== null && !isNaN(Number(r.totalBill)) ? Number(r.totalBill) : 0), 0);
+
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('history-record-count-pill', `${records.length} รอบ`);
+            setTxt('history-stat-months', String(records.length));
+            setTxt('history-stat-avg', validUnits.length > 0 ? avgUnits.toFixed(1) : '-');
+            setTxt('history-stat-max', validUnits.length > 0 ? String(maxUnits) : '-');
+            setTxt('history-stat-bill', Math.round(totalBillAll).toLocaleString());
+
+            // Render Mini Bar Chart (oldest -> newest, up to 8 months)
+            const chartItems = [...records].reverse().slice(-8);
+            if (chartCard && chartBars) {
+                if (chartItems.length >= 1) {
+                    const maxBar = Math.max(1, ...chartItems.map(r => Number(r.unitsUsed) || 0));
+                    if (chartRange) chartRange.textContent = `ล่าสุด ${chartItems.length} รอบ`;
+                    chartBars.innerHTML = chartItems.map(r => {
+                        const u = r.unitsUsed !== null && !isNaN(Number(r.unitsUsed)) ? Number(r.unitsUsed) : 0;
+                        const pct = Math.max(8, Math.round((u / maxBar) * 100));
+                        const isHigh = u > highUsageThreshold;
+                        const isIssue = isFieldIssueStatus(r.fieldStatus);
+                        const barCls = isIssue
+                            ? 'bg-orange-400'
+                            : (isHigh ? 'bg-amber-500' : 'bg-gradient-to-t from-sky-600 to-cyan-400');
+                        const shortLbl = r.billingLabel.replace('/25', '/');
+                        return `
+                        <div class="flex-1 flex flex-col items-center justify-end h-full min-w-0">
+                            <span class="text-[10px] font-display font-bold ${isHigh ? 'text-amber-700' : 'text-slate-700'} leading-none mb-1">${r.unitsUsed !== null ? u : '-'}</span>
+                            <div class="w-full max-w-[34px] rounded-t-lg ${barCls} transition-all" style="height: ${r.unitsUsed !== null ? pct : 8}%"></div>
+                            <span class="text-[9px] font-mono text-slate-500 mt-1 truncate w-full text-center">${escapeHtml(shortLbl)}</span>
+                        </div>`;
+                    }).join('');
+                    chartCard.classList.remove('hidden');
+                } else {
+                    chartCard.classList.add('hidden');
+                }
+            }
+
+            if (records.length === 0) {
+                const curBilling = getBillingLabel();
+                listEl.innerHTML = `
+                <div class="rounded-2xl p-6 bg-slate-50 border border-dashed border-slate-300 text-center space-y-2.5">
+                    <p class="text-sm font-display font-bold text-slate-600">ยังไม่มีประวัติการใช้น้ำย้อนหลัง</p>
+                    <p class="text-xs text-slate-500">เมื่อจดมิเตอร์หรือซิงก์ข้อมูลจาก Google Sheets ประวัติและรูปถ่ายมิเตอร์แต่ละเดือนจะแสดงที่นี่</p>
+                    <button type="button" onclick="window.triggerAttachHistoryPhoto('${escapeHtml(meter.code)}', '${escapeHtml(curBilling)}')"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs shadow active:scale-95 transition">
+                        <i data-lucide="camera" class="w-3.5 h-3.5"></i> แนบรูปมิเตอร์รอบ ${escapeHtml(curBilling)}
+                    </button>
+                </div>`;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            const curPeriod = getBillingLabel();
+            listEl.innerHTML = records.map((rec) => {
+                const isCur = rec.billingLabel === curPeriod;
+                const isIssue = isFieldIssueStatus(rec.fieldStatus);
+                const statusBadge = isIssue
+                    ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 font-bold">${escapeHtml(rec.fieldStatus)}</span>`
+                    : (rec.fieldStatus && rec.fieldStatus !== 'ปกติ'
+                        ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold">${escapeHtml(rec.fieldStatus)}</span>`
+                        : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">ปกติ</span>`);
+
+                const cachedDataUrl = rec.localPhotoDataUrl || (rec.driveFileId && historyDrivePhotoCache.get(rec.driveFileId)) || '';
+                const thumbSrc = cachedDataUrl || (rec.driveFileId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(rec.driveFileId)}&sz=w500` : '');
+                const hasPhoto = Boolean(thumbSrc || rec.driveFileId);
+                const driveViewUrl = rec.driveFileId ? `https://drive.google.com/file/d/${encodeURIComponent(rec.driveFileId)}/view` : (rec.imageUrl || '');
+
+                const prevTxt = rec.prevReading !== null ? rec.prevReading.toLocaleString() : '-';
+                const currTxt = rec.currReading !== null ? rec.currReading.toLocaleString() : '-';
+                const unitsTxt = rec.unitsUsed !== null ? `${rec.unitsUsed.toLocaleString()} หน่วย` : 'รอคำนวณ';
+                const billTxt = rec.totalBill !== null ? `${Math.round(rec.totalBill).toLocaleString()} ฿` : '-';
+
+                return `
+                <div class="rounded-2xl p-3 bg-white border ${isCur ? 'border-sky-300 ring-1 ring-sky-200' : 'border-slate-200'} shadow-sm space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="px-2.5 py-0.5 rounded-lg ${isCur ? 'bg-sky-600 text-white' : 'bg-slate-800 text-white'} font-display font-bold text-xs">รอบ ${escapeHtml(rec.billingLabel)}</span>
+                            ${isCur ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">เดือนปัจจุบัน</span>' : ''}
+                            ${statusBadge}
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="font-display font-bold text-emerald-700 text-sm">${unitsTxt}</span>
+                            <span class="text-xs font-semibold text-sky-700 ml-1">(${billTxt})</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <!-- Meter Photo Thumbnail Box -->
+                        <div class="w-20 h-20 rounded-xl bg-slate-900 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
+                            ${hasPhoto ? `
+                                <img src="${escapeHtml(thumbSrc)}" alt="รูปมิเตอร์ ${escapeHtml(rec.billingLabel)}"
+                                    onclick="window.openHistoryPhotoViewer('${escapeHtml(meter.code)}', '${escapeHtml(rec.billingLabel)}')"
+                                    onerror="window.handleHistoryThumbError(this, '${escapeHtml(rec.driveFileId || '')}')"
+                                    class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition">
+                                <button type="button" onclick="window.openHistoryPhotoViewer('${escapeHtml(meter.code)}', '${escapeHtml(rec.billingLabel)}')"
+                                    class="hist-thumb-fallback hidden w-full h-full flex flex-col items-center justify-center text-[10px] text-sky-200 bg-slate-800 p-1 text-center">
+                                    <i data-lucide="image" class="w-4 h-4 mb-0.5"></i>
+                                    <span>แตะดูรูป</span>
+                                </button>
+                            ` : `
+                                <button type="button" onclick="window.triggerAttachHistoryPhoto('${escapeHtml(meter.code)}', '${escapeHtml(rec.billingLabel)}')"
+                                    class="w-full h-full flex flex-col items-center justify-center text-[10px] text-slate-400 hover:text-sky-600 bg-slate-50 hover:bg-sky-50 p-1 text-center transition">
+                                    <i data-lucide="camera" class="w-4 h-4 mb-0.5"></i>
+                                    <span>แนบรูป</span>
+                                </button>
+                            `}
+                        </div>
+
+                        <!-- Reading Details -->
+                        <div class="min-w-0 flex-1 space-y-1 text-xs">
+                            <p class="text-slate-700 font-medium">
+                                เลขมิเตอร์: <span class="font-mono text-slate-500">${prevTxt}</span> → <b class="font-mono text-sky-800 text-sm">${currTxt}</b>
+                            </p>
+                            ${rec.readerName ? `<p class="text-[11px] text-slate-500 truncate">ผู้จด: <span class="text-slate-700 font-medium">${escapeHtml(rec.readerName)}</span></p>` : ''}
+                            ${rec.recordedAt ? `<p class="text-[10px] text-slate-400 font-mono truncate">เวลา: ${escapeHtml(rec.recordedAt)}</p>` : ''}
+                            ${rec.notes ? `<p class="text-[11px] text-amber-700 leading-snug line-clamp-2">${escapeHtml(rec.notes)}</p>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Row Action Buttons -->
+                    <div class="flex items-center gap-1.5 pt-1 border-t border-slate-100 flex-wrap">
+                        ${hasPhoto ? `
+                            <button type="button" onclick="window.openHistoryPhotoViewer('${escapeHtml(meter.code)}', '${escapeHtml(rec.billingLabel)}')"
+                                class="flex-1 py-1.5 px-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-[11px] flex items-center justify-center gap-1 active:scale-95 transition">
+                                <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i> ดูรูปมิเตอร์
+                            </button>
+                        ` : ''}
+                        <button type="button" onclick="window.triggerAttachHistoryPhoto('${escapeHtml(meter.code)}', '${escapeHtml(rec.billingLabel)}')"
+                            class="${hasPhoto ? '' : 'flex-1'} py-1.5 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-display font-semibold text-[11px] flex items-center justify-center gap-1 active:scale-95 transition">
+                            <i data-lucide="camera" class="w-3.5 h-3.5"></i> ${hasPhoto ? 'เปลี่ยนรูป' : 'แนบรูปถ่ายมิเตอร์'}
+                        </button>
+                        ${driveViewUrl ? `
+                            <a href="${escapeHtml(driveViewUrl)}" target="_blank" rel="noopener"
+                                class="py-1.5 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-semibold text-[11px] flex items-center gap-1 active:scale-95 transition">
+                                ↗ Drive
+                            </a>
+                        ` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        let currentLoadedHistoryRecords = [];
+
+        window.openMeterHistoryModal = async function (code, forceRemote = true) {
+            const meter = metersData.find(m => m.code === code || normalizeMeterCode(m.code) === normalizeMeterCode(code));
+            if (!meter) {
+                showToast('ไม่พบข้อมูลมิเตอร์นี้ในฐานข้อมูล', 'warning');
+                return;
+            }
+            activeHistoryMeterCode = meter.code;
+            const modal = document.getElementById('modal-meter-history');
+            document.getElementById('history-meter-code').textContent = meter.code;
+            document.getElementById('history-meter-zone').textContent = meter.zone || 'ไม่ระบุโซน';
+            document.getElementById('history-meter-owner').textContent = meter.owner || '-';
+            document.getElementById('history-meter-address').textContent = meter.address || '-';
+            modal?.classList.remove('hidden');
+
+            // 1) แสดงข้อมูลจากเครื่อง (IndexedDB + รอบปัจจุบัน) ทันทีแบบไม่ต้องรอเน็ต
+            const localRecords = await loadLocalMeterHistory(meter.code);
+            currentLoadedHistoryRecords = mergeMeterHistoryLists(localRecords, [], meter);
+            renderMeterHistoryListUI(meter, currentLoadedHistoryRecords);
+
+            // 2) ดึงประวัติทุกเดือนย้อนหลังจาก Google Sheets (ทุกแท็บ จดมิเตอร์_MM-YYYY)
+            if (forceRemote && appsScriptUrl && appsScriptUrl.startsWith('http') && isStaffAuthenticated && activeStaffPin) {
+                const refreshIcon = document.getElementById('icon-refresh-meter-history');
+                refreshIcon?.classList.add('spin-slow');
+                setHistoryStatusBanner('กำลังดึงประวัติการใช้น้ำย้อนหลังทุกเดือนจาก Google Sheets...', 'loading');
+                try {
+                    const res = await fetchWithTimeout(appsScriptUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'get_meter_history',
+                            pin: activeStaffPin,
+                            code: meter.code
+                        })
+                    }, 18000);
+                    const txt = await res.text();
+                    if (!txt.trim().startsWith('{')) throw new Error('Apps Script ไม่ตอบกลับเป็น JSON');
+                    const json = JSON.parse(txt);
+                    if (json.unauthorized) {
+                        modal?.classList.add('hidden');
+                        forceLogoutAndClearSession(json.message || 'รหัสผ่านถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่', false);
+                        return;
+                    }
+                    if (json.status === 'error') {
+                        if (String(json.message || '').includes('ไม่รู้จักคำสั่ง')) {
+                            setHistoryStatusBanner('แสดงประวัติจากข้อมูลในเครื่อง/รอบปัจจุบัน • อัปเดตและ Deploy โค้ด Code.gs ในปุ่มเฟือง (⚙) เพื่อดึงย้อนหลังทุกเดือนจากชีต', 'warning');
+                        } else {
+                            setHistoryStatusBanner(json.message || 'ดึงประวัติจากชีตไม่สำเร็จ (แสดงข้อมูลในเครื่อง)', 'warning');
+                        }
+                        return;
+                    }
+                    const remoteList = Array.isArray(json.history) ? json.history : [];
+                    // แคชรายการจาก Sheets ลง IndexedDB เก็บไว้ดูออฟไลน์ครั้งถัดไป
+                    for (const r of remoteList) {
+                        await upsertLocalMeterHistoryRecord({ ...r, code: meter.code, owner: meter.owner, zone: meter.zone, source: 'sheets' });
+                    }
+                    const updatedLocal = await loadLocalMeterHistory(meter.code);
+                    currentLoadedHistoryRecords = mergeMeterHistoryLists(updatedLocal, remoteList, meter);
+                    if (activeHistoryMeterCode === meter.code) {
+                        renderMeterHistoryListUI(meter, currentLoadedHistoryRecords);
+                        setHistoryStatusBanner(
+                            remoteList.length > 0
+                                ? `ซิงก์ประวัติย้อนหลังครบ ${remoteList.length} รอบเดือนจาก Google Sheets แล้ว`
+                                : 'เชื่อมต่อ Google Sheets แล้ว (ยังไม่พบข้อมูลในแท็บ จดมิเตอร์_MM-YYYY ของมิเตอร์นี้)',
+                            remoteList.length > 0 ? 'success' : 'info'
+                        );
+                    }
+                } catch (err) {
+                    setHistoryStatusBanner('ออฟไลน์หรือเชื่อมต่อช้า: กำลังแสดงประวัติที่เก็บไว้ในเครื่อง', 'info');
+                } finally {
+                    refreshIcon?.classList.remove('spin-slow');
+                }
+            } else {
+                setHistoryStatusBanner('กำลังแสดงประวัติจากข้อมูลในเครื่อง', 'info');
+            }
+        };
+
+        window.triggerAttachHistoryPhoto = function (code, billingLabel) {
+            const meter = metersData.find(m => m.code === code || normalizeMeterCode(m.code) === normalizeMeterCode(code));
+            const existing = currentLoadedHistoryRecords.find(r => r.billingLabel === billingLabel);
+            activeHistoryAttachTarget = {
+                code: meter ? meter.code : code,
+                owner: meter ? meter.owner : '',
+                zone: meter ? (meter.zone || '') : '',
+                billingLabel: billingLabel || getBillingLabel(),
+                currReading: existing?.currReading ?? (meter?.currReading ?? ''),
+                fieldStatus: existing?.fieldStatus || (meter?.fieldStatus || 'ปกติ')
+            };
+            const inp = document.getElementById('input-history-attach-photo');
+            if (inp) {
+                inp.value = '';
+                inp.click();
+            }
+        };
+
+        async function handleHistoryAttachPhotoFile(file) {
+            if (!file || !activeHistoryAttachTarget) return;
+            const target = { ...activeHistoryAttachTarget };
+            activeHistoryAttachTarget = null;
+
+            setHistoryStatusBanner(`กำลังย่อและแนบรูปถ่ายมิเตอร์รอบ ${target.billingLabel}...`, 'loading');
+            let resized = null;
+            try {
+                resized = await resizeImageFile(file, UPLOAD_PHOTO_MAX_DIM, UPLOAD_PHOTO_QUALITY);
+                const uploadBase64 = resized.base64;
+                const localPreviewUrl = await compressPhotoToHistoryDataUrl(resized.dataUrl, 760, 0.74);
+
+                // 1) บันทึกรูปลงประวัติในเครื่อง (IndexedDB) ทันทีเพื่อให้ดูได้ทันที
+                await upsertLocalMeterHistoryRecord({
+                    code: target.code,
+                    owner: target.owner,
+                    zone: target.zone,
+                    billingLabel: target.billingLabel,
+                    currReading: target.currReading,
+                    fieldStatus: target.fieldStatus,
+                    readerName: staffReaderName || '',
+                    localPhotoDataUrl: localPreviewUrl || resized.dataUrl
+                });
+
+                const meter = metersData.find(m => m.code === target.code || normalizeMeterCode(m.code) === normalizeMeterCode(target.code));
+                const updatedLocal = await loadLocalMeterHistory(target.code);
+                currentLoadedHistoryRecords = mergeMeterHistoryLists(updatedLocal, currentLoadedHistoryRecords, meter);
+                renderMeterHistoryListUI(meter || { code: target.code }, currentLoadedHistoryRecords);
+
+                // 2) ส่งอัปโหลดขึ้น Google Drive และอัปเดตลิงก์ในแท็บ จดมิเตอร์_MM-YYYY
+                if (appsScriptUrl && appsScriptUrl.startsWith('http') && isStaffAuthenticated && activeStaffPin) {
+                    const attachPayload = {
+                        action: 'attach_history_photo',
+                        clientId: generateUploadClientId(),
+                        code: formatFieldMeterCode(target.code),
+                        owner: target.owner,
+                        zone: target.zone,
+                        billingLabel: target.billingLabel,
+                        currReading: target.currReading,
+                        fieldStatus: target.fieldStatus,
+                        readerName: staffReaderName || '',
+                        driveFolderName,
+                        imageBase64: uploadBase64
+                    };
+                    try {
+                        const res = await fetchWithTimeout(appsScriptUrl, {
+                            method: 'POST',
+                            body: JSON.stringify({ ...attachPayload, pin: activeStaffPin })
+                        }, 25000);
+                        const txt = await res.text();
+                        const json = txt.trim().startsWith('{') ? JSON.parse(txt) : null;
+                        if (json && json.status === 'ok' && json.driveFileId) {
+                            await upsertLocalMeterHistoryRecord({
+                                code: target.code,
+                                billingLabel: target.billingLabel,
+                                driveFileId: json.driveFileId,
+                                imageUrl: json.imageUrl || `https://drive.google.com/file/d/${json.driveFileId}/view`,
+                                localPhotoDataUrl: localPreviewUrl || resized.dataUrl
+                            });
+                            if (meter && target.billingLabel === getBillingLabel()) {
+                                meter.driveFileId = json.driveFileId;
+                                saveMetersLocal();
+                                renderDbList();
+                            }
+                            const refreshed = await loadLocalMeterHistory(target.code);
+                            currentLoadedHistoryRecords = mergeMeterHistoryLists(refreshed, currentLoadedHistoryRecords, meter);
+                            renderMeterHistoryListUI(meter || { code: target.code }, currentLoadedHistoryRecords);
+                            setHistoryStatusBanner(`อัปโหลดและแนบรูปมิเตอร์รอบ ${target.billingLabel} ลง Google Drive เรียบร้อย`, 'success');
+                            showToast(`แนบรูปถ่ายมิเตอร์รอบ ${target.billingLabel} สำเร็จ`, 'success');
+                            return;
+                        }
+                        if (json && String(json.message || '').includes('ไม่รู้จักคำสั่ง')) {
+                            setHistoryStatusBanner(`บันทึกรูปในเครื่องแล้ว (อัปเดตและ Deploy Code.gs ในปุ่มเฟือง ⚙ เพื่อซิงก์รูปย้อนหลังขึ้น Drive)`, 'warning');
+                            showToast('แนบรูปลงเครื่องแล้ว (ต้องอัปเดต Code.gs เพื่อส่งขึ้น Drive)', 'warning');
+                            return;
+                        }
+                        throw new Error(json?.message || 'อัปโหลดไม่สำเร็จ');
+                    } catch (upErr) {
+                        await enqueueOfflinePayload(attachPayload);
+                        setHistoryStatusBanner(`แนบรูปในเครื่องแล้ว และเก็บเข้าคิวรอส่งขึ้น Google Drive อัตโนมัติ`, 'info');
+                        showToast('แนบรูปเก็บในเครื่องแล้ว (จะส่งขึ้น Drive อัตโนมัติเมื่อต่อเน็ต)', 'info');
+                    }
+                } else {
+                    setHistoryStatusBanner(`แนบรูปถ่ายมิเตอร์รอบ ${target.billingLabel} ลงเครื่องเรียบร้อย`, 'success');
+                    showToast(`แนบรูปถ่ายมิเตอร์รอบ ${target.billingLabel} ลงเครื่องแล้ว`, 'success');
+                }
+            } catch (err) {
+                setHistoryStatusBanner('ไม่สามารถแนบรูปได้: ' + (err.message || err), 'warning');
+                showToast('แนบรูปไม่สำเร็จ: ' + (err.message || err), 'error');
+            } finally {
+                if (resized && resized.objectUrl) {
+                    try { URL.revokeObjectURL(resized.objectUrl); } catch (_) {}
+                }
+            }
+        }
+
+        function applyHistLightboxTransform() {
+            const img = document.getElementById('hist-photo-img');
+            const btnReset = document.getElementById('btn-hist-zoom-reset');
+            if (img) img.style.transform = `scale(${histLightboxZoom}) rotate(${histLightboxRot}deg)`;
+            if (btnReset) btnReset.textContent = `${Math.round(histLightboxZoom * 100)}%`;
+        }
+
+        window.openHistoryPhotoViewer = async function (code, billingLabel) {
+            const meter = metersData.find(m => m.code === code || normalizeMeterCode(m.code) === normalizeMeterCode(code));
+            const rec = currentLoadedHistoryRecords.find(r => r.billingLabel === billingLabel);
+            if (!rec) return;
+
+            histLightboxZoom = 1;
+            histLightboxRot = 0;
+            applyHistLightboxTransform();
+
+            const modal = document.getElementById('modal-history-photo-viewer');
+            const img = document.getElementById('hist-photo-img');
+            const loading = document.getElementById('hist-photo-loading');
+            const driveBtn = document.getElementById('btn-hist-open-drive');
+
+            document.getElementById('hist-photo-title').textContent = `รหัส ${meter ? meter.code : code} • ${meter ? meter.owner : ''}`;
+            document.getElementById('hist-photo-subtitle').textContent = `รอบบิล ${billingLabel} • เลขมิเตอร์: ${rec.currReading ?? '-'} (${rec.unitsUsed !== null ? rec.unitsUsed + ' หน่วย' : rec.fieldStatus})`;
+
+            const driveUrl = rec.driveFileId ? `https://drive.google.com/file/d/${encodeURIComponent(rec.driveFileId)}/view` : (rec.imageUrl || '');
+            if (driveBtn) {
+                if (driveUrl) {
+                    driveBtn.href = driveUrl;
+                    driveBtn.classList.remove('hidden');
+                } else {
+                    driveBtn.classList.add('hidden');
+                }
+            }
+
+            modal?.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+
+            const directSrc = rec.localPhotoDataUrl || (rec.driveFileId && historyDrivePhotoCache.get(rec.driveFileId)) || '';
+            if (directSrc) {
+                loading?.classList.add('hidden');
+                img.classList.remove('hidden');
+                img.src = directSrc;
+                return;
+            }
+
+            if (rec.driveFileId) {
+                img.classList.add('hidden');
+                loading?.classList.remove('hidden');
+                const base64Url = await fetchDrivePhotoViaAppsScript(rec.driveFileId);
+                loading?.classList.add('hidden');
+                img.classList.remove('hidden');
+                img.src = base64Url || `https://drive.google.com/thumbnail?id=${encodeURIComponent(rec.driveFileId)}&sz=w1600`;
+            }
+        };
 
         // ==================== TAB 2: DATABASE LIST, EDIT & CSV EXPORT ====================
         function renderDbList() {
@@ -9646,10 +10842,10 @@ function normalizeFineAngleCw(deg) {
                             class="flex-1 py-1.5 px-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs text-center active:scale-95 transition">
                             จดเลขมิเตอร์
                         </button>
-                        ${m.driveFileId ? `<a href="https://drive.google.com/file/d/${encodeURIComponent(m.driveFileId)}/view" target="_blank" rel="noopener"
-                            class="py-1.5 px-2.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 font-display font-semibold text-xs active:scale-95 transition">
-                            📷 รูปเดิม
-                        </a>` : ''}
+                        <button type="button" onclick="window.openMeterHistoryModal('${escapeHtml(m.code)}')"
+                            class="py-1.5 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-display font-semibold text-xs flex items-center gap-1 active:scale-95 transition">
+                            📊 ประวัติย้อนหลัง${m.driveFileId ? ' 📷' : ''}
+                        </button>
                         ${isAdminMode ? `<button type="button" onclick="window.openEditMeterModal('${escapeHtml(m.code)}')"
                             class="py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-semibold text-xs active:scale-95 transition">
                             แก้ไข
@@ -10414,7 +11610,7 @@ function normalizeFineAngleCw(deg) {
 
         window.openGpsPickerForCode = function (code, opts = {}) {
             if (!isAdminMode && !allowReaderGpsEdit) {
-                showToast('โหมดคนจดมิเตอร์ยังไม่ได้เปิดสิทธิ์ปักหมุด (แอดมินเปิดได้ที่แท็บเชื่อมต่อชีต)', 'warning');
+                showToast('โหมดคนจดมิเตอร์ยังไม่ได้เปิดสิทธิ์ปักหมุด (แอดมินเปิดได้ที่ปุ่มเฟือง ⚙ มุมบนขวา)', 'warning');
                 return;
             }
             const m = metersData.find(item => item.code === code);
@@ -11049,6 +12245,7 @@ function normalizeFineAngleCw(deg) {
             pendingAutoFitMapBounds = true;
 
             saveMetersLocal();
+            syncMetersToLocalHistoryCache(metersData, getBillingLabel()).catch(() => {});
             const nowStr = `${new Date().toLocaleTimeString('th-TH')} (${sourceLabel} • GPS ${gpsCount})`;
             localStorage.setItem(STORAGE_KEYS.LAST_SYNC, nowStr);
             const lastSyncEl = document.getElementById('sheets-last-sync');
@@ -11207,7 +12404,7 @@ function normalizeFineAngleCw(deg) {
             setHeaderSyncState('error', 'ซิงก์ไม่สำเร็จ');
             showSyncDiagnostics(errors);
             if (showToastOnFail) {
-                showToast('ดึงข้อมูลจากชีตไม่สำเร็จ ดูรายละเอียดสาเหตุในแท็บเชื่อมต่อชีต', 'warning');
+                showToast('ดึงข้อมูลจากชีตไม่สำเร็จ ดูรายละเอียดสาเหตุที่ปุ่มเฟือง (⚙) มุมบนขวา', 'warning');
             }
         };
 
@@ -11401,6 +12598,46 @@ function normalizeFineAngleCw(deg) {
             // Bottom Navigation
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            // Meter Usage History Modal & Photo Lightbox Events
+            const closeHistoryModal = () => {
+                document.getElementById('modal-meter-history')?.classList.add('hidden');
+            };
+            document.getElementById('btn-close-meter-history')?.addEventListener('click', closeHistoryModal);
+            document.getElementById('btn-history-close-footer')?.addEventListener('click', closeHistoryModal);
+            document.getElementById('btn-refresh-meter-history')?.addEventListener('click', () => {
+                if (activeHistoryMeterCode) window.openMeterHistoryModal(activeHistoryMeterCode, true);
+            });
+            document.getElementById('btn-history-jump-scan')?.addEventListener('click', () => {
+                const targetCode = activeHistoryMeterCode;
+                closeHistoryModal();
+                if (targetCode) window.jumpToScanMeter(targetCode);
+            });
+            document.getElementById('input-history-attach-photo')?.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (file) handleHistoryAttachPhotoFile(file);
+                e.target.value = '';
+            });
+            document.getElementById('btn-close-hist-photo')?.addEventListener('click', () => {
+                document.getElementById('modal-history-photo-viewer')?.classList.add('hidden');
+            });
+            document.getElementById('btn-hist-zoom-in')?.addEventListener('click', () => {
+                histLightboxZoom = Math.min(4, Number((histLightboxZoom + 0.5).toFixed(2)));
+                applyHistLightboxTransform();
+            });
+            document.getElementById('btn-hist-zoom-out')?.addEventListener('click', () => {
+                histLightboxZoom = Math.max(0.5, Number((histLightboxZoom - 0.5).toFixed(2)));
+                applyHistLightboxTransform();
+            });
+            document.getElementById('btn-hist-zoom-reset')?.addEventListener('click', () => {
+                histLightboxZoom = 1;
+                histLightboxRot = 0;
+                applyHistLightboxTransform();
+            });
+            document.getElementById('btn-hist-rotate')?.addEventListener('click', () => {
+                histLightboxRot = (histLightboxRot + 90) % 360;
+                applyHistLightboxTransform();
             });
 
             // Billing Month / Year
