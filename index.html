@@ -3619,8 +3619,7 @@
 
         window.deleteAdminReaderItem = async function (readerId, readerName) {
             if (!requireAdminAccess('ลบรายชื่อคนจดมิเตอร์')) return;
-            if (!confirm(`ต้องการลบบัญชีและรหัส PIN ของ "${readerName}" ใช่หรือไม่?
-(ข้อมูลมิเตอร์ที่เคยจดไปแล้วใน Google Sheets จะไม่ถูกลบ)`)) return;
+            if (!confirm(`ต้องการลบบัญชีและรหัส PIN ของ "${readerName}" ใช่หรือไม่?\n(ข้อมูลมิเตอร์ที่เคยจดไปแล้วใน Google Sheets จะไม่ถูกลบ)`)) return;
             try {
                 const res = await fetchWithTimeout(appsScriptUrl, {
                     method: 'POST',
@@ -11904,8 +11903,7 @@ function normalizeFineAngleCw(deg) {
                 if (adminReadersList.filter(r => r.active !== false).length === 0) {
                     if (!confirm('ยังไม่มีรายชื่อคนจดรายบุคคลที่เปิดใช้งานอยู่ ยืนยันปิดใช้รหัสกลางเดิม (READER_PIN) หรือไม่?')) return;
                 } else {
-                    if (!confirm('ยืนยันปิดใช้รหัสกลางแบบเดิม (READER_PIN)?
-หลังปิดแล้ว ทุกคนจะต้องเข้าสู่ระบบด้วยรหัส PIN ประจำตัวของตนเอง')) return;
+                    if (!confirm('ยืนยันปิดใช้รหัสกลางแบบเดิม (READER_PIN)?\nหลังปิดแล้ว ทุกคนจะต้องเข้าสู่ระบบด้วยรหัส PIN ประจำตัวของตนเอง')) return;
                 }
                 try {
                     const res = await fetchWithTimeout(appsScriptUrl, {
