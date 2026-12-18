@@ -36,7 +36,10 @@
     <!-- SheetJS for Excel/CSV Import -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
-    <!-- QR Code Decoder (jsQR - ใช้ dist/jsQR.js ตามโครงสร้างแพ็กเกจ npm จริง) -->
+    <!-- Fast C++ WebAssembly QR Decoder (ZXing-WASM v3.1.8 - เร็วและแม่นยำเทียบเท่า LINE) -->
+    <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/iife/reader/index.js"></script>
+
+    <!-- QR Code Fallback Decoder (jsQR) -->
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
     <style>
@@ -306,6 +309,15 @@
             transform: scale(1.15);
             box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
         }
+        @keyframes liveQrScanSweep {
+            0% { top: 8%; opacity: 0.25; }
+            15% { opacity: 0.95; }
+            85% { opacity: 0.95; }
+            100% { top: 90%; opacity: 0.25; }
+        }
+        .live-qr-scan-line {
+            animation: liveQrScanSweep 1.6s ease-in-out infinite;
+        }
     </style>
 </head>
 <body class="antialiased">
@@ -493,18 +505,26 @@
                     </label>
                 </div>
 
+                <!-- Live QR + Camera Scanner Button (LINE-Speed Instant Viewfinder) -->
+                <button type="button" id="btn-open-live-qr-camera"
+                    class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-600 hover:from-emerald-600 hover:via-teal-600 hover:to-sky-700 text-white font-display font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                    <i data-lucide="qr-code" class="w-5 h-5 shrink-0"></i>
+                    <span>สแกน QR + ถ่ายภาพสด (เร็วเหมือน LINE)</span>
+                    <span id="qr-engine-ready-dot" class="w-2 h-2 rounded-full bg-amber-300 shrink-0" title="สถานะตัวอ่าน QR ความเร็วสูง"></span>
+                </button>
+
                 <!-- Capture & Upload Buttons -->
                 <div class="grid grid-cols-2 gap-2.5">
                     <input type="file" id="input-camera-capture" accept="image/*" capture="environment" class="hidden">
                     <button type="button" id="btn-open-camera"
-                        class="py-3.5 px-3 rounded-2xl premium-gradient text-white font-display font-bold text-sm shadow-md shadow-sky-600/25 flex items-center justify-center gap-2 active:scale-[0.98] transition">
-                        <i data-lucide="camera" class="w-5 h-5"></i> ถ่ายภาพมิเตอร์
+                        class="py-3 px-3 rounded-2xl premium-gradient text-white font-display font-bold text-xs sm:text-sm shadow-md shadow-sky-600/20 flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                        <i data-lucide="camera" class="w-4 h-4 shrink-0"></i> กล้องเครื่อง (ถ่ายภาพ)
                     </button>
 
                     <input type="file" id="input-photo-upload" accept="image/*" multiple class="hidden">
                     <button type="button" id="btn-open-gallery"
-                        class="py-3.5 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
-                        <i data-lucide="images" class="w-5 h-5 text-sky-600 shrink-0"></i>
+                        class="py-3 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                        <i data-lucide="images" class="w-4 h-4 text-sky-600 shrink-0"></i>
                         <span class="truncate">เลือกรูป (หลายรูป)</span>
                     </button>
                 </div>
@@ -1904,6 +1924,88 @@
                     <button type="button" id="btn-submit-admin-login" class="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-bold text-sm shadow-md shadow-amber-500/25 disabled:opacity-60 transition">ปลดล็อก</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: LIVE QR + METER CAMERA (LINE-SPEED) ==================== -->
+    <div id="modal-live-qr-camera" class="hidden fixed inset-0 z-[85] bg-black text-white flex flex-col select-none">
+        <!-- Live Video Stream -->
+        <div class="relative flex-1 overflow-hidden bg-black flex items-center justify-center">
+            <video id="live-qr-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+
+            <!-- Top Controls Overlay -->
+            <div class="absolute top-0 inset-x-0 z-20 p-3 pt-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span id="live-qr-engine-pill" class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] font-display font-semibold text-emerald-300 truncate">⚡ QR Ready</span>
+                    <button type="button" id="btn-live-qr-autocap"
+                        class="px-2.5 py-1 rounded-full bg-emerald-500/90 hover:bg-emerald-500 text-white text-[11px] font-display font-bold border border-emerald-300/60 active:scale-95 transition">
+                        ถ่ายอัตโนมัติ: เปิด
+                    </button>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="btn-live-qr-torch" title="เปิด/ปิดไฟฉาย"
+                        class="hidden w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 flex items-center justify-center active:scale-95 transition">
+                        <i data-lucide="flashlight" class="w-4 h-4 text-amber-300"></i>
+                    </button>
+                    <button type="button" id="btn-close-live-qr-camera" title="ปิดกล้อง"
+                        class="w-9 h-9 rounded-full bg-rose-500/85 hover:bg-rose-500 text-white border border-rose-300/40 flex items-center justify-center active:scale-95 transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Center Aiming Frame (LINE-style corner brackets + sweep line) -->
+            <div class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-6">
+                <div id="live-qr-frame" class="relative w-64 h-64 sm:w-72 sm:h-72 rounded-3xl border-2 border-white/30 shadow-[0_0_0_9999px_rgba(0,0,0,0.42)] transition-all duration-150">
+                    <!-- 4 Corner Brackets -->
+                    <span class="live-qr-corner absolute -top-0.5 -left-0.5 w-8 h-8 border-t-4 border-l-4 border-sky-400 rounded-tl-2xl transition-colors duration-150"></span>
+                    <span class="live-qr-corner absolute -top-0.5 -right-0.5 w-8 h-8 border-t-4 border-r-4 border-sky-400 rounded-tr-2xl transition-colors duration-150"></span>
+                    <span class="live-qr-corner absolute -bottom-0.5 -left-0.5 w-8 h-8 border-b-4 border-l-4 border-sky-400 rounded-bl-2xl transition-colors duration-150"></span>
+                    <span class="live-qr-corner absolute -bottom-0.5 -right-0.5 w-8 h-8 border-b-4 border-r-4 border-sky-400 rounded-br-2xl transition-colors duration-150"></span>
+                    <!-- Animated Sweep Line -->
+                    <div id="live-qr-sweep-line" class="live-qr-scan-line absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_12px_#34d399]"></div>
+                </div>
+                <p id="live-qr-hint-text" class="mt-4 px-3.5 py-1.5 rounded-full bg-black/65 backdrop-blur-md text-xs font-display font-medium text-sky-100 text-center">
+                    ส่องหน้าปัดให้เห็นทั้ง QR Code และตัวเลข 4 หลัก
+                </p>
+            </div>
+
+            <!-- Matched Meter Live Toast Overlay (Appears instantly on QR Lock) -->
+            <div id="live-qr-match-banner" class="hidden absolute bottom-3 inset-x-3 z-20 rounded-2xl p-3 bg-emerald-600/95 backdrop-blur-md border border-emerald-300 shadow-2xl">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span id="live-qr-match-code" class="px-2 py-0.5 rounded-lg bg-white text-emerald-800 font-display font-bold text-xs">324</span>
+                            <span id="live-qr-match-status" class="text-[11px] font-display font-bold text-emerald-50">จับคู่ QR สำเร็จ!</span>
+                        </div>
+                        <p id="live-qr-match-owner" class="font-display font-bold text-white text-sm truncate mt-0.5">-</p>
+                    </div>
+                    <button type="button" id="btn-live-qr-use-code-only"
+                        class="px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-display font-semibold border border-white/30 shrink-0 active:scale-95 transition">
+                        ใช้แค่รหัส
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Camera Control Bar -->
+        <div class="bg-slate-950/95 border-t border-white/10 px-4 py-4 pb-6 flex items-center justify-between gap-3">
+            <button type="button" id="btn-live-qr-zoom"
+                class="w-16 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-mono font-bold text-xs border border-white/20 active:scale-95 transition">
+                1.0x
+            </button>
+
+            <button type="button" id="btn-live-qr-shutter" title="กดถ่ายภาพมิเตอร์ทันที (ใช้ได้แม้ไม่มี QR Code)"
+                class="w-16 h-16 rounded-full bg-white p-1 shadow-[0_0_24px_rgba(255,255,255,0.35)] active:scale-90 transition flex items-center justify-center">
+                <span class="w-full h-full rounded-full border-4 border-slate-900 bg-emerald-500 flex items-center justify-center">
+                    <i data-lucide="camera" class="w-6 h-6 text-white"></i>
+                </span>
+            </button>
+
+            <button type="button" id="btn-live-qr-native-fallback" title="สลับไปใช้กล้องมาตรฐานของเครื่อง"
+                class="w-16 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-sky-200 font-display font-semibold text-[11px] border border-white/20 active:scale-95 transition">
+                กล้องเดิม
+            </button>
         </div>
     </div>
 
@@ -6034,6 +6136,28 @@ function buildPhotoViewerHtml_(isSidebar) {
         }
 
         let jsQrLoadPromise = null;
+        let zxingWasmLoadPromise = null;
+        let zxingWasmReady = false;
+        let nativeBarcodeDetectorInstance = null;
+        let nativeBarcodeDetectorChecked = false;
+
+        async function getNativeBarcodeDetector() {
+            if (nativeBarcodeDetectorChecked) return nativeBarcodeDetectorInstance;
+            nativeBarcodeDetectorChecked = true;
+            if (!('BarcodeDetector' in window)) return null;
+            try {
+                const formats = typeof window.BarcodeDetector.getSupportedFormats === 'function'
+                    ? await window.BarcodeDetector.getSupportedFormats()
+                    : ['qr_code'];
+                if (Array.isArray(formats) && formats.includes('qr_code')) {
+                    nativeBarcodeDetectorInstance = new window.BarcodeDetector({ formats: ['qr_code'] });
+                }
+            } catch (_) {
+                nativeBarcodeDetectorInstance = null;
+            }
+            return nativeBarcodeDetectorInstance;
+        }
+
         function ensureJsQrLoaded() {
             if (typeof window.jsQR === 'function') return Promise.resolve(true);
             if (jsQrLoadPromise) return jsQrLoadPromise;
@@ -6058,78 +6182,752 @@ function buildPhotoViewerHtml_(isSidebar) {
             return jsQrLoadPromise;
         }
 
+        function updateQrEngineStatusDot(ready) {
+            const dot = document.getElementById('qr-engine-ready-dot');
+            if (!dot) return;
+            dot.className = ready
+                ? 'w-2 h-2 rounded-full bg-lime-300 shadow-[0_0_8px_#bef264] shrink-0'
+                : 'w-2 h-2 rounded-full bg-amber-300 shrink-0';
+        }
+
+        async function ensureZxingWasmLoaded(timeoutMs = 7000) {
+            if (zxingWasmReady && window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === 'function') {
+                return true;
+            }
+            if (zxingWasmLoadPromise) return zxingWasmLoadPromise;
+
+            zxingWasmLoadPromise = (async () => {
+                // 1) โหลดสคริปต์ IIFE หากยังไม่ได้โหลดจาก <head>
+                if (!(window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === 'function')) {
+                    const scriptUrls = [
+                        'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/iife/reader/index.js',
+                        'https://unpkg.com/zxing-wasm@3.1.8/dist/iife/reader/index.js'
+                    ];
+                    for (const url of scriptUrls) {
+                        const loaded = await new Promise((resolve) => {
+                            let settled = false;
+                            const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+                            const timer = setTimeout(() => done(false), timeoutMs);
+                            const s = document.createElement('script');
+                            s.src = url;
+                            s.async = true;
+                            s.onload = () => { clearTimeout(timer); done(Boolean(window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === 'function')); };
+                            s.onerror = () => { clearTimeout(timer); done(false); };
+                            document.head.appendChild(s);
+                        });
+                        if (loaded) break;
+                    }
+                }
+
+                if (!(window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === 'function')) {
+                    return false;
+                }
+
+                // 2) อุ่นเครื่อง (Compile) ไฟล์ .wasm ล่วงหน้า พร้อมสำรอง CDN หากตัวหลักมีปัญหา
+                if (typeof window.ZXingWASM.prepareZXingModule === 'function') {
+                    const ver = window.ZXingWASM.ZXING_WASM_VERSION || '3.1.8';
+                    const wasmBaseUrls = [
+                        `https://cdn.jsdelivr.net/npm/zxing-wasm@${ver}/dist/reader/`,
+                        `https://fastly.jsdelivr.net/npm/zxing-wasm@${ver}/dist/reader/`,
+                        `https://unpkg.com/zxing-wasm@${ver}/dist/reader/`
+                    ];
+                    for (const base of wasmBaseUrls) {
+                        try {
+                            await Promise.race([
+                                window.ZXingWASM.prepareZXingModule({
+                                    overrides: {
+                                        locateFile: (path, prefix) => path.endsWith('.wasm') ? (base + path) : (prefix + path)
+                                    },
+                                    fireImmediately: true
+                                }),
+                                new Promise((_, reject) => setTimeout(() => reject(new Error('WASM timeout')), timeoutMs))
+                            ]);
+                            zxingWasmReady = true;
+                            updateQrEngineStatusDot(true);
+                            return true;
+                        } catch (_) {}
+                    }
+                }
+                zxingWasmReady = true;
+                updateQrEngineStatusDot(true);
+                return true;
+            })();
+
+            const ok = await zxingWasmLoadPromise;
+            if (!ok) zxingWasmLoadPromise = null;
+            return ok;
+        }
+
+        function prewarmQrEngines() {
+            getNativeBarcodeDetector().then((det) => {
+                if (det) updateQrEngineStatusDot(true);
+            }).catch(() => {});
+            ensureZxingWasmLoaded(9000).catch(() => {});
+        }
+
+        function solveHomography8(dstPts, srcPts) {
+            const M = [];
+            for (let i = 0; i < 4; i++) {
+                const [x, y] = dstPts[i];
+                const [u, v] = srcPts[i];
+                M.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
+                M.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+            }
+            const n = 8;
+            for (let col = 0; col < n; col++) {
+                let piv = col;
+                for (let r = col + 1; r < n; r++) {
+                    if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+                }
+                if (piv !== col) [M[col], M[piv]] = [M[piv], M[col]];
+                const div = M[col][col];
+                if (Math.abs(div) < 1e-12) return null;
+                for (let j = col; j <= n; j++) M[col][j] /= div;
+                for (let r = 0; r < n; r++) {
+                    if (r === col) continue;
+                    const f = M[r][col];
+                    for (let j = col; j <= n; j++) M[r][j] -= f * M[col][j];
+                }
+            }
+            return [M[0][8], M[1][8], M[2][8], M[3][8], M[4][8], M[5][8], M[6][8], M[7][8], 1];
+        }
+
+        function computeOtsuThresholdRgba(data) {
+            const hist = new Uint32Array(256);
+            let total = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                const lum = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+                hist[lum]++;
+                total++;
+            }
+            if (!total) return 128;
+            let sum = 0;
+            for (let t = 0; t < 256; t++) sum += t * hist[t];
+            let sumB = 0, wB = 0, maxVar = -1, threshold = 128;
+            for (let t = 0; t < 256; t++) {
+                wB += hist[t];
+                if (!wB) continue;
+                const wF = total - wB;
+                if (!wF) break;
+                sumB += t * hist[t];
+                const mB = sumB / wB;
+                const mF = (sum - sumB) / wF;
+                const between = wB * wF * (mB - mF) * (mB - mF);
+                if (between > maxVar) { maxVar = between; threshold = t; }
+            }
+            return threshold;
+        }
+
+        function warpKeystoneRgba(srcData, sw, sh, mode, k, otsuThr = -1) {
+            const srcPts = [[0, 0], [sw, 0], [sw, sh], [0, sh]];
+            let dstPts;
+            if (mode === 'top_wider') {
+                dstPts = [[0, 0], [sw, 0], [sw * (1 - k), sh], [sw * k, sh]];
+            } else if (mode === 'bottom_wider') {
+                dstPts = [[sw * k, 0], [sw * (1 - k), 0], [sw, sh], [0, sh]];
+            } else if (mode === 'left_wider') {
+                dstPts = [[0, 0], [sw, sh * k], [sw, sh * (1 - k)], [0, sh]];
+            } else {
+                dstPts = [[0, sh * k], [sw, 0], [sw, sh], [0, sh * (1 - k)]];
+            }
+            const h = solveHomography8(dstPts, srcPts);
+            if (!h) return null;
+            const [h0, h1, h2, h3, h4, h5, h6, h7] = h;
+            const out = new Uint8ClampedArray(sw * sh * 4);
+            out.fill(255);
+            for (let y = 0; y < sh; y++) {
+                const rowOff = y * sw;
+                const h1y2 = h1 * y + h2;
+                const h4y5 = h4 * y + h5;
+                const h7y1 = h7 * y + 1;
+                for (let x = 0; x < sw; x++) {
+                    const denom = h6 * x + h7y1;
+                    if (denom === 0) continue;
+                    const sx = Math.round((h0 * x + h1y2) / denom);
+                    const sy = Math.round((h3 * x + h4y5) / denom);
+                    if (sx >= 0 && sx < sw && sy >= 0 && sy < sh) {
+                        const sIdx = (sy * sw + sx) << 2;
+                        const dIdx = (rowOff + x) << 2;
+                        if (otsuThr >= 0) {
+                            const lum = (srcData[sIdx] * 77 + srcData[sIdx + 1] * 150 + srcData[sIdx + 2] * 29) >> 8;
+                            const v = lum >= otsuThr ? 255 : 0;
+                            out[dIdx] = v; out[dIdx + 1] = v; out[dIdx + 2] = v;
+                        } else {
+                            out[dIdx] = srcData[sIdx];
+                            out[dIdx + 1] = srcData[sIdx + 1];
+                            out[dIdx + 2] = srcData[sIdx + 2];
+                        }
+                    }
+                }
+            }
+            return out;
+        }
+
         async function decodeQrFromImage(srcImg) {
             if (!srcImg) return null;
             const origW = srcImg.naturalWidth || srcImg.width || 0;
             const origH = srcImg.naturalHeight || srcImg.height || 0;
             if (!origW || !origH) return null;
 
-            // 1) ลองใช้ Native BarcodeDetector ก่อน (เร็วมากบน Android/Chrome/macOS และรองรับ QR เอียง)
-            if ('BarcodeDetector' in window) {
-                try {
-                    const formats = typeof window.BarcodeDetector.getSupportedFormats === 'function'
-                        ? await window.BarcodeDetector.getSupportedFormats()
-                        : ['qr_code'];
-                    if (Array.isArray(formats) && formats.includes('qr_code')) {
-                        const detector = new BarcodeDetector({ formats: ['qr_code'] });
-                        const barcodes = await detector.detect(srcImg);
-                        if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-                            const raw = String(barcodes[0].rawValue).trim();
-                            if (raw) {
-                                return { raw, code: extractMeterCodeFromQr(raw), engine: 'BarcodeDetector' };
-                            }
-                        }
-                    }
-                } catch (_) {}
-            }
-
-            // 2) Fallback ด้วย jsQR (รองรับ Windows Chrome, iOS Safari และทุกเบราว์เซอร์)
-            if (typeof window.jsQR !== 'function') {
-                await ensureJsQrLoaded();
-            }
-            if (typeof window.jsQR !== 'function') {
-                console.warn('jsQR library failed to load from CDN.');
-                return null;
-            }
-
-            const attempts = [
-                { sx: 0, sy: 0, sw: origW, sh: origH, maxDim: 1000, enhance: false },
-                { sx: 0, sy: 0, sw: origW, sh: origH, maxDim: 640, enhance: false },
-                { sx: origW * 0.125, sy: origH * 0.125, sw: origW * 0.75, sh: origH * 0.75, maxDim: 850, enhance: false },
-                { sx: origW * 0.175, sy: origH * 0.22, sw: origW * 0.65, sh: origH * 0.65, maxDim: 750, enhance: false },
-                { sx: origW * 0.125, sy: origH * 0.125, sw: origW * 0.75, sh: origH * 0.75, maxDim: 800, enhance: true }
-            ];
-
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-            for (const a of attempts) {
-                let w = Math.max(1, Math.round(a.sw));
-                let h = Math.max(1, Math.round(a.sh));
-                if (w > a.maxDim || h > a.maxDim) {
-                    if (w > h) { h = Math.max(1, Math.round((h * a.maxDim) / w)); w = a.maxDim; }
-                    else { w = Math.max(1, Math.round((w * a.maxDim) / h)); h = a.maxDim; }
+            const drawRegion = (sx, sy, sw, sh, maxDim) => {
+                let w = Math.max(1, Math.round(sw));
+                let h = Math.max(1, Math.round(sh));
+                if (w > maxDim || h > maxDim) {
+                    if (w > h) { h = Math.max(1, Math.round((h * maxDim) / w)); w = maxDim; }
+                    else { w = Math.max(1, Math.round((w * maxDim) / h)); h = maxDim; }
                 }
                 canvas.width = w;
                 canvas.height = h;
                 ctx.imageSmoothingEnabled = true;
                 ctx.imageSmoothingQuality = 'high';
-                ctx.drawImage(srcImg, a.sx, a.sy, a.sw, a.sh, 0, 0, w, h);
+                ctx.drawImage(srcImg, sx, sy, sw, sh, 0, 0, w, h);
+                return { w, h, imgData: ctx.getImageData(0, 0, w, h) };
+            };
 
-                if (a.enhance) {
-                    enhanceCanvasForMeterReading(canvas, 1.35, 0.35);
+            // 1) Native BarcodeDetector (Google ML Kit บน Android Chrome / Vision บน macOS) — เร็วระดับ 5-15ms
+            const nativeDet = await getNativeBarcodeDetector();
+            if (nativeDet) {
+                try {
+                    const targets = [srcImg];
+                    drawRegion(0, 0, origW, origH, 1000);
+                    targets.push(canvas);
+                    for (const t of targets) {
+                        const barcodes = await nativeDet.detect(t);
+                        if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                            const raw = String(barcodes[0].rawValue).trim();
+                            if (raw) return { raw, code: extractMeterCodeFromQr(raw), engine: 'BarcodeDetector' };
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            // 2) ZXing-WASM (ZXing-C++ WebAssembly) — อ่าน QR Version 1 เอียง/ฝุ่น/แสงสะท้อนได้เร็วเทียบเท่า LINE (~15-35ms)
+            try {
+                if (await ensureZxingWasmLoaded()) {
+                    const fullPass = drawRegion(0, 0, origW, origH, 960);
+                    // 2a. โหมดเร็วสุดก่อน (มักอ่านติดใน ~15ms)
+                    let zRes = await window.ZXingWASM.readBarcodes(fullPass.imgData, {
+                        formats: ['QRCode'],
+                        tryHarder: false,
+                        tryRotate: false,
+                        tryInvert: false,
+                        maxNumberOfSymbols: 1
+                    });
+                    if (zRes && zRes.length > 0 && zRes[0].text) {
+                        const raw = String(zRes[0].text).trim();
+                        if (raw) return { raw, code: extractMeterCodeFromQr(raw), engine: 'ZXing-WASM' };
+                    }
+                    // 2b. โหมดละเอียด (รองรับภาพเอียง/กลับหัว/ครอปกลางหน้าปัด)
+                    const centerPass = drawRegion(origW * 0.12, origH * 0.15, origW * 0.76, origH * 0.75, 760);
+                    for (const pass of [fullPass, centerPass]) {
+                        zRes = await window.ZXingWASM.readBarcodes(pass.imgData, {
+                            formats: ['QRCode'],
+                            tryHarder: true,
+                            tryRotate: true,
+                            tryInvert: true,
+                            tryDownscale: true,
+                            maxNumberOfSymbols: 1
+                        });
+                        if (zRes && zRes.length > 0 && zRes[0].text) {
+                            const raw = String(zRes[0].text).trim();
+                            if (raw) return { raw, code: extractMeterCodeFromQr(raw), engine: 'ZXing-WASM+' };
+                        }
+                    }
                 }
+            } catch (zErr) {
+                console.warn('ZXing-WASM decode fallback:', zErr);
+            }
 
+            // 3) Fallback: jsQR มาตรฐาน + เร่งคอนทราสต์
+            if (typeof window.jsQR !== 'function') await ensureJsQrLoaded();
+            if (typeof window.jsQR !== 'function') return null;
+
+            const stdAttempts = [
+                { sx: 0, sy: 0, sw: origW, sh: origH, maxDim: 960, enhance: false },
+                { sx: origW * 0.12, sy: origH * 0.15, sw: origW * 0.76, sh: origH * 0.75, maxDim: 760, enhance: false },
+                { sx: origW * 0.12, sy: origH * 0.15, sw: origW * 0.76, sh: origH * 0.75, maxDim: 720, enhance: true }
+            ];
+            for (const a of stdAttempts) {
+                const { w, h } = drawRegion(a.sx, a.sy, a.sw, a.sh, a.maxDim);
+                if (a.enhance) enhanceCanvasForMeterReading(canvas, 1.35, 0.35);
                 const imgData = ctx.getImageData(0, 0, w, h);
-                const result = window.jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
-                if (result && result.data) {
-                    const raw = String(result.data).trim();
-                    if (raw) {
-                        return { raw, code: extractMeterCodeFromQr(raw), engine: a.enhance ? 'jsQR+contrast' : 'jsQR' };
+                const res = window.jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
+                if (res && res.data) {
+                    const raw = String(res.data).trim();
+                    if (raw) return { raw, code: extractMeterCodeFromQr(raw), engine: a.enhance ? 'jsQR+contrast' : 'jsQR' };
+                }
+            }
+
+            // 4) Ultimate Offline Fallback: Pure-JS Keystone Dewarp + Otsu (แก้ QR V1 ถ่ายเอียงเมื่อไม่มี WASM)
+            const { w: kw, h: kh, imgData: baseCrop } = drawRegion(origW * 0.12, origH * 0.18, origW * 0.76, origH * 0.74, 420);
+            const otsuThr = computeOtsuThresholdRgba(baseCrop.data);
+            const modes = ['top_wider', 'bottom_wider', 'left_wider', 'right_wider'];
+            const ks = [0.08, 0.13, 0.20];
+            for (const mode of modes) {
+                for (const k of ks) {
+                    for (const thr of [-1, otsuThr]) {
+                        const warped = warpKeystoneRgba(baseCrop.data, kw, kh, mode, k, thr);
+                        if (!warped) continue;
+                        const res = window.jsQR(warped, kw, kh, { inversionAttempts: 'attemptBoth' });
+                        if (res && res.data) {
+                            const raw = String(res.data).trim();
+                            if (raw) {
+                                return { raw, code: extractMeterCodeFromQr(raw), engine: `jsQR-Dewarp(${mode}:${k})` };
+                            }
+                        }
                     }
                 }
             }
             return null;
+        }
+
+        // ==================== LINE-SPEED LIVE QR + METER CAMERA CONTROLLER ====================
+        let liveQrStream = null;
+        let liveQrVideoTrack = null;
+        let liveQrRafId = 0;
+        let liveQrRunning = false;
+        let liveQrBusy = false;
+        let liveQrLastScanTs = 0;
+        let liveQrFrameCounter = 0;
+        let liveQrAutoCapture = true;
+        let liveQrAutoCaptureTimer = null;
+        let liveQrLockedResult = null;
+        let liveQrTorchOn = false;
+        let liveQrZoomLevel = 1.0;
+        let liveQrScanCanvas = null;
+        let liveQrScanCtx = null;
+        let liveQrAudioCtx = null;
+
+        function playLiveQrBeep() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!liveQrAudioCtx) liveQrAudioCtx = new AudioCtx();
+                if (liveQrAudioCtx.state === 'suspended') liveQrAudioCtx.resume().catch(() => {});
+                const now = liveQrAudioCtx.currentTime;
+                const osc = liveQrAudioCtx.createOscillator();
+                const gain = liveQrAudioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1680, now);
+                osc.frequency.setValueAtTime(2340, now + 0.045);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.18, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(liveQrAudioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            } catch (_) {}
+            try {
+                if (navigator.vibrate) navigator.vibrate(55);
+            } catch (_) {}
+        }
+
+        function setLiveQrFrameLockedUI(locked, qrObj = null) {
+            const frame = document.getElementById('live-qr-frame');
+            const corners = document.querySelectorAll('#live-qr-frame .live-qr-corner');
+            const sweep = document.getElementById('live-qr-sweep-line');
+            const hint = document.getElementById('live-qr-hint-text');
+            const banner = document.getElementById('live-qr-match-banner');
+
+            if (frame) {
+                frame.classList.toggle('border-emerald-400', locked);
+                frame.classList.toggle('border-white/30', !locked);
+                frame.classList.toggle('scale-[1.03]', locked);
+            }
+            corners.forEach(c => {
+                c.classList.toggle('border-emerald-400', locked);
+                c.classList.toggle('border-sky-400', !locked);
+            });
+            sweep?.classList.toggle('hidden', locked);
+
+            if (locked && qrObj && qrObj.code) {
+                const matched = findExactMeterByCode(qrObj.code);
+                const codeEl = document.getElementById('live-qr-match-code');
+                const statusEl = document.getElementById('live-qr-match-status');
+                const ownerEl = document.getElementById('live-qr-match-owner');
+                if (codeEl) codeEl.textContent = matched ? matched.code : qrObj.code;
+                if (statusEl) {
+                    statusEl.textContent = liveQrAutoCapture
+                        ? 'ล็อก QR แล้ว • กำลังถ่ายภาพอัตโนมัติ...'
+                        : 'ล็อก QR แล้ว • กดปุ่มถ่ายภาพด้านล่าง';
+                }
+                if (ownerEl) {
+                    ownerEl.textContent = matched
+                        ? `${matched.owner}${matched.zone ? ' • ' + matched.zone : ''} (เดิม: ${hasMeterPrevBaseline(matched) ? matched.prevReading : 'รอฐาน'})`
+                        : `ไม่พบรหัส ${qrObj.code} ในฐาน (เพิ่มรายใหม่ได้หลังถ่าย)`;
+                }
+                banner?.classList.remove('hidden');
+                if (hint) hint.textContent = liveQrAutoCapture ? 'ถือให้นิ่งสักครู่ กำลังจับภาพชัด...' : 'เล็งตัวเลข 4 หลักให้ชัดแล้วกดปุ่มถ่าย';
+            } else {
+                banner?.classList.add('hidden');
+                if (hint) hint.textContent = 'ส่องหน้าปัดให้เห็นทั้ง QR Code และตัวเลข 4 หลัก';
+            }
+        }
+
+        function updateLiveQrAutoCapBtnUI() {
+            const btn = document.getElementById('btn-live-qr-autocap');
+            if (!btn) return;
+            btn.textContent = liveQrAutoCapture ? 'ถ่ายอัตโนมัติ: เปิด' : 'ถ่ายอัตโนมัติ: ปิด';
+            btn.className = liveQrAutoCapture
+                ? 'px-2.5 py-1 rounded-full bg-emerald-500/90 hover:bg-emerald-500 text-white text-[11px] font-display font-bold border border-emerald-300/60 active:scale-95 transition'
+                : 'px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-slate-200 text-[11px] font-display font-semibold border border-white/25 active:scale-95 transition';
+        }
+
+        function stopLiveQrCamera() {
+            liveQrRunning = false;
+            liveQrBusy = false;
+            if (liveQrRafId) {
+                cancelAnimationFrame(liveQrRafId);
+                liveQrRafId = 0;
+            }
+            if (liveQrAutoCaptureTimer) {
+                clearTimeout(liveQrAutoCaptureTimer);
+                liveQrAutoCaptureTimer = null;
+            }
+            if (liveQrStream) {
+                try {
+                    liveQrStream.getTracks().forEach(t => t.stop());
+                } catch (_) {}
+                liveQrStream = null;
+            }
+            liveQrVideoTrack = null;
+            liveQrTorchOn = false;
+            const video = document.getElementById('live-qr-video');
+            if (video) {
+                try { video.pause(); } catch (_) {}
+                video.srcObject = null;
+            }
+            document.getElementById('modal-live-qr-camera')?.classList.add('hidden');
+        }
+
+        async function applyLiveQrZoom(nextZoom) {
+            liveQrZoomLevel = nextZoom;
+            const btn = document.getElementById('btn-live-qr-zoom');
+            if (btn) btn.textContent = `${liveQrZoomLevel.toFixed(1)}x`;
+
+            const video = document.getElementById('live-qr-video');
+            let hwApplied = false;
+            if (liveQrVideoTrack && typeof liveQrVideoTrack.getCapabilities === 'function') {
+                try {
+                    const caps = liveQrVideoTrack.getCapabilities();
+                    if (caps && caps.zoom) {
+                        const clamped = Math.min(caps.zoom.max, Math.max(caps.zoom.min, liveQrZoomLevel));
+                        await liveQrVideoTrack.applyConstraints({ advanced: [{ zoom: clamped }] });
+                        hwApplied = true;
+                    }
+                } catch (_) {}
+            }
+            if (video) {
+                video.style.transform = hwApplied ? '' : `scale(${liveQrZoomLevel})`;
+            }
+        }
+
+        async function toggleLiveQrTorch() {
+            if (!liveQrVideoTrack) return;
+            try {
+                liveQrTorchOn = !liveQrTorchOn;
+                await liveQrVideoTrack.applyConstraints({ advanced: [{ torch: liveQrTorchOn }] });
+                const btn = document.getElementById('btn-live-qr-torch');
+                if (btn) {
+                    btn.classList.toggle('bg-amber-400', liveQrTorchOn);
+                    btn.classList.toggle('bg-white/15', !liveQrTorchOn);
+                }
+            } catch (_) {
+                liveQrTorchOn = false;
+                showToast('กล้องรุ่นนี้ไม่รองรับการเปิดไฟฉายผ่านเบราว์เซอร์', 'warning');
+            }
+        }
+
+        async function scanSingleLiveVideoFrame(video) {
+            if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+
+            // 1) Native BarcodeDetector (อ่านจาก <video> ตรงๆ เร็ว ~5-15ms บน Android Chrome)
+            if (nativeBarcodeDetectorInstance) {
+                try {
+                    const barcodes = await nativeBarcodeDetectorInstance.detect(video);
+                    if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                        const raw = String(barcodes[0].rawValue).trim();
+                        if (raw) return { raw, code: extractMeterCodeFromQr(raw), engine: 'ML Kit' };
+                    }
+                } catch (_) {}
+            }
+
+            // เตรียมภาพย่อจาก <video> (560px max) สำหรับ WASM / jsQR
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            if (!liveQrScanCanvas) {
+                liveQrScanCanvas = document.createElement('canvas');
+                liveQrScanCtx = liveQrScanCanvas.getContext('2d', { willReadFrequently: true });
+            }
+            // สลับสแกนระหว่างภาพเต็ม (70%) และครอปกลางกรอบเล็ง (55%) เพื่อจับทั้ง QR ใกล้และไกล
+            const cropCenter = (liveQrFrameCounter % 2 === 1);
+            const sx = cropCenter ? vw * 0.18 : 0;
+            const sy = cropCenter ? vh * 0.18 : 0;
+            const sw = cropCenter ? vw * 0.64 : vw;
+            const sh = cropCenter ? vh * 0.64 : vh;
+            const maxDim = 560;
+            let dw = Math.round(sw);
+            let dh = Math.round(sh);
+            if (dw > maxDim || dh > maxDim) {
+                if (dw > dh) { dh = Math.round((dh * maxDim) / dw); dw = maxDim; }
+                else { dw = Math.round((dw * maxDim) / dh); dh = maxDim; }
+            }
+            liveQrScanCanvas.width = dw;
+            liveQrScanCanvas.height = dh;
+            liveQrScanCtx.drawImage(video, sx, sy, sw, sh, 0, 0, dw, dh);
+            const imgData = liveQrScanCtx.getImageData(0, 0, dw, dh);
+
+            // 2) ZXing-WASM (C++ WebAssembly) — เร็วและอ่าน QR เอียงได้ตรงๆ บน iOS Safari / Desktop
+            if (zxingWasmReady && window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === 'function') {
+                try {
+                    const hardTick = (liveQrFrameCounter % 3 === 2);
+                    const results = await window.ZXingWASM.readBarcodes(imgData, {
+                        formats: ['QRCode'],
+                        tryHarder: hardTick,
+                        tryRotate: hardTick,
+                        tryInvert: false,
+                        tryDownscale: hardTick,
+                        maxNumberOfSymbols: 1
+                    });
+                    if (results && results.length > 0 && results[0].text) {
+                        const raw = String(results[0].text).trim();
+                        if (raw) return { raw, code: extractMeterCodeFromQr(raw), engine: 'WASM C++' };
+                    }
+                } catch (_) {}
+            } else if (typeof window.jsQR === 'function') {
+                const res = window.jsQR(imgData.data, dw, dh, { inversionAttempts: 'dontInvert' });
+                if (res && res.data) {
+                    const raw = String(res.data).trim();
+                    if (raw) return { raw, code: extractMeterCodeFromQr(raw), engine: 'jsQR' };
+                }
+            }
+            return null;
+        }
+
+        function scheduleLiveQrScanLoop() {
+            if (!liveQrRunning) return;
+            liveQrRafId = requestAnimationFrame(async (ts) => {
+                if (!liveQrRunning) return;
+                if (!liveQrBusy && !liveQrLockedResult && (ts - liveQrLastScanTs >= 70)) {
+                    liveQrBusy = true;
+                    liveQrLastScanTs = ts;
+                    liveQrFrameCounter++;
+                    try {
+                        const video = document.getElementById('live-qr-video');
+                        const found = await scanSingleLiveVideoFrame(video);
+                        if (found && found.code && liveQrRunning && !liveQrLockedResult) {
+                            liveQrLockedResult = found;
+                            playLiveQrBeep();
+                            setLiveQrFrameLockedUI(true, found);
+                            if (liveQrAutoCapture) {
+                                liveQrAutoCaptureTimer = setTimeout(() => {
+                                    if (liveQrRunning) captureFrameFromLiveQrCamera();
+                                }, 350);
+                            }
+                        }
+                    } catch (_) {
+                    } finally {
+                        liveQrBusy = false;
+                    }
+                }
+                if (liveQrRunning) scheduleLiveQrScanLoop();
+            });
+        }
+
+        async function captureFrameFromLiveQrCamera() {
+            const video = document.getElementById('live-qr-video');
+            if (!video || !video.videoWidth || !video.videoHeight) {
+                showToast('กล้องยังไม่พร้อม กรุณารอสักครู่', 'warning');
+                return;
+            }
+            const lockedQr = liveQrLockedResult;
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+
+            // หากใช้ CSS zoom (กล้องไม่รองรับ hardware zoom) ให้ครอปภาพตรงกลางตามระยะซูม
+            let sx = 0, sy = 0, sw = vw, sh = vh;
+            const isCssZoom = Boolean(video.style.transform && liveQrZoomLevel > 1.01);
+            if (isCssZoom) {
+                sw = vw / liveQrZoomLevel;
+                sh = vh / liveQrZoomLevel;
+                sx = (vw - sw) / 2;
+                sy = (vh - sh) / 2;
+            }
+
+            const capCanvas = document.createElement('canvas');
+            const maxDim = 1600;
+            let cw = Math.round(sw);
+            let ch = Math.round(sh);
+            if (cw > maxDim || ch > maxDim) {
+                if (cw > ch) { ch = Math.round((ch * maxDim) / cw); cw = maxDim; }
+                else { cw = Math.round((cw * maxDim) / ch); ch = maxDim; }
+            }
+            capCanvas.width = cw;
+            capCanvas.height = ch;
+            const capCtx = capCanvas.getContext('2d');
+            capCtx.imageSmoothingEnabled = true;
+            capCtx.imageSmoothingQuality = 'high';
+            capCtx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
+
+            const dataUrl = capCanvas.toDataURL('image/jpeg', 0.92);
+            stopLiveQrCamera();
+
+            activeBatchItemId = null;
+            if (selectedMeter && isMeterRecorded(selectedMeter)) {
+                isEditingSavedMeter = true;
+                updateConfirmButtonsUI();
+            }
+            currentPhotoSource = 'camera';
+
+            try {
+                releaseOriginalPhotoMemory();
+                const capturedImg = await loadImageFromUrl(dataUrl);
+                currentPhotoDataUrl = dataUrl;
+                currentPhotoBase64 = dataUrl.split(',')[1] || '';
+                currentPhotoAiBase64 = currentPhotoBase64;
+                currentOriginalPhotoImg = capturedImg;
+                currentOriginalPhotoObjectUrl = '';
+
+                const imgEl = document.getElementById('photo-preview-img');
+                if (imgEl) imgEl.src = currentPhotoDataUrl;
+                document.getElementById('photo-preview-wrapper')?.classList.remove('hidden');
+                resetPreviewTransform();
+
+                // ใช้ผล QR ที่ล็อกได้จากกล้องสดทันที หรือสแกนจากภาพนิ่งหากกดชัตเตอร์ก่อนล็อก
+                const qrRes = lockedQr || await decodeQrFromImage(capturedImg);
+                if (qrRes && qrRes.code) {
+                    lastDetectedQrRaw = qrRes.raw;
+                    lastDetectedQrCode = qrRes.code;
+                    updateQrDetectedBadgeUI(qrRes.code, qrRes.raw);
+                    const aiCodeEdit = document.getElementById('input-ai-code-edit');
+                    if (aiCodeEdit) aiCodeEdit.value = qrRes.code;
+                    handleAiCodeManualInput(qrRes.code, { showSuggestions: true });
+                } else {
+                    lastDetectedQrRaw = '';
+                    lastDetectedQrCode = '';
+                    updateQrDetectedBadgeUI('');
+                }
+
+                if (geminiApiKey) {
+                    analyzePhotoWithGemini();
+                } else if (qrRes && qrRes.code) {
+                    showToast(`สแกน QR สำเร็จ (${qrRes.engine}): รหัส ${qrRes.code} • ใส่ Gemini API Key เพื่ออ่านเลข 4 หลักอัตโนมัติ`, 'success');
+                } else {
+                    showToast('จับภาพจากกล้องสดแล้ว • กรอกเลขหรือใส่ Gemini API Key เพื่ออ่านอัตโนมัติ', 'info');
+                }
+            } catch (err) {
+                showToast('จับภาพจากกล้องสดไม่สำเร็จ: ' + err.message, 'error');
+            }
+        }
+
+        function useLiveQrCodeOnlyWithoutPhoto() {
+            if (!liveQrLockedResult || !liveQrLockedResult.code) return;
+            const qr = liveQrLockedResult;
+            stopLiveQrCamera();
+            lastDetectedQrRaw = qr.raw;
+            lastDetectedQrCode = qr.code;
+            updateQrDetectedBadgeUI(qr.code, qr.raw);
+            const aiCodeEdit = document.getElementById('input-ai-code-edit');
+            if (aiCodeEdit) aiCodeEdit.value = qr.code;
+            const matched = handleAiCodeManualInput(qr.code, { showSuggestions: true });
+            showToast(
+                matched
+                    ? `สแกน QR สำเร็จ: เลือกมิเตอร์รหัส ${qr.code} แล้ว`
+                    : `สแกน QR ได้รหัส ${qr.code} (ไม่พบในฐานข้อมูล — กดเพิ่มมิเตอร์ใหม่ได้)`,
+                matched ? 'success' : 'warning'
+            );
+        }
+
+        async function openLiveQrCameraModal() {
+            // อุ่นเครื่อง GPS + ตัวถอดรหัส QR ไปพร้อมกัน
+            startPhotoGpsCapture(10000);
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('เบราว์เซอร์นี้ไม่รองรับกล้องสด กำลังเปิดกล้องเครื่องแทน...', 'info');
+                document.getElementById('input-camera-capture')?.click();
+                return;
+            }
+
+            liveQrLockedResult = null;
+            liveQrFrameCounter = 0;
+            liveQrZoomLevel = 1.0;
+            liveQrTorchOn = false;
+            setLiveQrFrameLockedUI(false);
+            updateLiveQrAutoCapBtnUI();
+
+            const modal = document.getElementById('modal-live-qr-camera');
+            const video = document.getElementById('live-qr-video');
+            const enginePill = document.getElementById('live-qr-engine-pill');
+            const torchBtn = document.getElementById('btn-live-qr-torch');
+            const zoomBtn = document.getElementById('btn-live-qr-zoom');
+            if (zoomBtn) zoomBtn.textContent = '1.0x';
+            if (torchBtn) {
+                torchBtn.classList.add('hidden');
+                torchBtn.classList.remove('bg-amber-400');
+                torchBtn.classList.add('bg-white/15');
+            }
+
+            modal?.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+
+            // เตรียมเอนจินอ่าน QR (ML Kit หรือ ZXing-WASM)
+            const [nativeDet] = await Promise.all([
+                getNativeBarcodeDetector(),
+                ensureZxingWasmLoaded(6000)
+            ]);
+            if (enginePill) {
+                if (nativeDet) enginePill.textContent = '⚡ ML Kit (Native)';
+                else if (zxingWasmReady) enginePill.textContent = '⚡ WASM C++ (LINE-Speed)';
+                else enginePill.textContent = '📷 jsQR';
+            }
+
+            try {
+                const constraints = {
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 },
+                        focusMode: { ideal: 'continuous' }
+                    }
+                };
+                try {
+                    liveQrStream = await navigator.mediaDevices.getUserMedia(constraints);
+                } catch (_) {
+                    liveQrStream = await navigator.mediaDevices.getUserMedia({
+                        audio: false,
+                        video: { facingMode: 'environment' }
+                    });
+                }
+
+                if (!video) { stopLiveQrCamera(); return; }
+                video.srcObject = liveQrStream;
+                video.style.transform = '';
+                await video.play();
+
+                liveQrVideoTrack = liveQrStream.getVideoTracks()[0] || null;
+                if (liveQrVideoTrack && typeof liveQrVideoTrack.getCapabilities === 'function') {
+                    try {
+                        const caps = liveQrVideoTrack.getCapabilities();
+                        if (caps && caps.torch && torchBtn) {
+                            torchBtn.classList.remove('hidden');
+                        }
+                        if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+                            liveQrVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+                        }
+                    } catch (_) {}
+                }
+
+                liveQrRunning = true;
+                scheduleLiveQrScanLoop();
+            } catch (err) {
+                stopLiveQrCamera();
+                showToast('เปิดกล้องสดไม่สำเร็จ (' + (err.name || 'ไม่มีสิทธิ์กล้อง') + ') — สลับใช้กล้องเครื่องแทน', 'warning');
+                document.getElementById('input-camera-capture')?.click();
+            }
         }
 
 
@@ -10816,6 +11614,31 @@ function normalizeFineAngleCw(deg) {
                 window.openGpsPickerForCode(selectedMeter.code, { autoLocateIfEmpty: true });
             });
 
+            // LINE-Speed Live QR + Meter Camera Events
+            document.getElementById('btn-open-live-qr-camera')?.addEventListener('click', openLiveQrCameraModal);
+            document.getElementById('btn-close-live-qr-camera')?.addEventListener('click', stopLiveQrCamera);
+            document.getElementById('btn-live-qr-shutter')?.addEventListener('click', captureFrameFromLiveQrCamera);
+            document.getElementById('btn-live-qr-use-code-only')?.addEventListener('click', useLiveQrCodeOnlyWithoutPhoto);
+            document.getElementById('btn-live-qr-torch')?.addEventListener('click', toggleLiveQrTorch);
+            document.getElementById('btn-live-qr-autocap')?.addEventListener('click', () => {
+                liveQrAutoCapture = !liveQrAutoCapture;
+                updateLiveQrAutoCapBtnUI();
+                if (liveQrAutoCapture && liveQrLockedResult && liveQrRunning) {
+                    captureFrameFromLiveQrCamera();
+                }
+            });
+            document.getElementById('btn-live-qr-zoom')?.addEventListener('click', () => {
+                const steps = [1.0, 1.5, 2.0];
+                const idx = steps.findIndex(z => Math.abs(z - liveQrZoomLevel) < 0.05);
+                const next = steps[(idx + 1) % steps.length];
+                applyLiveQrZoom(next);
+            });
+            document.getElementById('btn-live-qr-native-fallback')?.addEventListener('click', () => {
+                stopLiveQrCamera();
+                startPhotoGpsCapture(10000);
+                document.getElementById('input-camera-capture')?.click();
+            });
+
             // Camera, Gallery & Simulate Photo
             document.getElementById('btn-open-camera')?.addEventListener('click', () => {
                 // อุ่นเครื่องจับพิกัดตั้งแต่ตอนกดเปิดกล้องหน้าตู้มิเตอร์
@@ -11758,6 +12581,8 @@ function normalizeFineAngleCw(deg) {
                 }
                 refreshAllViews();
                 if (window.lucide) lucide.createIcons();
+                // อุ่นเครื่องตัวอ่าน QR (ML Kit + ZXing-WASM C++) ในพื้นหลังให้พร้อมสแกนทันทีระดับเสี้ยววินาที
+                prewarmQrEngines();
                 if (isStaffAuthenticated && activeStaffPin) {
                     if (Array.isArray(colabQueue) && colabQueue.length > 0) {
                         scheduleBackgroundUploadFlush(false);
