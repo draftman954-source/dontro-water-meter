@@ -332,7 +332,7 @@
                     </div>
                     <div class="min-w-0">
                         <h1 class="font-display font-bold text-base sm:text-lg leading-tight truncate">Smart Water Meter</h1>
-                        <p class="text-[11px] text-sky-100 truncate">กิจการประปา เทศบาลตำบลดอนตรอ • <span id="header-billing-badge" class="font-semibold text-white">12/2569</span></p>
+                        <p class="text-[11px] text-sky-100 truncate">กิจการประปา ทต.ดอนตรอ • <span id="header-billing-badge" class="font-semibold text-white">12/2569</span><span id="header-reader-sep" class="hidden"> • </span><span id="header-reader-name" class="hidden font-semibold text-emerald-100"></span></p>
                     </div>
                 </div>
 
@@ -437,6 +437,15 @@
                             <option value="2571">2571</option>
                         </select>
                     </div>
+                </div>
+
+                <!-- Auto Billing Period Status & Wrong-Month Guard -->
+                <div id="billing-auto-status-bar" class="rounded-xl px-3 py-1.5 bg-emerald-50/80 border border-emerald-200/80 flex items-center justify-between gap-2 text-[11px]">
+                    <span id="billing-auto-status-text" class="text-emerald-800 font-medium leading-snug truncate">🗓️ ปรับรอบบิลอัตโนมัติตามเดือนปัจจุบัน</span>
+                    <button type="button" id="btn-reset-billing-to-now"
+                        class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-display font-bold text-[10px] shrink-0 active:scale-95 transition">
+                        กลับเดือนปัจจุบัน
+                    </button>
                 </div>
 
                 <!-- Search Input + Nearby GPS -->
@@ -1144,19 +1153,36 @@
                     </button>
                 </div>
 
-                <!-- Reader Name Bar (Recorded into Column H: ผู้จดมิเตอร์) -->
-                <div class="rounded-2xl p-3 bg-sky-50/75 border border-sky-200/80 space-y-1.5">
-                    <label for="input-staff-reader-name" class="block text-[11px] font-semibold text-sky-900 flex items-center gap-1.5">
-                        <i data-lucide="user-check" class="w-3.5 h-3.5 text-sky-600"></i>
-                        <span>ชื่อผู้จดมิเตอร์ (บันทึกลงคอลัมน์ "ผู้จดมิเตอร์" อัตโนมัติ)</span>
-                    </label>
-                    <div class="flex gap-2">
-                        <input type="text" id="input-staff-reader-name" placeholder="เช่น ช่างพล, นายสมชาย..."
-                            class="flex-1 px-3 py-2 rounded-xl bg-white border border-sky-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
-                        <button type="button" id="btn-save-reader-name"
-                            class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs shrink-0 active:scale-95 transition">
-                            บันทึกชื่อ
-                        </button>
+                <!-- Verified Staff Identity Card (Auto-Bound to Personal PIN) -->
+                <div class="rounded-2xl p-3 bg-sky-50/85 border border-sky-200/90 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div class="w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                                <i data-lucide="user-check" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-semibold text-sky-800">ผู้จดมิเตอร์ที่เข้าสู่ระบบ (ผูกกับรหัส PIN อัตโนมัติ)</p>
+                                <p class="font-display font-bold text-slate-800 text-sm truncate flex items-center gap-1.5">
+                                    <span id="display-logged-in-reader-name">-</span>
+                                    <span id="display-logged-in-reader-zone" class="hidden px-2 py-0.5 rounded-full bg-white text-sky-800 border border-sky-200 text-[10px] font-semibold"></span>
+                                </p>
+                            </div>
+                        </div>
+                        <span id="display-logged-in-role-pill" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-display font-bold shrink-0">คนจดมิเตอร์</span>
+                    </div>
+                    <p id="display-reader-identity-note" class="text-[10px] text-slate-500 leading-relaxed">ระบบจะบันทึกชื่อนี้ลงคอลัมน์ "ผู้จดมิเตอร์" ใน Google Sheets อัตโนมัติทุกครั้งที่กดยืนยัน</p>
+
+                    <!-- Fallback Name Input (Shown ONLY when logged in with Legacy Shared READER_PIN) -->
+                    <div id="legacy-reader-name-edit-wrap" class="hidden pt-1.5 border-t border-sky-200/70 space-y-1.5">
+                        <label for="input-staff-reader-name" class="block text-[10px] font-semibold text-amber-800">กำลังใช้รหัสกลางแบบเดิม — ระบุชื่อผู้จด (หรือให้แอดมินออกรหัส PIN ประจำตัว)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="input-staff-reader-name" placeholder="เช่น นายสมชาย..."
+                                class="flex-1 px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            <button type="button" id="btn-save-reader-name"
+                                class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs shrink-0 active:scale-95 transition">
+                                บันทึกชื่อ
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1271,9 +1297,22 @@
                         <input type="checkbox" id="toggle-allow-reader-gps" class="w-4 h-4 accent-sky-600 rounded shrink-0">
                     </label>
 
+                    <!-- Admin Display Name (Recorded into Column H when Admin records meters) -->
+                    <div class="space-y-1.5">
+                        <label for="input-admin-display-name" class="block text-[11px] font-semibold text-slate-600">ชื่อแสดงผลของแอดมิน (บันทึกลงช่อง "ผู้จดมิเตอร์" เมื่อแอดมินจดเอง)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="input-admin-display-name" placeholder="เช่น ช่างพล (แอดมิน)"
+                                class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            <button type="button" id="btn-save-admin-profile"
+                                class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs active:scale-95 transition">
+                                บันทึกชื่อ
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Change Admin PIN (Stored securely in Apps Script Properties) -->
                     <div class="space-y-1.5">
-                        <label for="input-admin-pin-setting" class="block text-[11px] font-semibold text-slate-600">เปลี่ยนรหัส PIN แอดมิน (เก็บที่ Google Apps Script Properties • มีผลทุกเครื่อง)</label>
+                        <label for="input-admin-pin-setting" class="block text-[11px] font-semibold text-slate-600">เปลี่ยนรหัส PIN แอดมิน (แนะนำ 6 หลัก • เก็บที่ Apps Script Properties)</label>
                         <div class="flex gap-2">
                             <input type="password" id="input-admin-pin-setting" inputmode="numeric" maxlength="6" placeholder="รหัส PIN แอดมินใหม่ (4-6 หลัก)"
                                 class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 font-display font-bold text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-500">
@@ -1282,7 +1321,7 @@
                                 บันทึก PIN
                             </button>
                         </div>
-                        <p class="text-[10px] text-slate-500">รหัส PIN ไม่ถูกเก็บในหน้าเว็บหรือโค้ด HTML แต่ตรวจผ่านเซิร์ฟเวอร์ Google Apps Script โดยตรง</p>
+                        <p class="text-[10px] text-slate-500">รหัส PIN ตรวจผ่านเซิร์ฟเวอร์พร้อมระบบล็อก 10 นาทีเมื่อกรอกผิดเกิน 5 ครั้ง (ไม่ฝังโค้ดหลังบ้านในหน้าเว็บ)</p>
                     </div>
                 </div>
 
@@ -1373,10 +1412,7 @@
                                 <p class="text-xs text-slate-500 mt-0.5">ส่งหน่วยน้ำ รูปภาพ และพิกัด GPS กลับลง Google Sheets อัตโนมัติ</p>
                             </div>
                         </div>
-                        <button type="button" id="btn-show-apps-script-guide"
-                            class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-display font-semibold flex items-center gap-1 shrink-0 active:scale-95 transition">
-                            <i data-lucide="code-2" class="w-3.5 h-3.5 text-emerald-300"></i> ดูโค้ด Code.gs
-                        </button>
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-display font-bold shrink-0">🔒 แยก Code.gs</span>
                     </div>
 
                     <div class="space-y-2">
@@ -1428,22 +1464,70 @@
                         </button>
                     </div>
 
-                    <div class="space-y-2">
+                    <!-- Individual Reader PIN Manager (Stored securely in Apps Script Properties: READERS_JSON) -->
+                    <div id="admin-readers-manager" class="space-y-3">
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="font-display font-bold text-slate-800 text-sm flex items-center gap-2">
-                                <i data-lucide="lock" class="w-4 h-4 text-sky-600"></i> เปลี่ยนรหัสผ่านคนจดมิเตอร์ (READER_PIN)
+                                <i data-lucide="users" class="w-4 h-4 text-sky-600"></i> จัดการรหัส PIN คนจดมิเตอร์รายบุคคล
                             </h3>
-                            <span id="pin-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0">บังคับล็อกทุกเครื่อง</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span id="pin-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">0 คน</span>
+                                <button type="button" id="btn-refresh-readers-list" title="โหลดรายชื่อล่าสุดจาก Apps Script"
+                                    class="p-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 active:scale-95 transition">
+                                    <i data-lucide="refresh-cw" id="icon-refresh-readers-list" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
                         </div>
-                        <p class="text-[11px] text-slate-500 leading-relaxed">เก็บบน Google Apps Script Properties • เมื่อเปลี่ยนรหัสใหม่ เครื่องเดิมที่ใช้รหัสเก่าจะถูกดีดออกจากระบบและล้างแคชอัตโนมัติ</p>
-                        <div class="flex gap-2">
-                            <input type="password" id="input-staff-pin" inputmode="numeric" maxlength="6" placeholder="รหัสคนจดมิเตอร์ใหม่ (4-6 หลัก)"
-                                class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 font-display font-bold text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-sky-500">
-                            <button type="button" id="btn-save-staff-pin"
-                                class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-semibold text-xs active:scale-95 transition">
-                                บันทึก PIN
+                        <p class="text-[11px] text-slate-500 leading-relaxed">กำหนด PIN เฉพาะบุคคล (แนะนำ 6 หลัก) — เมื่อคนจดกรอก PIN ระบบจะดึงชื่อลงช่อง <b>"ผู้จดมิเตอร์"</b> ให้อัตโนมัติ และแอดมินสามารถระงับสิทธิ์เป็นรายคนได้ทันที</p>
+
+                        <!-- Legacy Shared READER_PIN Warning Banner (visible only if READER_PIN still exists on server) -->
+                        <div id="legacy-reader-pin-banner" class="hidden rounded-2xl p-2.5 bg-amber-50 border border-amber-300 flex items-center justify-between gap-2 text-[11px]">
+                            <p class="text-amber-900 leading-snug"><b>พบรหัสกลางเดิม (READER_PIN)</b> เปิดใช้อยู่ — หลังเพิ่ม PIN รายบุคคลครบแล้ว แนะนำให้กดปิดใช้เพื่อความปลอดภัย</p>
+                            <button type="button" id="btn-clear-legacy-reader-pin"
+                                class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-display font-bold text-[10px] shrink-0 active:scale-95 transition">
+                                ปิดรหัสเดิม
                             </button>
                         </div>
+
+                        <!-- Add / Edit Reader Form -->
+                        <div class="rounded-2xl p-3 bg-sky-50/75 border border-sky-200/80 space-y-2">
+                            <p id="reader-form-title" class="text-[11px] font-display font-bold text-sky-900 flex items-center gap-1">
+                                <i data-lucide="user-plus" class="w-3.5 h-3.5 text-sky-600"></i>
+                                <span>เพิ่มคนจดมิเตอร์ใหม่</span>
+                            </p>
+                            <input type="hidden" id="reader-form-id" value="">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input type="text" id="input-new-reader-name" placeholder="ชื่อผู้จดมิเตอร์ * (เช่น นายสมชาย)"
+                                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <input type="text" id="input-new-reader-zone" placeholder="สาย/โซนรับผิดชอบ (ไม่บังคับ)"
+                                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="text" id="input-new-reader-pin" inputmode="numeric" maxlength="6" placeholder="รหัส PIN 6 หลัก (4-6 หลัก)"
+                                    class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-sm tracking-widest text-sky-900 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <button type="button" id="btn-random-reader-pin" title="สุ่มรหัส 6 หลักอัตโนมัติ"
+                                    class="px-3 py-2 rounded-xl bg-white hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-xs shrink-0 active:scale-95 transition">
+                                    🎲 สุ่ม 6 หลัก
+                                </button>
+                            </div>
+                            <div class="flex gap-2 pt-0.5">
+                                <button type="button" id="btn-save-reader-item"
+                                    class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition">
+                                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                                    <span id="btn-save-reader-label">เพิ่มคนจดมิเตอร์</span>
+                                </button>
+                                <button type="button" id="btn-cancel-reader-edit"
+                                    class="hidden px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-display font-semibold text-xs active:scale-95 transition">
+                                    ยกเลิก
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Readers List Container -->
+                        <div id="admin-readers-list" class="space-y-2">
+                            <p class="text-xs text-slate-400 text-center py-2">กำลังโหลดรายชื่อคนจดมิเตอร์...</p>
+                        </div>
+
                         <button type="button" id="btn-test-lock-pin" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-semibold text-xs transition active:scale-95">
                             ล็อกหน้าจอเพื่อทดสอบการเข้าสู่ระบบ
                         </button>
@@ -1556,14 +1640,7 @@
                             <i data-lucide="shield-check" class="w-5 h-5 text-sky-600"></i>
                             <span>ยืนยันตัวตนเจ้าหน้าที่</span>
                         </h2>
-                        <p class="text-[11px] text-slate-500">กรอกชื่อผู้จด (ถ้ามี) และรหัส PIN เจ้าหน้าที่ (4–6 หลัก)</p>
-                    </div>
-
-                    <!-- Optional Staff Reader Name Input -->
-                    <div class="relative">
-                        <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                        <input type="text" id="input-login-reader-name" placeholder="ชื่อผู้จดมิเตอร์ (เช่น ช่างพล)" autocomplete="name"
-                            class="w-full pl-9 pr-3 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 focus:bg-white focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 transition">
+                        <p class="text-[11px] text-slate-500">กรอกรหัส PIN ประจำตัว (4–6 หลัก) — ระบบดึงชื่อผู้จดให้อัตโนมัติ</p>
                     </div>
 
                     <!-- Visual PIN Dots Indicator (6 slots) -->
@@ -1908,25 +1985,6 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: APPS SCRIPT CODE.GS ==================== -->
-    <div id="modal-apps-script" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
-        <div class="bg-white w-full max-w-2xl rounded-3xl p-5 shadow-2xl max-h-[90vh] flex flex-col gap-3">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h3 class="font-display font-bold text-slate-800 text-base">โค้ดหลังบ้าน Google Apps Script (Code.gs)</h3>
-                    <p class="text-xs text-slate-500">วางใน ส่วนขยาย → Apps Script → Deploy เป็นเว็บแอป (สิทธิ์: ทุกคน)</p>
-                </div>
-                <button type="button" id="btn-close-apps-script" class="p-1.5 rounded-xl bg-slate-100 text-slate-500">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <pre id="apps-script-code-box" class="flex-1 overflow-y-auto bg-slate-900 text-emerald-300 text-[11px] p-3.5 rounded-2xl font-mono leading-relaxed select-all"></pre>
-            <button type="button" id="btn-copy-script-code" class="w-full py-3 rounded-2xl premium-gradient text-white font-display font-semibold text-sm flex items-center justify-center gap-2">
-                <i data-lucide="copy" class="w-4 h-4"></i> คัดลอกโค้ด Code.gs ทั้งหมด
-            </button>
-        </div>
-    </div>
-
     <!-- ==================== MODAL: ROLLOVER CONFIRM ==================== -->
     <div id="modal-rollover-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
@@ -2175,10 +2233,10 @@
 
     <script>
         // ==================== CONSTANTS & DEFAULTS ====================
-        const DEFAULT_SPREADSHEET_ID = '1wxOg7vlfqgehP_UH_-u-Lgv9BU_ihcLewxYvwMUxmu4';
+        const DEFAULT_SPREADSHEET_ID = '';
         const DEFAULT_SHEET_TAB = 'ฐานข้อมูลมิเตอร์';
-        const DEFAULT_SHEET_GID = '1861249414';
-        const LEGACY_SPREADSHEET_ID = '1iT2x3c69jV1h0kT9902iN7B4Y1G0lW_m2oE0z5M7n4s';
+        const DEFAULT_SHEET_GID = '';
+        const LEGACY_SPREADSHEET_ID = '';
         const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw2CrV2zBSUCaV1D17z3jBrnzlMMPR650ORMJhU6QTQbT46GHVhbhFqkWTiOtSHao_n/exec';
         const DONTRO_CENTER = [8.2156, 100.0456];
         const DONTRO_BOUNDS = { north: 8.2450, south: 8.1850, west: 100.0100, east: 100.0800 };
@@ -2241,2326 +2299,6 @@
 
         const SAMPLE_METERS = [];
 
-        const APPS_SCRIPT_CODE_TEMPLATE = `/**
- * Smart Water Meter — กิจการประปา เทศบาลตำบลดอนตรอ
- * Google Apps Script Backend API (v2 — รองรับโครงสร้างชีต "AI ตรวจวัดค่าน้ำประปา" 6 แท็บ)
- *
- * โครงสร้างชีตที่รองรับ:
- * 1) ฐานข้อมูลมิเตอร์     (A:รหัสมิเตอร์, B:ชื่อผู้ใช้น้ำ, C:โซน, D:ประเภทผู้ใช้น้ำ, E:สถานะทะเบียน)
- * 2) จดมิเตอร์_MM-YYYY    (A:รหัสมิเตอร์, B:โซน/หมู่บ้าน, C:ชื่อผู้ใช้น้ำ, D:รอบเดือน, E:หน่วยปัจจุบัน,
- *                          F:ค่าน้ำ (บาท), G:สถานะหน้างาน, H:ผู้จดมิเตอร์, I:เวลาบันทึก,
- *                          J:ลิงก์รูปภาพ Drive, K:หมายเหตุ AI / หน้างาน) — ไม่มีคอลัมน์ GPS
- * 3) สรุปตรวจสอบ          (A-H: ใบบันทึกมิเตอร์ใช้น้ำ 5 หลัก 00000 + เลขเดือนก่อน/เดือนนี้/หน่วย/ค่าน้ำ/สถานะ,
- *                          I-L: AI ตรวจสอบข้อมูล Gemini / Claude / ผลการตรวจสอบ / ลิงก์รูปภาพ)
- * 4) ฐานข้อมูล_Google_Map (A-I: เก็บพิกัด GPS เพียงแห่งเดียว)
- * 5) ตั้งค่าระบบ           (ค่าน้ำ, ค่าบำรุง, รอบบิลปัจจุบัน, เกณฑ์หน่วยสูง, ขอบเขตพิกัด)
- * 6) ตัวอย่างสอน_AI        (คลังภาพตัวอย่างสำหรับ AI)
- */
-
-const FALLBACK_SPREADSHEET_ID = '${DEFAULT_SPREADSHEET_ID}';
-const SHEET_MAIN = '${DEFAULT_SHEET_TAB}';
-const SHEET_SUMMARY = 'สรุปตรวจสอบ';
-const SHEET_SETTINGS = 'ตั้งค่าระบบ';
-const SHEET_GPS_DB = 'ฐานข้อมูล_Google_Map';
-const DRIVE_FOLDER_READ = '02_อ่านค่าแล้ว';
-
-function getTargetSpreadsheet_() {
-  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(FALLBACK_SPREADSHEET_ID);
-}
-
-function normalizeMeterCode_(code) {
-  const s = String(code || '').trim();
-  const digits = s.replace(/\\D/g, '');
-  return (digits || s).replace(/^0+/, '') || '0';
-}
-
-/**
- * แปลงรหัสมิเตอร์สำหรับเขียนลงชีตหน้างาน/ทะเบียนหลักเป็นตัวเลขล้วนไม่มี 0 นำหน้า (เช่น 382, 1200)
- */
-function toSheetMeterCode_(code) {
-  const s = String(code || '').trim();
-  if (!s) return '';
-  if (/^\\d+$/.test(s)) {
-    return Number(s.replace(/^0+/, '') || '0');
-  }
-  return s;
-}
-
-/**
- * เติมเลข 0 นำหน้าให้ครบ 5 หลักสำหรับชื่อไฟล์รูปใน Drive (เพื่อให้เรียงลำดับไฟล์ตามรหัสได้สวยงาม)
- */
-function padMeterCode5_(code) {
-  const norm = normalizeMeterCode_(code);
-  if (/^\\d+$/.test(norm)) {
-    return norm.length >= 5 ? norm : ('00000' + norm).slice(-5);
-  }
-  return sanitizeFilePart_(code || 'unknown') || 'unknown';
-}
-
-function getPrevBillingLabel_(billingLabel) {
-  const s = String(billingLabel || '').trim();
-  const m = s.match(/^(\\d{1,2})[\\/\\-](\\d{4})$/);
-  if (!m) return '';
-  let month = Number(m[1]) - 1;
-  let year = Number(m[2]);
-  if (month < 1) {
-    month = 12;
-    year -= 1;
-  }
-  return (month < 10 ? '0' : '') + month + '/' + year;
-}
-
-function detectColIdx_(headers, keywords, fallbackIdx) {
-  for (let i = 0; i < headers.length; i++) {
-    const h = String(headers[i] || '').trim().toLowerCase();
-    if (!h) continue;
-    for (let k = 0; k < keywords.length; k++) {
-      if (h.indexOf(keywords[k]) !== -1) return i;
-    }
-  }
-  return fallbackIdx;
-}
-
-function findHeaderRowIndex_(displayRows) {
-  const maxScan = Math.min(displayRows.length, 10);
-  let bestIdx = 0;
-  let bestScore = -1;
-  const clues = ['รหัส', 'มิเตอร์', 'มาตร', 'ชื่อ', 'ผู้ใช้น้ำ', 'โซน', 'หมู่', 'หน่วย', 'รอบเดือน', 'code', 'owner', 'name'];
-  for (let r = 0; r < maxScan; r++) {
-    const row = displayRows[r] || [];
-    let score = 0;
-    for (let c = 0; c < row.length; c++) {
-      const cell = String(row[c] || '').trim().toLowerCase();
-      if (!cell) continue;
-      for (let k = 0; k < clues.length; k++) {
-        if (cell.indexOf(clues[k]) !== -1) { score++; break; }
-      }
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestIdx = r;
-    }
-  }
-  return bestScore >= 2 ? bestIdx : 0;
-}
-
-function parseGpsFromCells_(latRaw, lngRaw, urlRaw) {
-  const latStr = String(latRaw || '').replace(/,/g, ' ').trim();
-  const lngStr = String(lngRaw || '').replace(/,/g, ' ').trim();
-  const urlStr = String(urlRaw || '').trim();
-  let lat = null;
-  let lng = null;
-
-  const numA = latStr !== '' && !isNaN(Number(latStr)) ? Number(latStr) : null;
-  const numB = lngStr !== '' && !isNaN(Number(lngStr)) ? Number(lngStr) : null;
-  if (numA !== null && numB !== null) {
-    lat = numA;
-    lng = numB;
-  } else {
-    const combined = [String(latRaw || ''), String(lngRaw || ''), urlStr].join(' ');
-    const patterns = [
-      /[?&](?:q|ll|query|destination)=\\s*(-?\\d+\\.\\d+)\\s*,\\s*(-?\\d+\\.\\d+)/i,
-      /@(-?\\d+\\.\\d+)\\s*,\\s*(-?\\d+\\.\\d+)/,
-      /!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/,
-      /(-?\\d+\\.\\d+)\\s*[,\\s]\\s*(-?\\d+\\.\\d+)/
-    ];
-    for (let i = 0; i < patterns.length; i++) {
-      const m = combined.match(patterns[i]);
-      if (m) {
-        lat = Number(m[1]);
-        lng = Number(m[2]);
-        break;
-      }
-    }
-  }
-
-  if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) return { lat: null, lng: null };
-  // สลับค่าให้อัตโนมัติหากกรอกลองจิจูด (97-106) ไว้ช่องละติจูด (5-21)
-  if (lat >= 97 && lat <= 106 && lng >= 5 && lng <= 21) {
-    const tmp = lat; lat = lng; lng = tmp;
-  }
-  if ((lat === 0 && lng === 0) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-    return { lat: null, lng: null };
-  }
-  return { lat: lat, lng: lng };
-}
-
-function buildJsonResponse_(obj, callbackName) {
-  const jsonStr = JSON.stringify(obj);
-  if (callbackName) {
-    const safeCb = String(callbackName).replace(/[^a-zA-Z0-9_$.]/g, '');
-    return ContentService.createTextOutput(safeCb + '(' + jsonStr + ');')
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return ContentService.createTextOutput(jsonStr)
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-/**
- * ตรวจสอบสิทธิ์เจ้าหน้าที่ (ยอมรับทั้ง READER_PIN และ ADMIN_PIN จาก Script Properties)
- */
-function verifyStaffAccess_(pin) {
-  const props = PropertiesService.getScriptProperties();
-  const readerPin = String(props.getProperty('READER_PIN') || '').trim();
-  const adminPin = String(props.getProperty('ADMIN_PIN') || '').trim();
-  if (!readerPin && !adminPin) {
-    return { configured: false, valid: false, role: '' };
-  }
-  const inputPin = String(pin || '').trim();
-  if (!inputPin) return { configured: true, valid: false, role: '' };
-  if (adminPin && inputPin === adminPin) return { configured: true, valid: true, role: 'admin' };
-  if (readerPin && inputPin === readerPin) return { configured: true, valid: true, role: 'reader' };
-  return { configured: true, valid: false, role: '' };
-}
-
-function verifyAdminPin_(pin) {
-  const savedPin = String(PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '').trim();
-  if (!savedPin) return { configured: false, valid: false };
-  const inputPin = String(pin || '').trim();
-  return { configured: true, valid: inputPin !== '' && inputPin === savedPin };
-}
-
-function extractDriveFileId_(urlOrId) {
-  const s = String(urlOrId || '').trim();
-  if (!s) return '';
-  const m1 = s.match(/\\/d\\/([a-zA-Z0-9_-]+)/);
-  if (m1) return m1[1];
-  const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (m2) return m2[1];
-  if (/^[a-zA-Z0-9_-]{15,}$/.test(s)) return s;
-  return '';
-}
-
-/**
- * อ่านค่าพารามิเตอร์กลางจากแท็บ ตั้งค่าระบบ (ค่าน้ำ, ค่าบำรุง, รอบบิล, เกณฑ์หน่วยสูง, ขอบเขต GPS)
- */
-function calculateTieredWaterBill_(unitsUsed, settings) {
-  const s = settings || {};
-  const r1 = (s.waterRate !== undefined && !isNaN(Number(s.waterRate))) ? Number(s.waterRate) : 5;
-  const r2 = (s.waterRateTier2 !== undefined && !isNaN(Number(s.waterRateTier2))) ? Number(s.waterRateTier2) : 6;
-  const r3 = (s.waterRateTier3 !== undefined && !isNaN(Number(s.waterRateTier3))) ? Number(s.waterRateTier3) : 7;
-  const fee = (s.serviceFee !== undefined && !isNaN(Number(s.serviceFee))) ? Number(s.serviceFee) : 5;
-  const u = Math.max(0, Number(unitsUsed) || 0);
-  const t1 = Math.min(u, 30);
-  const t2 = Math.min(Math.max(0, u - 30), 20);
-  const t3 = Math.max(0, u - 50);
-  return (t1 * r1) + (t2 * r2) + (t3 * r3) + fee;
-}
-
-function readSystemSettings_(ss) {
-  const defaults = {
-    waterRate: 5,
-    waterRateTier2: 6,
-    waterRateTier3: 7,
-    serviceFee: 5,
-    activeBillingPeriod: '',
-    highUsageThreshold: 50,
-    maxGpsDistanceM: 80,
-    bounds: { south: 8.14, north: 8.29, west: 99.965, east: 100.125 }
-  };
-  const sheet = ss.getSheetByName(SHEET_SETTINGS);
-  if (!sheet || sheet.getLastRow() < 2) return defaults;
-
-  const scanRows = Math.min(sheet.getLastRow(), 25);
-  const vals = sheet.getRange(1, 1, scanRows, 2).getDisplayValues();
-  for (let i = 0; i < vals.length; i++) {
-    const key = String(vals[i][0] || '').trim();
-    const val = String(vals[i][1] || '').trim();
-    if (!key || !val) continue;
-    const num = Number(val.replace(/,/g, ''));
-    if ((key.indexOf('31-50') !== -1 || key.indexOf('ขั้น 2') !== -1) && !isNaN(num)) defaults.waterRateTier2 = num;
-    else if ((key.indexOf('50 หน่วยขึ้นไป') !== -1 || key.indexOf('51') !== -1 || key.indexOf('ขั้น 3') !== -1) && !isNaN(num)) defaults.waterRateTier3 = num;
-    else if (key.indexOf('ค่าน้ำต่อหน่วย') !== -1 && !isNaN(num)) defaults.waterRate = num;
-    else if (key.indexOf('ค่าบำรุงมาตร') !== -1 && !isNaN(num)) defaults.serviceFee = num;
-    else if (key.indexOf('รอบบิลปัจจุบัน') !== -1) defaults.activeBillingPeriod = val;
-    else if (key.indexOf('เกณฑ์แจ้งเตือนหน่วยสูง') !== -1 && !isNaN(num)) defaults.highUsageThreshold = num;
-    else if (key.indexOf('ระยะพิกัด') !== -1 && !isNaN(num)) defaults.maxGpsDistanceM = num;
-    else if (key.indexOf('ละติจูดต่ำสุด') !== -1 && !isNaN(num)) defaults.bounds.south = num;
-    else if (key.indexOf('ละติจูดสูงสุด') !== -1 && !isNaN(num)) defaults.bounds.north = num;
-    else if (key.indexOf('ลองจิจูดต่ำสุด') !== -1 && !isNaN(num)) defaults.bounds.west = num;
-    else if (key.indexOf('ลองจิจูดสูงสุด') !== -1 && !isNaN(num)) defaults.bounds.east = num;
-  }
-  return defaults;
-}
-
-function saveSystemSettingsLocked_(ss, payload) {
-  const sheet = ss.getSheetByName(SHEET_SETTINGS);
-  if (!sheet || sheet.getLastRow() < 2) return false;
-  const scanRows = Math.min(sheet.getLastRow(), 25);
-  const keys = sheet.getRange(1, 1, scanRows, 1).getDisplayValues();
-  let updated = false;
-  for (let i = 0; i < keys.length; i++) {
-    const k = String(keys[i][0] || '').trim();
-    if ((k.indexOf('31-50') !== -1 || k.indexOf('ขั้น 2') !== -1) && payload.waterRateTier2 !== undefined && !isNaN(Number(payload.waterRateTier2))) {
-      sheet.getRange(i + 1, 2).setValue(Number(payload.waterRateTier2));
-      updated = true;
-    } else if ((k.indexOf('50 หน่วยขึ้นไป') !== -1 || k.indexOf('51') !== -1 || k.indexOf('ขั้น 3') !== -1) && payload.waterRateTier3 !== undefined && !isNaN(Number(payload.waterRateTier3))) {
-      sheet.getRange(i + 1, 2).setValue(Number(payload.waterRateTier3));
-      updated = true;
-    } else if (k.indexOf('ค่าน้ำต่อหน่วย') !== -1 && payload.waterRate !== undefined && !isNaN(Number(payload.waterRate))) {
-      sheet.getRange(i + 1, 2).setValue(Number(payload.waterRate));
-      updated = true;
-    } else if (k.indexOf('ค่าบำรุงมาตร') !== -1 && payload.serviceFee !== undefined && !isNaN(Number(payload.serviceFee))) {
-      sheet.getRange(i + 1, 2).setValue(Number(payload.serviceFee));
-      updated = true;
-    } else if (k.indexOf('รอบบิลปัจจุบัน') !== -1 && payload.activeBillingPeriod) {
-      const cell = sheet.getRange(i + 1, 2);
-      cell.setNumberFormat('@');
-      cell.setValue(String(payload.activeBillingPeriod).trim());
-      updated = true;
-    } else if (k.indexOf('เกณฑ์แจ้งเตือนหน่วยสูง') !== -1 && payload.highUsageThreshold !== undefined && !isNaN(Number(payload.highUsageThreshold))) {
-      sheet.getRange(i + 1, 2).setValue(Number(payload.highUsageThreshold));
-      updated = true;
-    }
-  }
-  return updated;
-}
-
-/**
- * ค้นหา/สร้างโฟลเดอร์ Google Drive พร้อมแคช Folder ID 6 ชั่วโมง
- */
-function getOrCreateFolder_(folderName, memoMap) {
-  const name = String(folderName || DRIVE_FOLDER_READ).trim() || DRIVE_FOLDER_READ;
-  if (memoMap && memoMap[name]) return memoMap[name];
-
-  const cache = CacheService.getScriptCache();
-  const cacheKey = 'swm_folder_id_' + Utilities.base64EncodeWebSafe(Utilities.newBlob(name).getBytes()).slice(0, 60);
-  try {
-    const cachedId = cache.get(cacheKey);
-    if (cachedId) {
-      const folder = DriveApp.getFolderById(cachedId);
-      if (folder && !folder.isTrashed()) {
-        if (memoMap) memoMap[name] = folder;
-        return folder;
-      }
-    }
-  } catch (_) {}
-
-  const folders = DriveApp.getFoldersByName(name);
-  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(name);
-  try {
-    cache.put(cacheKey, folder.getId(), 21600);
-  } catch (_) {}
-  if (memoMap) memoMap[name] = folder;
-  return folder;
-}
-
-function sanitizeFilePart_(text) {
-  return String(text || '')
-    .trim()
-    .replace(/[\\\\\\/:*?"<>|]/g, '')
-    .replace(/\\s+/g, ' ')
-    .trim();
-}
-
-/**
- * ค้นหาหรือสร้างโฟลเดอร์ย่อยรายเดือน (เช่น 12-2569) ภายในโฟลเดอร์หลัก 02_อ่านค่าแล้ว
- * ใช้ Cache + LockService เพื่อป้องกันการสร้างโฟลเดอร์เดือนซ้ำเมื่อมีเจ้าหน้าที่อัปโหลดพร้อมกัน
- */
-function getOrCreateSubfolder_(parentFolder, subName, memoMap) {
-  const cleanName = sanitizeFilePart_(subName);
-  if (!cleanName) return parentFolder;
-
-  const parentId = parentFolder.getId();
-  const memoKey = parentId + '/' + cleanName;
-  if (memoMap && memoMap[memoKey]) return memoMap[memoKey];
-
-  const cache = CacheService.getScriptCache();
-  const cacheKey = 'swm_sub_' + Utilities.base64EncodeWebSafe(Utilities.newBlob(memoKey).getBytes()).slice(0, 64);
-  try {
-    const cachedId = cache.get(cacheKey);
-    if (cachedId) {
-      const folder = DriveApp.getFolderById(cachedId);
-      if (folder && !folder.isTrashed()) {
-        if (memoMap) memoMap[memoKey] = folder;
-        return folder;
-      }
-    }
-  } catch (_) {}
-
-  const existing = parentFolder.getFoldersByName(cleanName);
-  if (existing.hasNext()) {
-    const found = existing.next();
-    try { cache.put(cacheKey, found.getId(), 21600); } catch (_) {}
-    if (memoMap) memoMap[memoKey] = found;
-    return found;
-  }
-
-  const lock = LockService.getScriptLock();
-  const locked = lock.tryLock(10000);
-  try {
-    const recheck = parentFolder.getFoldersByName(cleanName);
-    const subFolder = recheck.hasNext() ? recheck.next() : parentFolder.createFolder(cleanName);
-    try { cache.put(cacheKey, subFolder.getId(), 21600); } catch (_) {}
-    if (memoMap) memoMap[memoKey] = subFolder;
-    return subFolder;
-  } finally {
-    if (locked) lock.releaseLock();
-  }
-}
-
-/**
- * อัปโหลดรูปภาพลง Google Drive แยกโฟลเดอร์ย่อยตามรอบเดือน (เช่น 02_อ่านค่าแล้ว/12-2569/)
- * และตั้งชื่อไฟล์เป็น รหัส5หลัก_เดือน-ปี_ชื่อผู้ใช้น้ำ.jpg พร้อมย้ายไฟล์เดิมชื่อซ้ำลงถังขยะ
- */
-function uploadPhotoToDriveIfPresent_(payload, folderMemo) {
-  if (!payload || !payload.imageBase64) {
-    return { imageUrl: '', fileId: '', savedFileName: '', monthFolder: '' };
-  }
-  const billingLabel = String(payload.billingLabel || '').trim();
-  const rootFolderName = payload.driveFolderName || DRIVE_FOLDER_READ;
-  const rootFolder = getOrCreateFolder_(rootFolderName, folderMemo);
-
-  let monthFolderName = billingLabel ? sanitizeFilePart_(billingLabel.replace(/\\//g, '-')) : '';
-  if (!monthFolderName) {
-    const now = new Date();
-    const mm = Utilities.formatDate(now, 'GMT+7', 'MM');
-    const beYear = Number(Utilities.formatDate(now, 'GMT+7', 'yyyy')) + 543;
-    monthFolderName = mm + '-' + beYear;
-  }
-  const targetFolder = getOrCreateSubfolder_(rootFolder, monthFolderName, folderMemo);
-
-  const bytes = Utilities.base64Decode(payload.imageBase64);
-  const safeCode = padMeterCode5_(payload.code || 'unknown');
-  const safeOwner = sanitizeFilePart_(payload.owner || '');
-  const suffix = safeOwner
-    ? ('_' + safeOwner)
-    : ('_' + Utilities.formatDate(new Date(), 'GMT+7', 'yyyyMMdd_HHmmss'));
-  const savedFileName = safeCode + '_' + monthFolderName + suffix + '.jpg';
-
-  const dupFiles = targetFolder.getFilesByName(savedFileName);
-  while (dupFiles.hasNext()) {
-    dupFiles.next().setTrashed(true);
-  }
-
-  const blob = Utilities.newBlob(bytes, 'image/jpeg', savedFileName);
-  const file = targetFolder.createFile(blob);
-  return {
-    imageUrl: file.getUrl(),
-    fileId: file.getId(),
-    savedFileName: savedFileName,
-    monthFolder: monthFolderName
-  };
-}
-
-/**
- * ดึงเลขฐานเดือนก่อน (เช่น 11/2569) จากแท็บ สรุปตรวจสอบ (คอลัมน์ D) และสำรองจากแท็บ จดมิเตอร์_<เดือนก่อน>
- */
-function loadPrevReadingsLookup_(ss, billingLabel) {
-  const prevLabel = getPrevBillingLabel_(billingLabel);
-  const map = {};
-  let source = 'none';
-
-  // 1) ค้นหาจากแท็บ สรุปตรวจสอบ ก่อน
-  const sumSheet = ss.getSheetByName(SHEET_SUMMARY);
-  if (sumSheet && sumSheet.getLastRow() > 1) {
-    const lastRow = sumSheet.getLastRow();
-    const lastCol = Math.min(Math.max(sumSheet.getLastColumn(), 1), 15);
-    const headScan = Math.min(lastRow, 5);
-    const headRows = sumSheet.getRange(1, 1, headScan, lastCol).getDisplayValues();
-    let headerRowIdx = 0;
-    let idxCode = 0;
-    let idxPrevCol = -1;
-
-    for (let r = 0; r < headRows.length; r++) {
-      for (let c = 0; c < headRows[r].length; c++) {
-        const cell = String(headRows[r][c] || '').trim();
-        if (!cell) continue;
-        if (cell.indexOf('รหัสมิเตอร์') !== -1 || cell.indexOf('รหัส') !== -1) {
-          idxCode = c;
-          if (r > headerRowIdx) headerRowIdx = r;
-        }
-        if (prevLabel && (cell === prevLabel || cell.indexOf(prevLabel) !== -1)) {
-          idxPrevCol = c;
-          if (r > headerRowIdx) headerRowIdx = r;
-        }
-      }
-    }
-    // ถ้าไม่เจอชื่อเดือนตรง ๆ ให้ใช้คอลัมน์ D (index 3) หากหัวตารางเป็นเลขเดือนก่อน
-    if (idxPrevCol < 0 && lastCol >= 4) {
-      const colDText = headRows.map(function (row) { return String(row[3] || ''); }).join(' ');
-      if (colDText.indexOf('เลขเดือน') !== -1 || colDText.indexOf('เดือนก่อน') !== -1 || /\\d{2}\\/\\d{4}/.test(colDText)) {
-        idxPrevCol = 3;
-      }
-    }
-
-    if (idxPrevCol >= 0 && lastRow > headerRowIdx + 1) {
-      const dataCount = lastRow - (headerRowIdx + 1);
-      const codeVals = sumSheet.getRange(headerRowIdx + 2, idxCode + 1, dataCount, 1).getDisplayValues();
-      const prevVals = sumSheet.getRange(headerRowIdx + 2, idxPrevCol + 1, dataCount, 1).getDisplayValues();
-      for (let i = 0; i < dataCount; i++) {
-        const cStr = String(codeVals[i][0] || '').trim();
-        if (!cStr || cStr.indexOf('รวม') !== -1) continue;
-        const pRaw = String(prevVals[i][0] || '').replace(/,/g, '').trim();
-        if (pRaw !== '' && !isNaN(Number(pRaw))) {
-          const pNum = Number(pRaw);
-          map[cStr] = pNum;
-          map[normalizeMeterCode_(cStr)] = pNum;
-        }
-      }
-      source = SHEET_SUMMARY + (prevLabel ? (' (' + prevLabel + ')') : '');
-    }
-  }
-
-  // 2) สำรองจากแท็บ จดมิเตอร์_<เดือนก่อน> เผื่อแถวใดยังไม่ได้ยกยอดเข้า สรุปตรวจสอบ
-  if (prevLabel) {
-    const prevMonthly = loadMonthlyReadingsLookup_(ss, prevLabel);
-    if (prevMonthly.exists) {
-      Object.keys(prevMonthly.map).forEach(function (k) {
-        const rec = prevMonthly.map[k];
-        if (rec && rec.currReading !== null && map[k] === undefined) {
-          map[k] = Number(rec.currReading);
-        }
-      });
-      if (source === 'none') source = prevMonthly.sheetName;
-    }
-  }
-
-  return { prevLabel: prevLabel, source: source, map: map };
-}
-
-/**
- * โหลดข้อมูลการจดมิเตอร์จากแท็บรายเดือน (เช่น จดมิเตอร์_12-2569) โครงสร้างใหม่ 11 คอลัมน์ (A-K)
- */
-function loadMonthlyReadingsLookup_(ss, billingLabel) {
-  const label = String(billingLabel || '').trim();
-  if (!label) return { exists: false, sheetName: '', map: {} };
-  const monthlySheetName = 'จดมิเตอร์_' + label.replace('/', '-');
-  const sheet = ss.getSheetByName(monthlySheetName);
-  if (!sheet) return { exists: false, sheetName: monthlySheetName, map: {} };
-
-  const range = sheet.getDataRange();
-  const rows = range.getValues();
-  const displayRows = range.getDisplayValues();
-  if (!rows || rows.length <= 1) {
-    return { exists: true, sheetName: monthlySheetName, map: {} };
-  }
-
-  const headerRowIdx = findHeaderRowIndex_(displayRows);
-  const headers = displayRows[headerRowIdx] || [];
-  const idxCode = detectColIdx_(headers, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'รหัส', 'code'], 0);
-  const idxCurr = detectColIdx_(headers, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'หน่วยใหม่', 'curr'], 4);
-  const idxStatus = detectColIdx_(headers, ['สถานะหน้างาน', 'สถานะ', 'status'], 6);
-  const idxReader = detectColIdx_(headers, ['ผู้จดมิเตอร์', 'ผู้จด', 'reader'], 7);
-  const idxImgUrl = detectColIdx_(headers, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
-  const idxNote = detectColIdx_(headers, ['หมายเหตุ', 'note'], 10);
-  const idxType = detectColIdx_(headers, ['ประเภทข้อมูล', 'ประเภทผู้ใช้น้ำ', 'แหล่งข้อมูล', 'type', 'source'], -1);
-
-  const issueStatuses = ['บ้านปิด/เข้าไม่ได้', 'น้ำท่วม/โคลนกลบ', 'มิเตอร์ชำรุด/ไม่หมุน'];
-  const map = {};
-  for (let i = headerRowIdx + 1; i < rows.length; i++) {
-    const r = rows[i] || [];
-    const d = displayRows[i] || [];
-    const code = idxCode >= 0 ? String(d[idxCode] || r[idxCode] || '').trim() : '';
-    if (!code) continue;
-
-    const currRaw = idxCurr >= 0 ? String(d[idxCurr] || r[idxCurr] || '').replace(/,/g, '').trim() : '';
-    const currNum = currRaw !== '' && !isNaN(Number(currRaw)) ? Number(currRaw) : null;
-    const fieldStatus = (idxStatus >= 0 ? String(d[idxStatus] || r[idxStatus] || '').trim() : '') || 'ปกติ';
-    const isIssue = issueStatuses.indexOf(fieldStatus) !== -1;
-
-    if (currNum === null && !isIssue) continue;
-
-    const rawNote = idxNote >= 0 ? String(d[idxNote] || r[idxNote] || '').trim() : '';
-    const typeText = idxType >= 0 ? String(d[idxType] || r[idxType] || '').trim() : '';
-    const isNewMeter = typeText.indexOf('ใหม่') !== -1 || rawNote.indexOf('ผู้ใช้น้ำใหม่') !== -1 || rawNote.indexOf('มิเตอร์ใหม่') !== -1;
-    const cleanedNoteStr = rawNote.replace(/^\\[✨\\s*(?:ผู้ใช้น้ำใหม่|มิเตอร์ใหม่)[^\\]]*\\]\\s*/, '');
-    let cleanFieldNote = '';
-    const bracketNote = cleanedNoteStr.match(/^\\[([^\\]]+)\\]/);
-    if (bracketNote && bracketNote[1].trim().toLowerCase() !== 'normal') {
-      cleanFieldNote = bracketNote[1].trim();
-    }
-
-    const driveFileId = idxImgUrl >= 0 ? extractDriveFileId_(d[idxImgUrl] || r[idxImgUrl]) : '';
-    const readerName = idxReader >= 0 ? String(d[idxReader] || r[idxReader] || '').trim() : '';
-    const rec = {
-      currReading: currNum,
-      fieldStatus: fieldStatus,
-      fieldNote: cleanFieldNote,
-      readerName: readerName,
-      driveFileId: driveFileId,
-      isNewMeter: isNewMeter
-    };
-    map[code] = rec;
-    map[normalizeMeterCode_(code)] = rec;
-  }
-  return { exists: true, sheetName: monthlySheetName, map: map };
-}
-
-/**
- * อ่านฐานข้อมูลมิเตอร์ (5 คอลัมน์) + เลขฐานเดือนก่อน (จาก สรุปตรวจสอบ)
- * + สถานะการจดจริง (จาก จดมิเตอร์_MM-YYYY) + พิกัด GPS (จาก ฐานข้อมูล_Google_Map) + ตั้งค่าระบบ
- */
-function readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBillingLabel) {
-  const sheet = (requestedSheet && ss.getSheetByName(requestedSheet))
-    || ss.getSheetByName(SHEET_MAIN)
-    || ss.getSheets()[0];
-
-  const settings = readSystemSettings_(ss);
-  const billingLabel = String(requestedBillingLabel || settings.activeBillingPeriod || '').trim();
-  const range = sheet.getDataRange();
-  const rows = range.getValues();
-  const displayRows = range.getDisplayValues();
-  if (!rows || rows.length <= 1) {
-    return {
-      status: 'ok',
-      supportsBatch: true,
-      schemaVersion: 2,
-      sheetName: sheet.getName(),
-      billingScoped: Boolean(billingLabel),
-      billingLabel: billingLabel,
-      settings: settings,
-      count: 0,
-      data: []
-    };
-  }
-
-  const headerRowIdx = findHeaderRowIndex_(displayRows);
-  const headers = displayRows[headerRowIdx];
-  const idxCode = detectColIdx_(headers, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'รหัส', 'code'], 0);
-  const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ-นามสกุล', 'ชื่อ-สกุล', 'ชื่อ', 'owner', 'name'], 1);
-  const idxZone = detectColIdx_(headers, ['โซน', 'หมู่', 'สาย', 'zone'], 2);
-  const idxMeterType = detectColIdx_(headers, ['ประเภทผู้ใช้น้ำ', 'ประเภทข้อมูล', 'แหล่งข้อมูล', 'type'], 3);
-  const idxRegStatus = detectColIdx_(headers, ['สถานะทะเบียน', 'สถานะผู้ใช้น้ำ', 'registry'], 4);
-  const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
-  const idxPrevFallback = detectColIdx_(headers, ['เดือนก่อน', 'ครั้งก่อน', 'หน่วยก่อน', 'หน่วยเดิม', 'ยอดยกมา', 'prev'], -1);
-
-  const prevLookup = billingLabel ? loadPrevReadingsLookup_(ss, billingLabel) : { prevLabel: '', source: 'none', map: {} };
-  const monthlyInfo = billingLabel ? loadMonthlyReadingsLookup_(ss, billingLabel) : { exists: false, sheetName: '', map: {} };
-  const gpsMap = loadGpsLookup_(ss, requestedGpsSheet);
-  const data = [];
-
-  for (let i = headerRowIdx + 1; i < rows.length; i++) {
-    const r = rows[i];
-    const d = displayRows[i];
-    const codeRaw = idxCode >= 0 ? String(d[idxCode] || r[idxCode] || '').trim() : '';
-    const owner = idxOwner >= 0 ? String(d[idxOwner] || r[idxOwner] || '').trim() : '';
-    if (!codeRaw && !owner) continue;
-
-    // เก็บรหัสหน้างานแบบไม่มีเลข 0 นำหน้า (เช่น 382, 1200)
-    const code = /^\\d+$/.test(codeRaw) ? String(Number(codeRaw)) : (codeRaw || ('ROW-' + i));
-    const normCode = normalizeMeterCode_(code);
-    const registryStatus = idxRegStatus >= 0 ? (String(d[idxRegStatus] || r[idxRegStatus] || '').trim() || 'ใช้งาน') : 'ใช้งาน';
-    if (registryStatus === 'ยกเลิก') continue;
-
-    const customerType = idxMeterType >= 0 ? (String(d[idxMeterType] || r[idxMeterType] || '').trim() || 'บ้านพักอาศัย') : 'บ้านพักอาศัย';
-    let isNewMeter = customerType.indexOf('ใหม่') !== -1 || customerType.indexOf('เพิ่มใหม่') !== -1;
-
-    // ดึงเลขฐานเดือนก่อนจาก สรุปตรวจสอบ (คอลัมน์ D) เป็นหลัก
-    let hasPrevReading = false;
-    let prevReading = 0;
-    if (prevLookup.map[normCode] !== undefined) {
-      prevReading = prevLookup.map[normCode];
-      hasPrevReading = true;
-    } else if (prevLookup.map[code] !== undefined) {
-      prevReading = prevLookup.map[code];
-      hasPrevReading = true;
-    } else if (idxPrevFallback >= 0) {
-      const pf = String(d[idxPrevFallback] || r[idxPrevFallback] || '').replace(/,/g, '').trim();
-      if (pf !== '' && !isNaN(Number(pf))) {
-        prevReading = Number(pf);
-        hasPrevReading = true;
-      }
-    }
-
-    let currReading = null;
-    let fieldStatus = 'ปกติ';
-    let fieldNote = '';
-    let readerName = '';
-    let billingPeriod = '';
-    let driveFileId = '';
-
-    if (billingLabel && monthlyInfo.exists) {
-      const mRec = monthlyInfo.map[normCode] || monthlyInfo.map[code];
-      if (mRec) {
-        currReading = mRec.currReading;
-        fieldStatus = mRec.fieldStatus || 'ปกติ';
-        fieldNote = mRec.fieldNote || '';
-        readerName = mRec.readerName || '';
-        billingPeriod = billingLabel;
-        if (mRec.driveFileId) driveFileId = mRec.driveFileId;
-        if (mRec.isNewMeter) isNewMeter = true;
-      }
-    }
-
-    const savedGps = gpsMap[normCode] || gpsMap[code] || {};
-    data.push({
-      zone: idxZone >= 0 ? String(d[idxZone] || r[idxZone] || '').trim() : '',
-      code: code,
-      owner: owner || 'ไม่ระบุชื่อ',
-      address: idxAddr >= 0 ? String(d[idxAddr] || r[idxAddr] || '').trim() : (savedGps.address || ''),
-      customerType: customerType,
-      registryStatus: registryStatus,
-      prevReading: prevReading,
-      hasPrevReading: hasPrevReading,
-      currReading: currReading,
-      billingPeriod: billingPeriod,
-      fieldStatus: fieldStatus,
-      fieldNote: fieldNote,
-      readerName: readerName,
-      isNewMeter: isNewMeter,
-      meterSource: isNewMeter ? 'เพิ่มใหม่หน้างาน' : 'ฐานข้อมูลเดิม',
-      driveFileId: driveFileId,
-      lat: savedGps.lat !== undefined ? savedGps.lat : null,
-      lng: savedGps.lng !== undefined ? savedGps.lng : null,
-      gpsAccuracy: savedGps.gpsAccuracy !== undefined ? savedGps.gpsAccuracy : null
-    });
-  }
-
-  return {
-    status: 'ok',
-    supportsBatch: true,
-    schemaVersion: 2,
-    sheetName: sheet.getName(),
-    billingScoped: Boolean(billingLabel),
-    billingLabel: billingLabel,
-    prevSource: prevLookup.source,
-    monthlySource: monthlyInfo.exists ? monthlyInfo.sheetName : 'none',
-    settings: settings,
-    count: data.length,
-    data: data
-  };
-}
-
-// ==================== SHEET CONTEXT BUILDERS (6-TAB SCHEMA) ====================
-
-/**
- * แท็บ ฐานข้อมูลมิเตอร์ (5 คอลัมน์สะอาด A-E: รหัสมิเตอร์, ชื่อผู้ใช้น้ำ, โซน, ประเภทผู้ใช้น้ำ, สถานะทะเบียน)
- * จะไม่สร้างคอลัมน์ หน่วย_MM/YYYY หรือเขียนเลขหน่วย/รูปลงในแท็บนี้
- */
-function buildMainSheetContext_(mainSheet) {
-  const lastRow = mainSheet.getLastRow();
-  const lastCol = Math.max(mainSheet.getLastColumn(), 5);
-  if (lastRow === 0) return null;
-
-  const headScanRows = Math.min(lastRow, 5);
-  const headRows = mainSheet.getRange(1, 1, headScanRows, lastCol).getDisplayValues();
-  const headerRowIdx = findHeaderRowIndex_(headRows);
-  const headers = headRows[headerRowIdx] || [];
-
-  const idxCode = detectColIdx_(headers, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'รหัส', 'code'], 0);
-  const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ-นามสกุล', 'ชื่อ-สกุล', 'ชื่อ', 'owner', 'name'], 1);
-  const idxZone = detectColIdx_(headers, ['โซน', 'หมู่', 'สาย', 'zone'], 2);
-  const idxType = detectColIdx_(headers, ['ประเภทผู้ใช้น้ำ', 'ประเภทข้อมูล', 'type'], 3);
-  const idxRegStatus = detectColIdx_(headers, ['สถานะทะเบียน', 'สถานะ', 'registry'], 4);
-  const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], -1);
-
-  const codeToRow = {};
-  const dataStartRow = headerRowIdx + 2;
-  if (lastRow >= dataStartRow && idxCode >= 0) {
-    const codeColVals = mainSheet.getRange(dataStartRow, idxCode + 1, lastRow - dataStartRow + 1, 1).getDisplayValues();
-    for (let i = 0; i < codeColVals.length; i++) {
-      const c = String(codeColVals[i][0] || '').trim();
-      if (!c) continue;
-      const norm = normalizeMeterCode_(c);
-      if (!codeToRow[norm]) codeToRow[norm] = dataStartRow + i;
-    }
-  }
-
-  return {
-    sheet: mainSheet,
-    headerRowIdx: headerRowIdx,
-    idxCode: idxCode,
-    idxOwner: idxOwner,
-    idxZone: idxZone,
-    idxType: idxType,
-    idxRegStatus: idxRegStatus,
-    idxAddr: idxAddr,
-    totalCols: Math.max(lastCol, 5),
-    codeToRow: codeToRow
-  };
-}
-
-/**
- * เพิ่มมิเตอร์รายใหม่ลงแท็บ ฐานข้อมูลมิเตอร์ (เฉพาะเมื่อยังไม่มีในทะเบียน)
- * และเพิ่มแถวรหัส/โซน/ชื่อลงในแท็บ สรุปตรวจสอบ ให้อัตโนมัติ
- */
-function ensureNewMeterInMasterAndSummary_(ss, mainCtx, payload) {
-  if (!mainCtx) return { addedNewRow: false };
-  const targetNorm = normalizeMeterCode_(payload.code);
-  if (mainCtx.codeToRow[targetNorm]) {
-    return { addedNewRow: false };
-  }
-
-  const mainSheet = mainCtx.sheet;
-  const codeVal = toSheetMeterCode_(payload.code);
-  const owner = String(payload.owner || '').trim() || ('ผู้ใช้น้ำใหม่ (รหัส ' + codeVal + ')');
-  const zone = String(payload.zone || '').trim() || 'เพิ่มใหม่หน้างาน';
-  const customerType = String(payload.customerType || '').trim() || 'รายใหม่หน้างาน';
-  const regStatus = String(payload.registryStatus || '').trim() || 'ใช้งาน';
-
-  const newRow = new Array(mainCtx.totalCols).fill('');
-  if (mainCtx.idxCode >= 0) newRow[mainCtx.idxCode] = codeVal;
-  if (mainCtx.idxOwner >= 0) newRow[mainCtx.idxOwner] = owner;
-  if (mainCtx.idxZone >= 0) newRow[mainCtx.idxZone] = zone;
-  if (mainCtx.idxType >= 0) newRow[mainCtx.idxType] = customerType;
-  if (mainCtx.idxRegStatus >= 0) newRow[mainCtx.idxRegStatus] = regStatus;
-  if (mainCtx.idxAddr >= 0) newRow[mainCtx.idxAddr] = payload.address || '';
-
-  const appendedRowNum = mainSheet.getLastRow() + 1;
-  mainSheet.getRange(appendedRowNum, 1, 1, mainCtx.totalCols).setValues([newRow]);
-  if (mainCtx.idxCode >= 0) {
-    mainSheet.getRange(appendedRowNum, mainCtx.idxCode + 1).setNumberFormat('0').setFontWeight('bold').setFontColor('#6b21a8');
-  }
-  mainSheet.getRange(appendedRowNum, 1, 1, mainCtx.totalCols).setBackground('#f3e8ff');
-  if (mainCtx.idxType >= 0) {
-    mainSheet.getRange(appendedRowNum, mainCtx.idxType + 1).setFontWeight('bold').setFontColor('#6b21a8');
-  }
-  mainCtx.codeToRow[targetNorm] = appendedRowNum;
-
-  // ซิงก์แถวผู้ใช้น้ำใหม่เข้าแท็บ สรุปตรวจสอบ ด้วย (แทรกก่อนแถว "รวมทั้งหมด" ถ้ามี)
-  try {
-    syncRowToSummarySheet_(ss, {
-      code: codeVal,
-      originalCode: '',
-      zone: zone,
-      owner: owner,
-      prevReading: payload.hasPrevReading ? payload.prevReading : ''
-    });
-  } catch (_) {}
-
-  return { addedNewRow: true };
-}
-
-/**
- * อัปเดตหรือเพิ่มแถว (A:รหัสมิเตอร์, B:โซน/หมู่บ้าน, C:ชื่อผู้ใช้น้ำ, D:เลขเดือนก่อน) ในแท็บ สรุปตรวจสอบ
- * โดยไม่ไปทับสูตรในคอลัมน์ E-L
- */
-function syncRowToSummarySheet_(ss, info) {
-  const sumSheet = ss.getSheetByName(SHEET_SUMMARY);
-  if (!sumSheet || sumSheet.getLastRow() < 2) return false;
-
-  const lastRow = sumSheet.getLastRow();
-  const headScan = Math.min(lastRow, 5);
-  const headRows = sumSheet.getRange(1, 1, headScan, Math.min(sumSheet.getLastColumn(), 12)).getDisplayValues();
-  let headerRowIdx = 0;
-  for (let r = 0; r < headRows.length; r++) {
-    const joined = headRows[r].join(' ');
-    if (joined.indexOf('รหัสมิเตอร์') !== -1 || /\\d{2}\\/\\d{4}/.test(joined)) {
-      headerRowIdx = r;
-    }
-  }
-  const dataStartRow = headerRowIdx + 2;
-  if (lastRow < dataStartRow) return false;
-
-  const colAVals = sumSheet.getRange(dataStartRow, 1, lastRow - dataStartRow + 1, 1).getDisplayValues();
-  const origNorm = info.originalCode ? normalizeMeterCode_(info.originalCode) : '';
-  const newNorm = normalizeMeterCode_(info.code);
-  let matchedRow = -1;
-  let totalRow = -1;
-
-  for (let i = 0; i < colAVals.length; i++) {
-    const raw = String(colAVals[i][0] || '').trim();
-    if (!raw) continue;
-    if (raw.indexOf('รวม') !== -1) {
-      totalRow = dataStartRow + i;
-      continue;
-    }
-    const n = normalizeMeterCode_(raw);
-    if ((origNorm && n === origNorm) || n === newNorm) {
-      matchedRow = dataStartRow + i;
-      break;
-    }
-  }
-
-  const codeVal = toSheetMeterCode_(info.code);
-  const hasPrev = info.prevReading !== undefined && info.prevReading !== null && info.prevReading !== '' && !isNaN(Number(info.prevReading));
-
-  if (matchedRow > 0) {
-    sumSheet.getRange(matchedRow, 1, 1, 3).setValues([[codeVal, info.zone || '', info.owner || '']]);
-    sumSheet.getRange(matchedRow, 1).setNumberFormat('00000');
-    if (hasPrev) {
-      sumSheet.getRange(matchedRow, 4).setValue(Number(info.prevReading));
-    }
-    return true;
-  }
-
-  // เพิ่มแถวใหม่เหนือแถว "รวมทั้งหมด" (ถ้ามี) เพื่อให้แถวสรุปยังอยู่ท้ายสุด
-  let insertRow = lastRow + 1;
-  if (totalRow > 0) {
-    sumSheet.insertRowBefore(totalRow);
-    insertRow = totalRow;
-  }
-  sumSheet.getRange(insertRow, 1, 1, 3).setValues([[codeVal, info.zone || '', info.owner || '']]);
-  sumSheet.getRange(insertRow, 1).setNumberFormat('00000');
-  if (hasPrev) {
-    sumSheet.getRange(insertRow, 4).setValue(Number(info.prevReading));
-  }
-  return true;
-}
-
-/**
- * แท็บรายเดือน จดมิเตอร์_MM-YYYY (โครงสร้างใหม่ 11 คอลัมน์ A-K ไม่มี GPS)
- * A:รหัสมิเตอร์ | B:โซน/หมู่บ้าน | C:ชื่อผู้ใช้น้ำ | D:รอบเดือน | E:หน่วยปัจจุบัน |
- * F:ค่าน้ำ (บาท) | G:สถานะหน้างาน | H:ผู้จดมิเตอร์ | I:เวลาบันทึก | J:ลิงก์รูปภาพ Drive | K:หมายเหตุ AI / หน้างาน
- */
-function buildMonthlySheetContext_(ss, billingLabel) {
-  const monthlySheetName = billingLabel ? ('จดมิเตอร์_' + billingLabel.replace('/', '-')) : SHEET_MAIN;
-  const MONTHLY_HEADERS = [
-    'รหัสมิเตอร์', 'โซน/หมู่บ้าน', 'ชื่อผู้ใช้น้ำ', 'รอบเดือน',
-    'หน่วยปัจจุบัน', 'ค่าน้ำ (บาท)', 'สถานะหน้างาน', 'ผู้จดมิเตอร์',
-    'เวลาบันทึก', 'ลิงก์รูปภาพ Drive', 'หมายเหตุ AI / หน้างาน'
-  ];
-  let sheet = ss.getSheetByName(monthlySheetName);
-  if (!sheet) {
-    sheet = ss.insertSheet(monthlySheetName);
-    sheet.appendRow(MONTHLY_HEADERS);
-    sheet.getRange(1, 1, 1, MONTHLY_HEADERS.length).setFontWeight('bold');
-    sheet.setFrozenRows(1);
-    sheet.getRange('A2:A').setNumberFormat('0');
-    sheet.getRange('D2:D').setNumberFormat('@');
-  } else if (sheet.getLastRow() === 0) {
-    sheet.appendRow(MONTHLY_HEADERS);
-    sheet.getRange(1, 1, 1, MONTHLY_HEADERS.length).setFontWeight('bold');
-    sheet.setFrozenRows(1);
-  }
-
-  const lastRow = sheet.getLastRow();
-  const lastCol = Math.max(sheet.getLastColumn(), MONTHLY_HEADERS.length);
-  const monthlyHeaders = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0] || [];
-
-  const colCode = detectColIdx_(monthlyHeaders, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'รหัส', 'code'], 0);
-  const colZone = detectColIdx_(monthlyHeaders, ['โซน/หมู่บ้าน', 'โซน', 'หมู่', 'zone'], 1);
-  const colOwner = detectColIdx_(monthlyHeaders, ['ชื่อผู้ใช้น้ำ', 'ชื่อ', 'owner'], 2);
-  const colPeriod = detectColIdx_(monthlyHeaders, ['รอบเดือน', 'รอบบิล', 'period'], 3);
-  const colCurr = detectColIdx_(monthlyHeaders, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'curr'], 4);
-  const colBill = detectColIdx_(monthlyHeaders, ['ค่าน้ำ', 'ยอดเงิน', 'bill'], 5);
-  const colStatus = detectColIdx_(monthlyHeaders, ['สถานะหน้างาน', 'สถานะ', 'status'], 6);
-  const colReader = detectColIdx_(monthlyHeaders, ['ผู้จดมิเตอร์', 'ผู้จด', 'reader'], 7);
-  const colTime = detectColIdx_(monthlyHeaders, ['เวลาบันทึก', 'วันที่', 'time'], 8);
-  const colImg = detectColIdx_(monthlyHeaders, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
-  const colNote = detectColIdx_(monthlyHeaders, ['หมายเหตุ', 'note'], 10);
-
-  const codeToRow = {};
-  if (lastRow > 1 && colCode >= 0) {
-    const codeVals = sheet.getRange(2, colCode + 1, lastRow - 1, 1).getDisplayValues();
-    for (let i = 0; i < codeVals.length; i++) {
-      const c = String(codeVals[i][0] || '').trim();
-      if (!c) continue;
-      const norm = normalizeMeterCode_(c);
-      if (!codeToRow[norm]) codeToRow[norm] = i + 2;
-    }
-  }
-
-  return {
-    sheet: sheet,
-    sheetName: monthlySheetName,
-    billingLabel: billingLabel,
-    totalCols: lastCol,
-    colCode: colCode,
-    colZone: colZone,
-    colOwner: colOwner,
-    colPeriod: colPeriod,
-    colCurr: colCurr,
-    colBill: colBill,
-    colStatus: colStatus,
-    colReader: colReader,
-    colTime: colTime,
-    colImg: colImg,
-    colNote: colNote,
-    codeToRow: codeToRow
-  };
-}
-
-function buildGpsSheetContext_(ss, gpsSheetName) {
-  const sheetName = gpsSheetName || SHEET_GPS_DB;
-  let sheet = ss.getSheetByName(sheetName);
-  if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
-    sheet.appendRow(['รหัสมิเตอร์', 'โซน', 'ชื่อผู้ใช้น้ำ', 'ที่อยู่', 'ละติจูด', 'ลองจิจูด', 'Google_Maps_URL', 'วันที่บันทึกพิกัด', 'ความแม่นยำ (ม.)']);
-    sheet.getRange('A2:A').setNumberFormat('0');
-  } else if (sheet.getLastRow() >= 1 && !String(sheet.getRange(1, 9).getDisplayValue() || '').trim()) {
-    sheet.getRange(1, 9).setValue('ความแม่นยำ (ม.)');
-  }
-  const lastRow = sheet.getLastRow();
-  const codeToRow = {};
-  if (lastRow > 1) {
-    const codeVals = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
-    for (let i = 0; i < codeVals.length; i++) {
-      const c = String(codeVals[i][0] || '').trim();
-      if (!c) continue;
-      const norm = normalizeMeterCode_(c);
-      if (!codeToRow[norm]) codeToRow[norm] = i + 2;
-    }
-  }
-  return { sheet: sheet, sheetName: sheetName, codeToRow: codeToRow };
-}
-
-function upsertGpsFast_(gpsCtx, payload, forceOverwrite) {
-  if (!gpsCtx || !gpsCtx.sheet) return false;
-  const sheet = gpsCtx.sheet;
-  const codeVal = toSheetMeterCode_(payload.code);
-  const codeNorm = normalizeMeterCode_(payload.code);
-  const latNum = payload.lat !== null && payload.lat !== '' ? Number(payload.lat) : NaN;
-  const lngNum = payload.lng !== null && payload.lng !== '' ? Number(payload.lng) : NaN;
-  const hasValidCoords = !isNaN(latNum) && !isNaN(lngNum) && Math.abs(latNum) <= 90 && Math.abs(lngNum) <= 180;
-  const newAcc = (payload.gpsAccuracy !== null && payload.gpsAccuracy !== undefined && payload.gpsAccuracy !== '' && !isNaN(Number(payload.gpsAccuracy)))
-    ? Math.round(Number(payload.gpsAccuracy) * 10) / 10 : '';
-  const mapsUrl = hasValidCoords ? ('https://www.google.com/maps?q=' + latNum + ',' + lngNum) : '';
-  const nowStr = Utilities.formatDate(new Date(), 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
-
-  const matchedRow = gpsCtx.codeToRow[codeNorm] || -1;
-  if (matchedRow > 0) {
-    if (forceOverwrite) {
-      sheet.getRange(matchedRow, 5, 1, 5).setValues([[
-        hasValidCoords ? latNum : '',
-        hasValidCoords ? lngNum : '',
-        mapsUrl,
-        nowStr,
-        hasValidCoords ? newAcc : ''
-      ]]);
-      return true;
-    }
-    if (!hasValidCoords) return false;
-    const existingCells = sheet.getRange(matchedRow, 5, 1, 5).getDisplayValues()[0] || [];
-    const hasExisting = Boolean(existingCells[0] && existingCells[1]);
-    const existingAccRaw = String(existingCells[4] || '').trim();
-    const existingAcc = existingAccRaw !== '' && !isNaN(Number(existingAccRaw)) ? Number(existingAccRaw) : null;
-    const shouldUpgrade = hasExisting && existingAcc !== null && existingAcc > 1
-      && newAcc !== '' && newAcc <= 15 && newAcc <= (existingAcc - 5);
-    if (hasExisting && !shouldUpgrade) return false;
-
-    sheet.getRange(matchedRow, 5, 1, 5).setValues([[latNum, lngNum, mapsUrl, nowStr, newAcc]]);
-    return true;
-  }
-
-  if (!hasValidCoords) return false;
-  const newRowNum = sheet.getLastRow() + 1;
-  sheet.getRange(newRowNum, 1, 1, 9).setValues([[
-    codeVal, payload.zone || '', payload.owner || '', payload.address || '',
-    latNum, lngNum, mapsUrl, nowStr, newAcc
-  ]]);
-  sheet.getRange(newRowNum, 1).setNumberFormat('0');
-  gpsCtx.codeToRow[codeNorm] = newRowNum;
-  return true;
-}
-
-/**
- * บันทึก 1 รายการลงแท็บ จดมิเตอร์_MM-YYYY (11 คอลัมน์ ไม่มี GPS) + อัปเดต GPS เฉพาะใน ฐานข้อมูล_Google_Map
- * และเพิ่มลง ฐานข้อมูลมิเตอร์ + สรุปตรวจสอบ เฉพาะกรณีเป็นมิเตอร์รายใหม่
- */
-function writeSingleReadingLocked_(ss, payload, uploadedPhoto, sharedCtx) {
-  const billingLabel = String(payload.billingLabel || '').trim();
-  const monthlyKey = billingLabel || '__MAIN__';
-  if (!sharedCtx.monthlyMap[monthlyKey]) {
-    sharedCtx.monthlyMap[monthlyKey] = buildMonthlySheetContext_(ss, billingLabel);
-  }
-  const mCtx = sharedCtx.monthlyMap[monthlyKey];
-
-  // 1) พิกัด GPS เก็บเฉพาะที่ ฐานข้อมูล_Google_Map
-  let gpsSaved = false;
-  if (payload.lat && payload.lng) {
-    const gpsName = payload.gpsSheetName || SHEET_GPS_DB;
-    if (!sharedCtx.gpsMap[gpsName]) {
-      sharedCtx.gpsMap[gpsName] = buildGpsSheetContext_(ss, gpsName);
-    }
-    gpsSaved = upsertGpsFast_(sharedCtx.gpsMap[gpsName], payload, false);
-  }
-
-  // 2) ตรวจใน ฐานข้อมูลมิเตอร์ (5 คอลัมน์) — เพิ่มแถวเฉพาะกรณีเป็นมิเตอร์ใหม่เท่านั้น
-  if (!sharedCtx.mainCtx) {
-    const mainSheet = ss.getSheetByName(SHEET_MAIN) || ss.getSheets()[0];
-    sharedCtx.mainCtx = buildMainSheetContext_(mainSheet);
-  }
-  const mainSyncInfo = ensureNewMeterInMasterAndSummary_(ss, sharedCtx.mainCtx, payload);
-  const isNewMeter = Boolean(payload.isNewMeter) || Boolean(mainSyncInfo.addedNewRow);
-
-  const codeVal = toSheetMeterCode_(payload.code);
-  const targetNorm = normalizeMeterCode_(payload.code);
-  const updatedRowIndex = mCtx.codeToRow[targetNorm] || -1;
-
-  let prevImageUrl = '';
-  let prevReader = '';
-  let wasAlreadyNew = false;
-  if (updatedRowIndex > 0) {
-    const prevRow = mCtx.sheet.getRange(updatedRowIndex, 1, 1, mCtx.totalCols).getDisplayValues()[0] || [];
-    if (mCtx.colImg >= 0 && prevRow[mCtx.colImg]) prevImageUrl = prevRow[mCtx.colImg];
-    if (mCtx.colReader >= 0 && prevRow[mCtx.colReader]) prevReader = prevRow[mCtx.colReader];
-    if (mCtx.colNote >= 0 && String(prevRow[mCtx.colNote] || '').indexOf('ผู้ใช้น้ำใหม่') !== -1) wasAlreadyNew = true;
-  }
-
-  const finalIsNew = isNewMeter || wasAlreadyNew;
-  const newMeterPrefix = finalIsNew ? '[✨ ผู้ใช้น้ำใหม่-เพิ่มหน้างาน] ' : '';
-  let finalNote = newMeterPrefix
-    + (payload.fieldNote ? '[' + payload.fieldNote + '] ' : '')
-    + (payload.aiNotes || '')
-    + (payload.condition ? ' [' + payload.condition + ']' : '');
-  finalNote = finalNote.trim();
-
-  // ค่าน้ำ: หากยังไม่มีฐานเดือนก่อน (hasPrevReading === false) และสถานะเป็นปกติ ให้เว้นว่างเพื่อไม่ให้คิดจากยอดสะสม
-  const fieldStatus = payload.fieldStatus || 'ปกติ';
-  const issueStatuses = ['บ้านปิด/เข้าไม่ได้', 'น้ำท่วม/โคลนกลบ', 'มิเตอร์ชำรุด/ไม่หมุน'];
-  const isIssue = issueStatuses.indexOf(fieldStatus) !== -1;
-  let billVal = '';
-  if (payload.totalBill !== '' && payload.totalBill !== null && payload.totalBill !== undefined && !isNaN(Number(payload.totalBill))) {
-    if (payload.hasPrevReading !== false || isIssue || fieldStatus === 'เปลี่ยนมิเตอร์ใหม่') {
-      billVal = Number(payload.totalBill);
-    }
-  }
-
-  const nowStr = Utilities.formatDate(new Date(), 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
-  const readerVal = String(payload.readerName || '').trim() || prevReader;
-
-  // รักษาค่าเดิมในคอลัมน์อื่น (หากผู้ใช้เพิ่มคอลัมน์ส่วนตัวต่อท้าย K)
-  let rowValues;
-  if (updatedRowIndex > 0) {
-    rowValues = mCtx.sheet.getRange(updatedRowIndex, 1, 1, mCtx.totalCols).getValues()[0];
-    while (rowValues.length < mCtx.totalCols) rowValues.push('');
-  } else {
-    rowValues = new Array(mCtx.totalCols).fill('');
-  }
-
-  if (mCtx.colCode >= 0) rowValues[mCtx.colCode] = codeVal;
-  if (mCtx.colZone >= 0) rowValues[mCtx.colZone] = payload.zone || '';
-  if (mCtx.colOwner >= 0) rowValues[mCtx.colOwner] = payload.owner || '';
-  if (mCtx.colPeriod >= 0) rowValues[mCtx.colPeriod] = billingLabel;
-  if (mCtx.colCurr >= 0) rowValues[mCtx.colCurr] = payload.currReading !== '' && payload.currReading !== null && payload.currReading !== undefined ? Number(payload.currReading) : '';
-  if (mCtx.colBill >= 0) rowValues[mCtx.colBill] = billVal;
-  if (mCtx.colStatus >= 0) rowValues[mCtx.colStatus] = fieldStatus;
-  if (mCtx.colReader >= 0) rowValues[mCtx.colReader] = readerVal;
-  if (mCtx.colTime >= 0) rowValues[mCtx.colTime] = nowStr;
-  if (mCtx.colImg >= 0) rowValues[mCtx.colImg] = uploadedPhoto.imageUrl || prevImageUrl;
-  if (mCtx.colNote >= 0) rowValues[mCtx.colNote] = finalNote;
-
-  let writtenRowNum = -1;
-  if (updatedRowIndex > 0) {
-    writtenRowNum = updatedRowIndex;
-  } else {
-    writtenRowNum = mCtx.sheet.getLastRow() + 1;
-    mCtx.codeToRow[targetNorm] = writtenRowNum;
-  }
-
-  // บังคับรูปแบบคอลัมน์รหัสเป็นตัวเลข (0) และคอลัมน์รอบเดือนเป็นข้อความ (@) ก่อนเขียน เพื่อไม่ให้ Sheets แปลง 12/2569 เป็นวันที่
-  if (mCtx.colCode >= 0) mCtx.sheet.getRange(writtenRowNum, mCtx.colCode + 1).setNumberFormat('0');
-  if (mCtx.colPeriod >= 0) mCtx.sheet.getRange(writtenRowNum, mCtx.colPeriod + 1).setNumberFormat('@');
-  mCtx.sheet.getRange(writtenRowNum, 1, 1, rowValues.length).setValues([rowValues]);
-
-  if (finalIsNew && writtenRowNum > 1) {
-    mCtx.sheet.getRange(writtenRowNum, 1, 1, rowValues.length).setBackground('#f3e8ff');
-    if (mCtx.colCode >= 0) mCtx.sheet.getRange(writtenRowNum, mCtx.colCode + 1).setFontWeight('bold').setFontColor('#6b21a8');
-  }
-
-  return {
-    ok: true,
-    clientId: payload.clientId || '',
-    code: String(codeVal),
-    upserted: updatedRowIndex > 0,
-    addedNewMeter: finalIsNew,
-    sheetName: mCtx.sheetName,
-    driveFileId: uploadedPhoto.fileId,
-    imageUrl: uploadedPhoto.imageUrl,
-    gps_saved: gpsSaved
-  };
-}
-
-/**
- * แก้ไขหรือเพิ่มข้อมูลหลักของมิเตอร์ใน ฐานข้อมูลมิเตอร์ (5 คอลัมน์) + สรุปตรวจสอบ + จดมิเตอร์_MM-YYYY + ฐานข้อมูล_Google_Map (เฉพาะแอดมิน)
- */
-function updateMeterMasterLocked_(ss, payload) {
-  const requestedSheet = String(payload.sheet || '').trim();
-  const mainSheet = (requestedSheet && ss.getSheetByName(requestedSheet))
-    || ss.getSheetByName(SHEET_MAIN)
-    || ss.getSheets()[0];
-
-  const billingLabel = String(payload.billingLabel || '').trim();
-  const codeVal = toSheetMeterCode_(payload.code);
-  const codeStr = String(codeVal).trim();
-  const originalCode = String(payload.originalCode || '').trim();
-  const owner = String(payload.owner || '').trim();
-  const zone = String(payload.zone || '').trim();
-  const address = String(payload.address || '').trim();
-  const customerType = String(payload.customerType || '').trim() || 'บ้านพักอาศัย';
-  const registryStatus = String(payload.registryStatus || '').trim() || 'ใช้งาน';
-  const hasPrev = payload.prevReading !== null && payload.prevReading !== undefined && payload.prevReading !== '' && !isNaN(Number(payload.prevReading));
-  const prevReading = hasPrev ? Number(payload.prevReading) : '';
-  const hasCurr = payload.currReading !== null && payload.currReading !== undefined && payload.currReading !== '' && !isNaN(Number(payload.currReading));
-  const currReading = hasCurr ? Number(payload.currReading) : '';
-
-  if (!codeStr || !owner) {
-    throw new Error('กรุณาระบุรหัสมิเตอร์และชื่อผู้ใช้น้ำ');
-  }
-
-  const ctx = buildMainSheetContext_(mainSheet);
-  if (!ctx) throw new Error('ไม่พบหัวตารางในแท็บฐานข้อมูลมิเตอร์');
-
-  const origNorm = originalCode ? normalizeMeterCode_(originalCode) : '';
-  const newNorm = normalizeMeterCode_(codeStr);
-  const matchedRow = (origNorm && ctx.codeToRow[origNorm]) || ctx.codeToRow[newNorm] || -1;
-
-  let actionType = 'added';
-  if (matchedRow > 0) {
-    const rowVals = mainSheet.getRange(matchedRow, 1, 1, ctx.totalCols).getValues()[0];
-    while (rowVals.length < ctx.totalCols) rowVals.push('');
-    if (ctx.idxCode >= 0) rowVals[ctx.idxCode] = codeVal;
-    if (ctx.idxOwner >= 0) rowVals[ctx.idxOwner] = owner;
-    if (ctx.idxZone >= 0) rowVals[ctx.idxZone] = zone;
-    if (ctx.idxType >= 0) rowVals[ctx.idxType] = customerType;
-    if (ctx.idxRegStatus >= 0) rowVals[ctx.idxRegStatus] = registryStatus;
-    if (ctx.idxAddr >= 0) rowVals[ctx.idxAddr] = address;
-    mainSheet.getRange(matchedRow, 1, 1, ctx.totalCols).setValues([rowVals]);
-    if (ctx.idxCode >= 0) mainSheet.getRange(matchedRow, ctx.idxCode + 1).setNumberFormat('0');
-    actionType = 'updated';
-  } else {
-    const newRow = new Array(ctx.totalCols).fill('');
-    if (ctx.idxCode >= 0) newRow[ctx.idxCode] = codeVal;
-    if (ctx.idxOwner >= 0) newRow[ctx.idxOwner] = owner;
-    if (ctx.idxZone >= 0) newRow[ctx.idxZone] = zone;
-    if (ctx.idxType >= 0) newRow[ctx.idxType] = customerType;
-    if (ctx.idxRegStatus >= 0) newRow[ctx.idxRegStatus] = registryStatus;
-    if (ctx.idxAddr >= 0) newRow[ctx.idxAddr] = address;
-    const appendedRowNum = mainSheet.getLastRow() + 1;
-    mainSheet.getRange(appendedRowNum, 1, 1, ctx.totalCols).setValues([newRow]);
-    if (ctx.idxCode >= 0) mainSheet.getRange(appendedRowNum, ctx.idxCode + 1).setNumberFormat('0');
-    actionType = 'added';
-  }
-
-  // ซิงก์ข้อมูลหลัก + เลขฐานเดือนก่อน (คอลัมน์ D) เข้าแท็บ สรุปตรวจสอบ
-  const summaryUpdated = syncRowToSummarySheet_(ss, {
-    code: codeVal,
-    originalCode: originalCode,
-    zone: zone,
-    owner: owner,
-    prevReading: hasPrev ? prevReading : ''
-  });
-
-  // ซิงก์แท็บรายเดือน จดมิเตอร์_MM-YYYY (11 คอลัมน์)
-  let monthlyUpdated = false;
-  if (billingLabel) {
-    const monthlySheetName = 'จดมิเตอร์_' + billingLabel.replace('/', '-');
-    const existingMonthlySheet = ss.getSheetByName(monthlySheetName);
-    if (existingMonthlySheet || hasCurr) {
-      const mCtx = buildMonthlySheetContext_(ss, billingLabel);
-      const mRowIdx = (origNorm && mCtx.codeToRow[origNorm]) || mCtx.codeToRow[newNorm] || -1;
-      const settings = readSystemSettings_(ss);
-      const calcCfg = {
-        waterRate: payload.waterRate !== undefined && !isNaN(Number(payload.waterRate)) ? Number(payload.waterRate) : settings.waterRate,
-        waterRateTier2: payload.waterRateTier2 !== undefined && !isNaN(Number(payload.waterRateTier2)) ? Number(payload.waterRateTier2) : settings.waterRateTier2,
-        waterRateTier3: payload.waterRateTier3 !== undefined && !isNaN(Number(payload.waterRateTier3)) ? Number(payload.waterRateTier3) : settings.waterRateTier3,
-        serviceFee: payload.serviceFee !== undefined && !isNaN(Number(payload.serviceFee)) ? Number(payload.serviceFee) : settings.serviceFee
-      };
-      const nowStr = Utilities.formatDate(new Date(), 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
-
-      if (mRowIdx > 0) {
-        const prevRow = mCtx.sheet.getRange(mRowIdx, 1, 1, mCtx.totalCols).getValues()[0];
-        while (prevRow.length < mCtx.totalCols) prevRow.push('');
-        if (mCtx.colCode >= 0) prevRow[mCtx.colCode] = codeVal;
-        if (mCtx.colZone >= 0) prevRow[mCtx.colZone] = zone;
-        if (mCtx.colOwner >= 0) prevRow[mCtx.colOwner] = owner;
-        if (mCtx.colPeriod >= 0) prevRow[mCtx.colPeriod] = billingLabel;
-        if (hasCurr) {
-          if (mCtx.colCurr >= 0) prevRow[mCtx.colCurr] = currReading;
-          if (mCtx.colBill >= 0) prevRow[mCtx.colBill] = hasPrev ? calculateTieredWaterBill_(Math.max(0, currReading - prevReading), calcCfg) : '';
-          if (mCtx.colTime >= 0) prevRow[mCtx.colTime] = nowStr;
-        } else {
-          if (mCtx.colCurr >= 0) prevRow[mCtx.colCurr] = '';
-          if (mCtx.colBill >= 0) prevRow[mCtx.colBill] = '';
-        }
-        if (mCtx.colCode >= 0) mCtx.sheet.getRange(mRowIdx, mCtx.colCode + 1).setNumberFormat('0');
-        if (mCtx.colPeriod >= 0) mCtx.sheet.getRange(mRowIdx, mCtx.colPeriod + 1).setNumberFormat('@');
-        mCtx.sheet.getRange(mRowIdx, 1, 1, prevRow.length).setValues([prevRow]);
-        monthlyUpdated = true;
-      } else if (hasCurr) {
-        const rowValues = new Array(mCtx.totalCols).fill('');
-        if (mCtx.colCode >= 0) rowValues[mCtx.colCode] = codeVal;
-        if (mCtx.colZone >= 0) rowValues[mCtx.colZone] = zone;
-        if (mCtx.colOwner >= 0) rowValues[mCtx.colOwner] = owner;
-        if (mCtx.colPeriod >= 0) rowValues[mCtx.colPeriod] = billingLabel;
-        if (mCtx.colCurr >= 0) rowValues[mCtx.colCurr] = currReading;
-        if (mCtx.colBill >= 0) rowValues[mCtx.colBill] = hasPrev ? calculateTieredWaterBill_(Math.max(0, currReading - prevReading), calcCfg) : '';
-        if (mCtx.colStatus >= 0) rowValues[mCtx.colStatus] = 'ปกติ';
-        if (mCtx.colReader >= 0) rowValues[mCtx.colReader] = payload.readerName || 'แอดมิน';
-        if (mCtx.colTime >= 0) rowValues[mCtx.colTime] = nowStr;
-        if (mCtx.colNote >= 0) rowValues[mCtx.colNote] = '[แอดมินแก้ไข/เพิ่มข้อมูล]';
-        const newMRow = mCtx.sheet.getLastRow() + 1;
-        if (mCtx.colCode >= 0) mCtx.sheet.getRange(newMRow, mCtx.colCode + 1).setNumberFormat('0');
-        if (mCtx.colPeriod >= 0) mCtx.sheet.getRange(newMRow, mCtx.colPeriod + 1).setNumberFormat('@');
-        mCtx.sheet.getRange(newMRow, 1, 1, rowValues.length).setValues([rowValues]);
-        monthlyUpdated = true;
-      }
-    }
-  }
-
-  // ซิงก์แท็บพิกัด GPS (ฐานข้อมูล_Google_Map)
-  let gpsUpdated = false;
-  const hasLat = payload.lat !== null && payload.lat !== undefined && payload.lat !== '' && !isNaN(Number(payload.lat));
-  const hasLng = payload.lng !== null && payload.lng !== undefined && payload.lng !== '' && !isNaN(Number(payload.lng));
-  const gpsName = payload.gpsSheetName || SHEET_GPS_DB;
-  const existingGpsSheet = ss.getSheetByName(gpsName);
-  if ((hasLat && hasLng) || (existingGpsSheet && originalCode)) {
-    const gpsCtx = buildGpsSheetContext_(ss, gpsName);
-    const oldGpsRow = (origNorm && gpsCtx.codeToRow[origNorm]) || gpsCtx.codeToRow[newNorm] || -1;
-    if (oldGpsRow > 0) {
-      gpsCtx.sheet.getRange(oldGpsRow, 1, 1, 4).setValues([[codeVal, zone, owner, address]]);
-      gpsCtx.sheet.getRange(oldGpsRow, 1).setNumberFormat('0');
-      if (origNorm && origNorm !== newNorm) {
-        delete gpsCtx.codeToRow[origNorm];
-        gpsCtx.codeToRow[newNorm] = oldGpsRow;
-      }
-    }
-    if (hasLat && hasLng) {
-      gpsUpdated = upsertGpsFast_(gpsCtx, {
-        code: codeVal,
-        zone: zone,
-        owner: owner,
-        address: address,
-        lat: Number(payload.lat),
-        lng: Number(payload.lng),
-        gpsAccuracy: payload.gpsAccuracy !== undefined && payload.gpsAccuracy !== null ? Number(payload.gpsAccuracy) : 1
-      }, true);
-    }
-  }
-
-  return {
-    actionType: actionType,
-    code: codeStr,
-    sheetName: mainSheet.getName(),
-    summaryUpdated: summaryUpdated,
-    monthlyUpdated: monthlyUpdated,
-    gpsUpdated: gpsUpdated
-  };
-}
-
-/**
- * เปิดรอบบิลเดือนใหม่บน Google Sheets (Rollover สำหรับโครงสร้าง 6 แท็บ):
- * 1) สำรองแท็บ สรุปตรวจสอบ รอบเก่าเก็บไว้เป็น สรุปตรวจสอบ_<รอบเก่า> (เก็บเป็นค่าคงที่ถาวร)
- * 2) สร้างแท็บ จดมิเตอร์_<รอบใหม่> (11 คอลัมน์ A-K)
- * 3) ยกยอดเลขเดือนเก่าใน สรุปตรวจสอบ ไปเป็นคอลัมน์ D (เลขเดือนก่อน), ล้างช่อง Gemini/Claude (I-J),
- *    และเปลี่ยนสูตรใน สรุปตรวจสอบ ให้ชี้ไปยังแท็บ จดมิเตอร์_<รอบใหม่> อัตโนมัติ
- * 4) อัปเดต รอบบิลปัจจุบัน ในแท็บ ตั้งค่าระบบ
- */
-function rolloverBillingLocked_(ss, payload) {
-  const fromBillingLabel = String(payload.fromBillingLabel || '').trim();
-  const toBillingLabel = String(payload.toBillingLabel || '').trim();
-  if (!toBillingLabel) {
-    throw new Error('ไม่ได้ระบุรอบบิลเดือนใหม่ (toBillingLabel)');
-  }
-
-  const props = PropertiesService.getScriptProperties();
-  const rolloverKey = fromBillingLabel + '->' + toBillingLabel;
-  const lastRolloverKey = String(props.getProperty('LAST_ROLLOVER_KEY') || '').trim();
-  if (lastRolloverKey && lastRolloverKey === rolloverKey && !payload.force) {
-    return {
-      alreadyRolledOver: true,
-      fromBillingLabel: fromBillingLabel,
-      toBillingLabel: toBillingLabel,
-      rolledCount: 0,
-      newMonthlySheetName: 'จดมิเตอร์_' + toBillingLabel.replace('/', '-')
-    };
-  }
-
-  const fromMonthlyName = fromBillingLabel ? ('จดมิเตอร์_' + fromBillingLabel.replace('/', '-')) : '';
-  const toMonthlyName = 'จดมิเตอร์_' + toBillingLabel.replace('/', '-');
-  const newMonthlyCtx = buildMonthlySheetContext_(ss, toBillingLabel);
-
-  const fallbackReadings = (payload.fallbackReadings && typeof payload.fallbackReadings === 'object') ? payload.fallbackReadings : {};
-  const fromMonthlyInfo = fromBillingLabel ? loadMonthlyReadingsLookup_(ss, fromBillingLabel) : { exists: false, map: {} };
-
-  let rolledCount = 0;
-  let totalRows = 0;
-  let archiveSheetName = '';
-
-  const sumSheet = ss.getSheetByName(SHEET_SUMMARY);
-  if (sumSheet && sumSheet.getLastRow() > 1) {
-    // 1) สำรองแท็บ สรุปตรวจสอบ รอบเก่าเป็นค่าคงที่ (ไม่กระทบสูตรรอบใหม่)
-    if (fromBillingLabel) {
-      const candidateArchive = 'สรุปตรวจสอบ_' + fromBillingLabel.replace('/', '-');
-      if (!ss.getSheetByName(candidateArchive)) {
-        const archived = sumSheet.copyTo(ss);
-        archived.setName(candidateArchive);
-        const fullRange = archived.getDataRange();
-        fullRange.copyTo(fullRange, SpreadsheetApp.CopyPasteType.PASTE_VALUES, false);
-        archiveSheetName = candidateArchive;
-      }
-    }
-
-    // 2) หาแถวหัวตารางและช่วงข้อมูลใน สรุปตรวจสอบ
-    const lastRow = sumSheet.getLastRow();
-    const lastCol = Math.max(sumSheet.getLastColumn(), 12);
-    const headScan = Math.min(lastRow, 5);
-    const headRows = sumSheet.getRange(1, 1, headScan, lastCol).getDisplayValues();
-    let headerRowIdx = 0;
-    for (let r = 0; r < headRows.length; r++) {
-      const joined = headRows[r].join(' ');
-      if (joined.indexOf('รหัสมิเตอร์') !== -1 || /\\d{2}\\/\\d{4}/.test(joined)) {
-        headerRowIdx = r;
-      }
-    }
-    const dataStartRow = headerRowIdx + 2;
-
-    // หาแถวข้อมูลสุดท้าย (ก่อนแถว "รวมทั้งหมด" ถ้ามี)
-    const colAVals = sumSheet.getRange(dataStartRow, 1, lastRow - dataStartRow + 1, 1).getDisplayValues();
-    let dataEndRow = lastRow;
-    for (let i = colAVals.length - 1; i >= 0; i--) {
-      const v = String(colAVals[i][0] || '').trim();
-      if (!v || v.indexOf('รวม') !== -1) {
-        dataEndRow = dataStartRow + i - 1;
-      } else {
-        break;
-      }
-    }
-    totalRows = Math.max(0, dataEndRow - dataStartRow + 1);
-
-    if (totalRows > 0) {
-      const codes = sumSheet.getRange(dataStartRow, 1, totalRows, 1).getDisplayValues();
-      const oldColD = sumSheet.getRange(dataStartRow, 4, totalRows, 1).getValues();
-      const oldColE = sumSheet.getRange(dataStartRow, 5, totalRows, 1).getDisplayValues();
-      const newColD = [];
-
-      for (let i = 0; i < totalRows; i++) {
-        const cStr = String(codes[i][0] || '').trim();
-        const norm = cStr ? normalizeMeterCode_(cStr) : '';
-        let latestNum = null;
-
-        const eRaw = String(oldColE[i][0] || '').replace(/,/g, '').trim();
-        if (eRaw !== '' && !isNaN(Number(eRaw))) latestNum = Number(eRaw);
-
-        if (latestNum === null && norm && fromMonthlyInfo.exists) {
-          const mRec = fromMonthlyInfo.map[norm] || fromMonthlyInfo.map[cStr];
-          if (mRec && mRec.currReading !== null && !isNaN(Number(mRec.currReading))) {
-            latestNum = Number(mRec.currReading);
-          }
-        }
-        if (latestNum === null && norm && fallbackReadings[norm] !== undefined && fallbackReadings[norm] !== null && !isNaN(Number(fallbackReadings[norm]))) {
-          latestNum = Number(fallbackReadings[norm]);
-        }
-
-        if (latestNum !== null) {
-          newColD.push([latestNum]);
-          rolledCount++;
-        } else {
-          newColD.push([oldColD[i][0]]);
-        }
-      }
-
-      // เขียนยอดยกมาลงคอลัมน์ D และล้างช่อง Gemini/Claude (คอลัมน์ I-J) สำหรับเดือนใหม่
-      sumSheet.getRange(dataStartRow, 4, totalRows, 1).setValues(newColD);
-      sumSheet.getRange(dataStartRow, 9, totalRows, 2).clearContent();
-    }
-
-    // 3) อัปเดตหัวตารางรอบเดือนใน สรุปตรวจสอบ (D -> fromBillingLabel, E/I/J -> toBillingLabel)
-    for (let r = 1; r <= headerRowIdx + 1; r++) {
-      const hVals = sumSheet.getRange(r, 1, 1, lastCol).getDisplayValues()[0];
-      for (let c = 0; c < hVals.length; c++) {
-        const txt = String(hVals[c] || '');
-        if (!txt) continue;
-        if (c === 3 && fromBillingLabel) {
-          if (/\\d{2}\\/\\d{4}/.test(txt)) {
-            const cell = sumSheet.getRange(r, c + 1);
-            cell.setNumberFormat('@');
-            cell.setValue(txt.replace(/\\d{2}\\/\\d{4}/, fromBillingLabel));
-          }
-        } else if ((c === 4 || c === 8 || c === 9) && toBillingLabel) {
-          if (/\\d{2}\\/\\d{4}/.test(txt)) {
-            const cell = sumSheet.getRange(r, c + 1);
-            cell.setNumberFormat('@');
-            cell.setValue(txt.replace(/\\d{2}\\/\\d{4}/, toBillingLabel));
-          }
-        }
-      }
-    }
-
-    // 4) เปลี่ยนชื่อแท็บในสูตรของ สรุปตรวจสอบ (คอลัมน์ E, H, L) จาก จดมิเตอร์_<เก่า> เป็น จดมิเตอร์_<ใหม่>
-    if (fromMonthlyName && fromMonthlyName !== toMonthlyName && totalRows > 0) {
-      const formulaCols = [5, 8, 12]; // E, H, L
-      for (let k = 0; k < formulaCols.length; k++) {
-        const col = formulaCols[k];
-        const fRange = sumSheet.getRange(dataStartRow, col, totalRows, 1);
-        const formulas = fRange.getFormulas();
-        let changed = false;
-        for (let i = 0; i < formulas.length; i++) {
-          if (formulas[i][0] && formulas[i][0].indexOf(fromMonthlyName) !== -1) {
-            formulas[i][0] = formulas[i][0].split(fromMonthlyName).join(toMonthlyName);
-            changed = true;
-          }
-        }
-        if (changed) {
-          // เขียนเฉพาะเซลล์ที่มีสูตร เพื่อไม่ไปทับเซลล์ว่างที่ ARRAYFORMULA ขยายลงมา
-          for (let i = 0; i < formulas.length; i++) {
-            if (formulas[i][0]) {
-              sumSheet.getRange(dataStartRow + i, col).setFormula(formulas[i][0]);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // 5) อัปเดต รอบบิลปัจจุบัน ในแท็บ ตั้งค่าระบบ
-  saveSystemSettingsLocked_(ss, { activeBillingPeriod: toBillingLabel });
-  props.setProperty('LAST_ROLLOVER_KEY', rolloverKey);
-  props.setProperty('ACTIVE_BILLING_PERIOD', toBillingLabel);
-
-  return {
-    alreadyRolledOver: false,
-    fromBillingLabel: fromBillingLabel,
-    toBillingLabel: toBillingLabel,
-    rolledCount: rolledCount,
-    totalRows: totalRows,
-    archiveSheetName: archiveSheetName,
-    newMonthlySheetName: newMonthlyCtx.sheetName
-  };
-}
-
-/**
- * HTTP GET: ปิดการแจกข้อมูลมิเตอร์ผ่าน GET เพื่อป้องกันบุคคลภายนอกที่รู้ลิงก์ /exec เปิดดูข้อมูลได้โดยตรง
- */
-function doGet(e) {
-  const cb = e && e.parameter ? e.parameter.callback : '';
-  return buildJsonResponse_({
-    status: 'ok',
-    service: 'Smart Water Meter API v2',
-    supportsBatch: true,
-    schemaVersion: 2,
-    auth_required: true,
-    message: 'API พร้อมใช้งาน (ต้องยืนยันรหัสผ่านเจ้าหน้าที่ผ่าน Web App)'
-  }, cb);
-}
-
-/**
- * HTTP POST: ตรวจสอบรหัส PIN ทุกคำขอ + LockService ป้องกันเขียนชนกัน + รองรับ save_batch
- */
-function doPost(e) {
-  try {
-    const payload = JSON.parse(e.postData.contents);
-
-    // 1) ตรวจสอบรหัสผ่านเข้าสู่ระบบเจ้าหน้าที่ (READER_PIN หรือ ADMIN_PIN)
-    if (payload.action === 'verify_staff_pin') {
-      const check = verifyStaffAccess_(payload.pin);
-      if (!check.configured) {
-        return buildJsonResponse_({
-          status: 'error',
-          message: 'ยังไม่ได้ตั้งค่า READER_PIN หรือ ADMIN_PIN ใน Script Properties ของ Google Apps Script'
-        });
-      }
-      if (!check.valid) {
-        Utilities.sleep(800);
-        return buildJsonResponse_({ status: 'ok', valid: false });
-      }
-      return buildJsonResponse_({ status: 'ok', valid: true, role: check.role, supportsBatch: true, schemaVersion: 2 });
-    }
-
-    // 2) ตรวจสอบรหัส PIN แอดมิน
-    if (payload.action === 'verify_admin_pin') {
-      const savedPin = String(PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '').trim();
-      if (!savedPin) {
-        return buildJsonResponse_({
-          status: 'error',
-          message: 'ยังไม่ได้ตั้งค่า ADMIN_PIN ใน Script Properties ของ Google Apps Script'
-        });
-      }
-      const inputPin = String(payload.pin || '').trim();
-      const isValid = inputPin !== '' && inputPin === savedPin;
-      if (!isValid) Utilities.sleep(800);
-      return buildJsonResponse_({ status: 'ok', valid: isValid });
-    }
-
-    // 3) เปลี่ยนรหัส PIN แอดมิน
-    if (payload.action === 'change_admin_pin') {
-      const props = PropertiesService.getScriptProperties();
-      const savedPin = String(props.getProperty('ADMIN_PIN') || '').trim();
-      const currentPin = String(payload.currentPin || '').trim();
-      const newPin = String(payload.newPin || '').replace(/\\D/g, '').trim();
-      if (!savedPin || currentPin !== savedPin) {
-        Utilities.sleep(800);
-        return buildJsonResponse_({ status: 'error', message: 'รหัส PIN แอดมินเดิมไม่ถูกต้อง ไม่มีสิทธิ์เปลี่ยนรหัส' });
-      }
-      if (newPin.length < 4 || newPin.length > 6) {
-        return buildJsonResponse_({ status: 'error', message: 'รหัส PIN ใหม่ต้องเป็นตัวเลข 4-6 หลัก' });
-      }
-      props.setProperty('ADMIN_PIN', newPin);
-      return buildJsonResponse_({ status: 'ok', updated: true });
-    }
-
-    // 4) เปลี่ยนรหัส PIN คนจดมิเตอร์
-    if (payload.action === 'change_reader_pin') {
-      const props = PropertiesService.getScriptProperties();
-      const savedAdminPin = String(props.getProperty('ADMIN_PIN') || '').trim();
-      const currentAdminPin = String(payload.currentAdminPin || '').trim();
-      const newPin = String(payload.newPin || '').replace(/\\D/g, '').trim();
-      if (!savedAdminPin || currentAdminPin !== savedAdminPin) {
-        Utilities.sleep(800);
-        return buildJsonResponse_({ status: 'error', message: 'เฉพาะแอดมินเท่านั้นที่มีสิทธิ์เปลี่ยนรหัสคนจดมิเตอร์' });
-      }
-      if (newPin.length < 4 || newPin.length > 6) {
-        return buildJsonResponse_({ status: 'error', message: 'รหัสผ่านคนจดมิเตอร์ต้องเป็นตัวเลข 4-6 หลัก' });
-      }
-      props.setProperty('READER_PIN', newPin);
-      return buildJsonResponse_({ status: 'ok', updated: true });
-    }
-
-    // 5) บังคับตรวจสอบสิทธิ์เจ้าหน้าที่ทุกคำสั่ง
-    const auth = verifyStaffAccess_(payload.pin);
-    if (!auth.configured) {
-      return buildJsonResponse_({
-        status: 'error',
-        unauthorized: true,
-        message: 'ยังไม่ได้ตั้งค่า READER_PIN หรือ ADMIN_PIN ใน Script Properties'
-      });
-    }
-    if (!auth.valid) {
-      Utilities.sleep(800);
-      return buildJsonResponse_({
-        status: 'error',
-        unauthorized: true,
-        message: 'รหัสผ่านเจ้าหน้าที่ไม่ถูกต้องหรือถูกเปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่'
-      });
-    }
-
-    const ss = getTargetSpreadsheet_();
-
-    // 6) ดึงฐานข้อมูลมิเตอร์ + ฐานเดือนก่อน (สรุปตรวจสอบ) + สถานะรอบบิล + พิกัด GPS + ตั้งค่าระบบ
-    if (payload.action === 'get_meters') {
-      const requestedSheet = String(payload.sheet || '').trim();
-      const requestedGpsSheet = String(payload.gpsSheet || '').trim();
-      const requestedBillingLabel = String(payload.billingLabel || '').trim();
-      const result = readMetersDatabase_(ss, requestedSheet, requestedGpsSheet, requestedBillingLabel);
-      result.role = auth.role;
-      return buildJsonResponse_(result);
-    }
-
-    // 6.1) ดึงประวัติการใช้น้ำย้อนหลังทุกเดือนของมิเตอร์รายบุคคล (จากทุกแท็บ จดมิเตอร์_MM-YYYY)
-    if (payload.action === 'get_meter_history') {
-      const targetCode = String(payload.code || '').trim();
-      if (!targetCode) return buildJsonResponse_({ status: 'error', message: 'กรุณาระบุรหัสมิเตอร์' });
-      return buildJsonResponse_(readMeterHistory_(ss, targetCode));
-    }
-
-    // 6.2) ดึงรูปภาพมิเตอร์จาก Google Drive เป็น Base64 Data URL (สำหรับแสดงในแอปแม้ไฟล์เป็นส่วนตัว)
-    if (payload.action === 'get_drive_photo') {
-      return buildJsonResponse_(getDrivePhotoDataUrl_(payload.fileId || payload.imageUrl || ''));
-    }
-
-    // 6.3) แนบหรือเปลี่ยนรูปถ่ายมิเตอร์สำหรับรอบเดือนที่เลือกในประวัติย้อนหลัง
-    if (payload.action === 'attach_history_photo') {
-      const folderMemo = {};
-      const uploadedPhoto = uploadPhotoToDriveIfPresent_(payload, folderMemo);
-      const lock = LockService.getScriptLock();
-      if (!lock.tryLock(15000)) {
-        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
-      }
-      try {
-        const res = attachPhotoToHistoryRecordLocked_(ss, payload, uploadedPhoto);
-        SpreadsheetApp.flush();
-        return buildJsonResponse_(res);
-      } finally {
-        lock.releaseLock();
-      }
-    }
-
-    // 6.5) บันทึกอัตราค่าน้ำ/ตั้งค่าลงแท็บ ตั้งค่าระบบ (เฉพาะแอดมิน)
-    if (payload.action === 'save_settings') {
-      const adminCheck = verifyAdminPin_(payload.adminPin || payload.pin);
-      if (!adminCheck.configured || !adminCheck.valid) {
-        Utilities.sleep(800);
-        return buildJsonResponse_({ status: 'error', adminRequired: true, message: 'เฉพาะแอดมินเท่านั้นที่มีสิทธิ์แก้ไขตั้งค่าระบบ' });
-      }
-      const lock = LockService.getScriptLock();
-      if (!lock.tryLock(15000)) {
-        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
-      }
-      try {
-        const updated = saveSystemSettingsLocked_(ss, payload);
-        SpreadsheetApp.flush();
-        return buildJsonResponse_({ status: 'ok', updated: updated, settings: readSystemSettings_(ss) });
-      } finally {
-        lock.releaseLock();
-      }
-    }
-
-    // 7) อัปเดตพิกัด GPS เฉพาะในแท็บ ฐานข้อมูล_Google_Map (ภายใต้ LockService)
-    if (payload.action === 'update_gps') {
-      const lock = LockService.getScriptLock();
-      if (!lock.tryLock(15000)) {
-        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
-      }
-      try {
-        const gpsCtx = buildGpsSheetContext_(ss, payload.gpsSheetName || SHEET_GPS_DB);
-        const gpsSaved = upsertGpsFast_(gpsCtx, {
-          code: String(payload.code || '').trim(),
-          zone: payload.zone || '',
-          owner: payload.owner || '',
-          address: payload.address || '',
-          lat: payload.lat !== null && payload.lat !== '' ? Number(payload.lat) : null,
-          lng: payload.lng !== null && payload.lng !== '' ? Number(payload.lng) : null,
-          gpsAccuracy: payload.gpsAccuracy !== undefined ? payload.gpsAccuracy : null
-        }, true);
-        SpreadsheetApp.flush();
-        return buildJsonResponse_({ status: 'ok', gps_updated: gpsSaved });
-      } finally {
-        lock.releaseLock();
-      }
-    }
-
-    // 7.5) แก้ไข / เพิ่มข้อมูลฐานข้อมูลมิเตอร์ (เฉพาะแอดมิน ภายใต้ LockService)
-    if (payload.action === 'update_meter_master') {
-      const adminCheck = verifyAdminPin_(payload.adminPin || payload.pin);
-      if (!adminCheck.configured || !adminCheck.valid) {
-        Utilities.sleep(800);
-        return buildJsonResponse_({
-          status: 'error',
-          adminRequired: true,
-          message: 'เฉพาะแอดมินเท่านั้นที่มีสิทธิ์แก้ไขหรือเพิ่มข้อมูลมิเตอร์บน Google Sheets'
-        });
-      }
-      const lock = LockService.getScriptLock();
-      if (!lock.tryLock(15000)) {
-        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
-      }
-      try {
-        const res = updateMeterMasterLocked_(ss, payload);
-        SpreadsheetApp.flush();
-        return buildJsonResponse_({
-          status: 'ok',
-          supportsBatch: true,
-          action: 'update_meter_master',
-          result: res.actionType,
-          code: res.code,
-          sheetName: res.sheetName,
-          summaryUpdated: res.summaryUpdated,
-          monthlyUpdated: res.monthlyUpdated,
-          gpsUpdated: res.gpsUpdated
-        });
-      } finally {
-        lock.releaseLock();
-      }
-    }
-
-    // 7.6) เปิดรอบบิลเดือนใหม่ / ยกยอดขึ้นรอบถัดไปบน Google Sheets (เฉพาะแอดมิน ภายใต้ LockService)
-    if (payload.action === 'rollover_billing') {
-      const adminCheck = verifyAdminPin_(payload.adminPin || payload.pin);
-      if (!adminCheck.configured || !adminCheck.valid) {
-        Utilities.sleep(800);
-        return buildJsonResponse_({
-          status: 'error',
-          adminRequired: true,
-          message: 'เฉพาะแอดมินเท่านั้นที่มีสิทธิ์เปิดรอบบิลเดือนใหม่บน Google Sheets'
-        });
-      }
-      const lock = LockService.getScriptLock();
-      if (!lock.tryLock(25000)) {
-        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองเปิดรอบบิลใหม่อีกครั้ง' });
-      }
-      try {
-        const res = rolloverBillingLocked_(ss, payload);
-        SpreadsheetApp.flush();
-        return buildJsonResponse_({
-          status: 'ok',
-          supportsBatch: true,
-          action: 'rollover_billing',
-          alreadyRolledOver: res.alreadyRolledOver,
-          fromBillingLabel: res.fromBillingLabel,
-          toBillingLabel: res.toBillingLabel,
-          rolledCount: res.rolledCount,
-          totalRows: res.totalRows || 0,
-          archiveSheetName: res.archiveSheetName || '',
-          newMonthlySheetName: res.newMonthlySheetName
-        });
-      } finally {
-        lock.releaseLock();
-      }
-    }
-
-    // 8) บันทึกเป็นชุด (save_batch) — อัปโหลดรูปลงโฟลเดอร์เดือนก่อนแล้วเข้า Lock เขียนชีตรวดเดียว
-    if (payload.action === 'save_batch') {
-      const items = Array.isArray(payload.items) ? payload.items : [];
-      if (items.length === 0) {
-        return buildJsonResponse_({ status: 'ok', batch: true, results: [] });
-      }
-
-      const folderMemo = {};
-      const prepared = [];
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i] || {};
-        try {
-          const uploaded = uploadPhotoToDriveIfPresent_(item, folderMemo);
-          prepared.push({ item: item, uploaded: uploaded, uploadErr: null });
-        } catch (uErr) {
-          prepared.push({ item: item, uploaded: { imageUrl: '', fileId: '', savedFileName: '' }, uploadErr: uErr.message || String(uErr) });
-        }
-      }
-
-      const lock = LockService.getScriptLock();
-      if (!lock.tryLock(20000)) {
-        return buildJsonResponse_({ status: 'error', retryable: true, message: 'เซิร์ฟเวอร์มีคิวบันทึกพร้อมกันหลายคน ระบบจะลองส่งใหม่ให้อัตโนมัติ' });
-      }
-      const results = [];
-      try {
-        const sharedCtx = { monthlyMap: {}, mainCtx: null, gpsMap: {} };
-        for (let i = 0; i < prepared.length; i++) {
-          const entry = prepared[i];
-          if (entry.uploadErr) {
-            results.push({ ok: false, clientId: entry.item.clientId || '', code: entry.item.code || '', error: entry.uploadErr });
-            continue;
-          }
-          try {
-            const res = writeSingleReadingLocked_(ss, entry.item, entry.uploaded, sharedCtx);
-            results.push(res);
-          } catch (wErr) {
-            results.push({ ok: false, clientId: entry.item.clientId || '', code: entry.item.code || '', error: wErr.message || String(wErr) });
-          }
-        }
-        SpreadsheetApp.flush();
-      } finally {
-        lock.releaseLock();
-      }
-      return buildJsonResponse_({ status: 'ok', batch: true, supportsBatch: true, results: results });
-    }
-
-    // 9) บันทึกเดี่ยว (save_reading)
-    if (payload.action === 'save_reading' || !payload.action) {
-      const folderMemo = {};
-      const uploadedPhoto = uploadPhotoToDriveIfPresent_(payload, folderMemo);
-
-      const lock = LockService.getScriptLock();
-      if (!lock.tryLock(15000)) {
-        return buildJsonResponse_({ status: 'error', retryable: true, message: 'ระบบกำลังบันทึกข้อมูลจากเครื่องอื่น กรุณาลองใหม่อีกครั้ง' });
-      }
-      try {
-        const sharedCtx = { monthlyMap: {}, mainCtx: null, gpsMap: {} };
-        const res = writeSingleReadingLocked_(ss, payload, uploadedPhoto, sharedCtx);
-        SpreadsheetApp.flush();
-        return buildJsonResponse_({
-          status: 'ok',
-          supportsBatch: true,
-          clientId: res.clientId,
-          upserted: res.upserted,
-          addedNewMeter: res.addedNewMeter,
-          sheetName: res.sheetName,
-          driveFileId: res.driveFileId,
-          imageUrl: res.imageUrl,
-          gps_saved: res.gps_saved
-        });
-      } finally {
-        lock.releaseLock();
-      }
-    }
-
-    return buildJsonResponse_({ status: 'error', message: 'ไม่รู้จักคำสั่ง: ' + String(payload.action) });
-  } catch (err) {
-    return buildJsonResponse_({ status: 'error', message: err.message || String(err) });
-  }
-}
-
-/**
- * แปลงรอบเดือน MM/YYYY เป็นตัวเลขเรียงลำดับ (เช่น 12/2569 -> 256912)
- */
-function parseBillingPeriodOrder_(label) {
-  const m = String(label || '').trim().match(/^(\d{1,2})[\/\-](\d{4})$/);
-  if (!m) return 0;
-  return (Number(m[2]) * 100) + Number(m[1]);
-}
-
-/**
- * อ่านประวัติการใช้น้ำย้อนหลังทุกเดือนของมิเตอร์รายบุคคลจากทุกแท็บ จดมิเตอร์_MM-YYYY
- * พร้อมคำนวณหน่วยน้ำที่ใช้แต่ละรอบและคืนลิงก์รูปถ่าย Google Drive
- */
-function readMeterHistory_(ss, targetCode, fallbackSettings) {
-  const normTarget = normalizeMeterCode_(targetCode);
-  if (!normTarget) return { status: 'ok', code: String(targetCode || ''), history: [] };
-
-  const settings = fallbackSettings || readSystemSettings_(ss);
-  const issueStatuses = ['บ้านปิด/เข้าไม่ได้', 'น้ำท่วม/โคลนกลบ', 'มิเตอร์ชำรุด/ไม่หมุน'];
-  const sheets = ss.getSheets();
-  const recordsByPeriod = {};
-
-  for (let s = 0; s < sheets.length; s++) {
-    const sh = sheets[s];
-    const name = String(sh.getName() || '').trim();
-    const match = name.match(/^จดมิเตอร์_(\d{1,2})[-\/](\d{4})$/);
-    if (!match) continue;
-    const mm = (match[1].length === 1 ? '0' : '') + match[1];
-    const yyyy = match[2];
-    const periodLabel = mm + '/' + yyyy;
-
-    if (sh.getLastRow() <= 1) continue;
-    const range = sh.getDataRange();
-    const vals = range.getValues();
-    const disp = range.getDisplayValues();
-    const headerRowIdx = findHeaderRowIndex_(disp);
-    const headers = disp[headerRowIdx] || [];
-
-    const idxCode = detectColIdx_(headers, ['รหัสมิเตอร์', 'รหัสประจำมิเตอร์', 'เลขผู้ใช้น้ำ', 'รหัส', 'code'], 0);
-    const idxZone = detectColIdx_(headers, ['โซน/หมู่บ้าน', 'โซน', 'หมู่', 'zone'], 1);
-    const idxOwner = detectColIdx_(headers, ['ชื่อผู้ใช้น้ำ', 'ชื่อ', 'owner'], 2);
-    const idxCurr = detectColIdx_(headers, ['หน่วยปัจจุบัน', 'เดือนนี้', 'ปัจจุบัน', 'ล่าสุด', 'curr'], 4);
-    const idxBill = detectColIdx_(headers, ['ค่าน้ำ', 'ยอดเงิน', 'bill'], 5);
-    const idxStatus = detectColIdx_(headers, ['สถานะหน้างาน', 'สถานะ', 'status'], 6);
-    const idxReader = detectColIdx_(headers, ['ผู้จดมิเตอร์', 'ผู้จด', 'reader'], 7);
-    const idxTime = detectColIdx_(headers, ['เวลาบันทึก', 'วันที่', 'time'], 8);
-    const idxImg = detectColIdx_(headers, ['ลิงก์รูปภาพ', 'รูปภาพ', 'drive', 'image', 'url'], 9);
-    const idxNote = detectColIdx_(headers, ['หมายเหตุ', 'note'], 10);
-
-    for (let r = headerRowIdx + 1; r < vals.length; r++) {
-      const cRaw = idxCode >= 0 ? String(disp[r][idxCode] || vals[r][idxCode] || '').trim() : '';
-      if (!cRaw) continue;
-      if (normalizeMeterCode_(cRaw) !== normTarget) continue;
-
-      const currStr = idxCurr >= 0 ? String(disp[r][idxCurr] || vals[r][idxCurr] || '').replace(/,/g, '').trim() : '';
-      const currNum = currStr !== '' && !isNaN(Number(currStr)) ? Number(currStr) : null;
-      const billStr = idxBill >= 0 ? String(disp[r][idxBill] || vals[r][idxBill] || '').replace(/,/g, '').trim() : '';
-      const billNum = billStr !== '' && !isNaN(Number(billStr)) ? Number(billStr) : null;
-      const fieldStatus = (idxStatus >= 0 ? String(disp[r][idxStatus] || vals[r][idxStatus] || '').trim() : '') || 'ปกติ';
-      const readerName = idxReader >= 0 ? String(disp[r][idxReader] || vals[r][idxReader] || '').trim() : '';
-      const recordedAt = idxTime >= 0 ? String(disp[r][idxTime] || '').trim() : '';
-      const rawUrl = idxImg >= 0 ? String(disp[r][idxImg] || vals[r][idxImg] || '').trim() : '';
-      const driveFileId = extractDriveFileId_(rawUrl);
-      const imageUrl = driveFileId ? ('https://drive.google.com/file/d/' + driveFileId + '/view') : rawUrl;
-      const notes = idxNote >= 0 ? String(disp[r][idxNote] || vals[r][idxNote] || '').trim() : '';
-
-      const isIssue = issueStatuses.indexOf(fieldStatus) !== -1;
-      if (currNum === null && !isIssue && !driveFileId) continue;
-
-      recordsByPeriod[periodLabel] = {
-        billingLabel: periodLabel,
-        periodOrder: parseBillingPeriodOrder_(periodLabel),
-        zone: idxZone >= 0 ? String(disp[r][idxZone] || '').trim() : '',
-        owner: idxOwner >= 0 ? String(disp[r][idxOwner] || '').trim() : '',
-        currReading: currNum,
-        prevReading: null,
-        unitsUsed: null,
-        totalBill: billNum,
-        fieldStatus: fieldStatus,
-        readerName: readerName,
-        recordedAt: recordedAt,
-        driveFileId: driveFileId,
-        imageUrl: imageUrl,
-        notes: notes,
-        sheetName: name
-      };
-      break;
-    }
-  }
-
-  // เรียงจากเก่าไปใหม่เพื่อคำนวณเลขเดือนก่อนและหน่วยที่ใช้ในแต่ละรอบ
-  const ascList = Object.keys(recordsByPeriod)
-    .map(function (k) { return recordsByPeriod[k]; })
-    .sort(function (a, b) { return a.periodOrder - b.periodOrder; });
-
-  // หาฐานเดือนก่อนของรอบแรกสุดจากแท็บ สรุปตรวจสอบ (ถ้ามี)
-  if (ascList.length > 0) {
-    try {
-      const prevLkp = loadPrevReadingsLookup_(ss, ascList[0].billingLabel);
-      if (prevLkp && prevLkp.map && prevLkp.map[normTarget] !== undefined) {
-        ascList[0].prevReading = Number(prevLkp.map[normTarget]);
-      }
-    } catch (_) {}
-  }
-
-  let runningPrev = ascList.length > 0 ? ascList[0].prevReading : null;
-  for (let i = 0; i < ascList.length; i++) {
-    const rec = ascList[i];
-    if (rec.prevReading === null && runningPrev !== null) {
-      rec.prevReading = runningPrev;
-    }
-    const isIssue = issueStatuses.indexOf(rec.fieldStatus) !== -1;
-    if (isIssue) {
-      rec.unitsUsed = 0;
-      if (rec.totalBill === null) rec.totalBill = settings.serviceFee;
-    } else if (rec.currReading !== null) {
-      if (rec.fieldStatus === 'เปลี่ยนมิเตอร์ใหม่') {
-        rec.unitsUsed = Math.max(0, rec.currReading);
-      } else if (rec.prevReading !== null) {
-        if (rec.fieldStatus === 'ครบรอบ 9999 -> 0000') {
-          rec.unitsUsed = Math.max(0, (10000 - rec.prevReading) + rec.currReading);
-        } else {
-          rec.unitsUsed = Math.max(0, rec.currReading - rec.prevReading);
-        }
-      }
-      if (rec.totalBill === null && rec.unitsUsed !== null) {
-        rec.totalBill = calculateTieredWaterBill_(rec.unitsUsed, settings);
-      }
-      runningPrev = rec.currReading;
-    }
-  }
-
-  // คืนค่าเรียงจากเดือนล่าสุดไปเก่าสุด
-  const descList = ascList.reverse();
-  return {
-    status: 'ok',
-    code: String(toSheetMeterCode_(targetCode)),
-    count: descList.length,
-    history: descList
-  };
-}
-
-/**
- * อ่านรูปภาพจาก Google Drive ด้วย File ID คืนเป็น Data URL (รองรับไฟล์ส่วนตัวที่ไม่ได้แชร์สาธารณะ)
- */
-function getDrivePhotoDataUrl_(fileId) {
-  const cleanId = extractDriveFileId_(fileId);
-  if (!cleanId) return { status: 'error', message: 'ไม่พบรหัสไฟล์ Google Drive' };
-  try {
-    const file = DriveApp.getFileById(cleanId);
-    const blob = file.getBlob();
-    const bytes = blob.getBytes();
-    const mime = blob.getContentType() || 'image/jpeg';
-    if (bytes.length > 5 * 1024 * 1024) {
-      return {
-        status: 'ok',
-        fileId: cleanId,
-        fileName: file.getName(),
-        dataUrl: 'https://drive.google.com/thumbnail?id=' + cleanId + '&sz=w1600'
-      };
-    }
-    return {
-      status: 'ok',
-      fileId: cleanId,
-      fileName: file.getName(),
-      dataUrl: 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes)
-    };
-  } catch (err) {
-    return { status: 'error', message: 'เปิดไฟล์รูปไม่สำเร็จ: ' + (err.message || err) };
-  }
-}
-
-/**
- * แนบหรือเปลี่ยนรูปถ่ายมิเตอร์สำหรับรอบบิลที่ระบุ (อัปโหลดลง Drive + อัปเดตคอลัมน์ลิงก์รูปใน จดมิเตอร์_MM-YYYY)
- */
-function attachPhotoToHistoryRecordLocked_(ss, payload, uploadedPhoto) {
-  const billingLabel = String(payload.billingLabel || '').trim();
-  if (!billingLabel) throw new Error('ไม่ได้ระบุรอบเดือน (billingLabel)');
-  if (!uploadedPhoto || !uploadedPhoto.imageUrl) throw new Error('ไม่พบข้อมูลรูปภาพสำหรับอัปโหลด');
-
-  const mCtx = buildMonthlySheetContext_(ss, billingLabel);
-  const codeVal = toSheetMeterCode_(payload.code);
-  const targetNorm = normalizeMeterCode_(payload.code);
-  const matchedRow = mCtx.codeToRow[targetNorm] || -1;
-
-  if (matchedRow > 0) {
-    if (mCtx.colImg >= 0) {
-      mCtx.sheet.getRange(matchedRow, mCtx.colImg + 1).setValue(uploadedPhoto.imageUrl);
-    }
-  } else {
-    const rowValues = new Array(mCtx.totalCols).fill('');
-    if (mCtx.colCode >= 0) rowValues[mCtx.colCode] = codeVal;
-    if (mCtx.colZone >= 0) rowValues[mCtx.colZone] = payload.zone || '';
-    if (mCtx.colOwner >= 0) rowValues[mCtx.colOwner] = payload.owner || '';
-    if (mCtx.colPeriod >= 0) rowValues[mCtx.colPeriod] = billingLabel;
-    if (mCtx.colCurr >= 0 && payload.currReading !== null && payload.currReading !== undefined && payload.currReading !== '') {
-      rowValues[mCtx.colCurr] = Number(payload.currReading);
-    }
-    if (mCtx.colStatus >= 0) rowValues[mCtx.colStatus] = payload.fieldStatus || 'ปกติ';
-    if (mCtx.colReader >= 0) rowValues[mCtx.colReader] = payload.readerName || '';
-    if (mCtx.colTime >= 0) rowValues[mCtx.colTime] = Utilities.formatDate(new Date(), 'GMT+7', 'yyyy-MM-dd HH:mm:ss');
-    if (mCtx.colImg >= 0) rowValues[mCtx.colImg] = uploadedPhoto.imageUrl;
-    if (mCtx.colNote >= 0) rowValues[mCtx.colNote] = '[แนบรูปย้อนหลัง]';
-
-    const newRowNum = mCtx.sheet.getLastRow() + 1;
-    if (mCtx.colCode >= 0) mCtx.sheet.getRange(newRowNum, mCtx.colCode + 1).setNumberFormat('0');
-    if (mCtx.colPeriod >= 0) mCtx.sheet.getRange(newRowNum, mCtx.colPeriod + 1).setNumberFormat('@');
-    mCtx.sheet.getRange(newRowNum, 1, 1, rowValues.length).setValues([rowValues]);
-  }
-
-  return {
-    status: 'ok',
-    code: String(codeVal),
-    billingLabel: billingLabel,
-    sheetName: mCtx.sheetName,
-    driveFileId: uploadedPhoto.fileId,
-    imageUrl: uploadedPhoto.imageUrl
-  };
-}
-
-function loadGpsLookup_(ss, preferredSheetName) {
-  let sheet = (preferredSheetName && ss.getSheetByName(preferredSheetName))
-    || ss.getSheetByName(SHEET_GPS_DB);
-  if (!sheet) {
-    const all = ss.getSheets();
-    for (let s = 0; s < all.length; s++) {
-      const n = String(all[s].getName() || '').toLowerCase();
-      if (n.indexOf('google_map') !== -1 || n.indexOf('gps') !== -1 || n.indexOf('พิกัด') !== -1) {
-        sheet = all[s];
-        break;
-      }
-    }
-  }
-  if (!sheet) return {};
-  const rows = sheet.getDataRange().getDisplayValues();
-  if (!rows || rows.length <= 1) return {};
-
-  const headerRowIdx = findHeaderRowIndex_(rows);
-  const headers = rows[headerRowIdx] || [];
-  const idxCode = detectColIdx_(headers, ['รหัสประจำมิเตอร์', 'รหัสมิเตอร์', 'เลขผู้ใช้น้ำ', 'เลขมาตร', 'รหัส', 'code'], 0);
-  const idxAddr = detectColIdx_(headers, ['ที่อยู่', 'บ้านเลขที่', 'address'], 3);
-  const idxLat = detectColIdx_(headers, ['ละติจูด', 'พิกัด', 'lat', 'gps'], 4);
-  const idxLng = detectColIdx_(headers, ['ลองจิจูด', 'lng', 'lon'], 5);
-  const idxUrl = detectColIdx_(headers, ['google_maps_url', 'maps_url', 'แผนที่', 'map', 'url'], 6);
-  const idxAcc = detectColIdx_(headers, ['ความแม่นยำ', 'accuracy', 'acc'], 8);
-
-  const map = {};
-  for (let i = headerRowIdx + 1; i < rows.length; i++) {
-    const row = rows[i] || [];
-    const code = idxCode >= 0 ? String(row[idxCode] || '').trim() : '';
-    if (!code) continue;
-    const parsed = parseGpsFromCells_(
-      idxLat >= 0 ? row[idxLat] : '',
-      idxLng >= 0 ? row[idxLng] : '',
-      idxUrl >= 0 ? row[idxUrl] : ''
-    );
-    if (parsed.lat !== null && parsed.lng !== null) {
-      const accRaw = idxAcc >= 0 ? String(row[idxAcc] || '').replace(/[^0-9.]/g, '').trim() : '';
-      const accNum = accRaw !== '' && !isNaN(Number(accRaw)) ? Number(accRaw) : null;
-      const addr = idxAddr >= 0 ? String(row[idxAddr] || '').trim() : '';
-      const coords = { lat: parsed.lat, lng: parsed.lng, gpsAccuracy: accNum, address: addr };
-      map[code] = coords;
-      map[normalizeMeterCode_(code)] = coords;
-    }
-  }
-  return map;
-}
-
-// ==================== POPUP ดูรูปมิเตอร์ใน Google Sheets (รองรับทั้ง จดมิเตอร์_MM-YYYY และ สรุปตรวจสอบ) ====================
-
-function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu('💧 ดูรูปมิเตอร์')
-    .addItem('🔍 เปิด Popup ดูรูป (ซูม/หมุน/เลื่อนแถว)', 'openPhotoViewerPopup')
-    .addItem('📌 เปิดแถบข้างดูรูป (Sidebar)', 'openPhotoViewerSidebar')
-    .addToUi();
-}
-
-function openPhotoViewerPopup() {
-  const html = HtmlService.createHtmlOutput(buildPhotoViewerHtml_(false))
-    .setWidth(960)
-    .setHeight(680);
-  SpreadsheetApp.getUi().showModalDialog(html, '🔍 ตรวจรูปมิเตอร์น้ำ (ซูม / ลาก / หมุน / เลื่อนแถว)');
-}
-
-function openPhotoViewerSidebar() {
-  const html = HtmlService.createHtmlOutput(buildPhotoViewerHtml_(true))
-    .setTitle('🔍 ดูรูปมิเตอร์น้ำ');
-  SpreadsheetApp.getUi().showSidebar(html);
-}
-
-function pvExtractDriveFileId_(text) {
-  const s = String(text || '').trim();
-  if (!s) return '';
-  const m1 = s.match(/\\/d\\/([a-zA-Z0-9_-]{15,})/);
-  if (m1) return m1[1];
-  const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
-  if (m2) return m2[1];
-  return '';
-}
-
-function getRowPhotoViewerData(targetRow) {
-  const sheet = SpreadsheetApp.getActiveSheet();
-  const lastRow = sheet.getLastRow();
-  const lastCol = Math.max(sheet.getLastColumn(), 1);
-  if (lastRow < 2) {
-    return { ok: false, message: 'ไม่พบข้อมูลในแผ่นงานนี้' };
-  }
-
-  const headScan = Math.min(lastRow, 5);
-  const headRows = sheet.getRange(1, 1, headScan, lastCol).getDisplayValues();
-  let headerRowIdx = findHeaderRowIndex_(headRows);
-  // รองรับหัวตาราง 2-3 แถวของ สรุปตรวจสอบ
-  for (let r = headerRowIdx + 1; r < headRows.length; r++) {
-    const rowTxt = headRows[r].join(' ');
-    if (/\\d{2}\\/\\d{4}/.test(rowTxt) && !/^\\d+$/.test(String(headRows[r][0] || '').trim())) {
-      headerRowIdx = r;
-    }
-  }
-  const minDataRow = headerRowIdx + 2;
-
-  let row = targetRow ? Number(targetRow) : sheet.getActiveCell().getRow();
-  if (!row || row < minDataRow) row = minDataRow;
-  if (row > lastRow) row = lastRow;
-
-  if (targetRow) {
-    try {
-      const curCol = sheet.getActiveCell().getColumn() || 1;
-      sheet.getRange(row, curCol).activate();
-    } catch (_) {}
-  }
-
-  // รวมข้อความหัวตารางหลายแถวของแต่ละคอลัมน์เพื่อค้นหาคำสำคัญได้แม่นยำทั้ง จดมิเตอร์ และ สรุปตรวจสอบ
-  const headers = [];
-  for (let c = 0; c < lastCol; c++) {
-    const parts = [];
-    for (let r = 0; r <= headerRowIdx; r++) {
-      const cell = String(headRows[r][c] || '').trim();
-      if (cell) parts.push(cell);
-    }
-    headers.push(parts.join(' '));
-  }
-
-  const rowRange = sheet.getRange(row, 1, 1, lastCol);
-  const displayVals = rowRange.getDisplayValues()[0] || [];
-  const richVals = rowRange.getRichTextValues()[0] || [];
-
-  let fileId = '';
-  let driveUrl = '';
-  const activeColIdx = (sheet.getActiveCell().getColumn() || 1) - 1;
-  const checkOrder = [];
-  if (activeColIdx >= 0 && activeColIdx < lastCol) checkOrder.push(activeColIdx);
-  for (let c = 0; c < lastCol; c++) {
-    if (c !== activeColIdx) checkOrder.push(c);
-  }
-
-  for (let i = 0; i < checkOrder.length; i++) {
-    const c = checkOrder[i];
-    const rt = richVals[c];
-    const linkUrl = rt && rt.getLinkUrl ? (rt.getLinkUrl() || '') : '';
-    const cellText = String(displayVals[c] || '');
-    const id = pvExtractDriveFileId_(linkUrl || cellText);
-    if (id) {
-      fileId = id;
-      driveUrl = linkUrl || ('https://drive.google.com/file/d/' + id + '/view');
-      break;
-    }
-  }
-
-  const findVal = function (keywords) {
-    for (let i = 0; i < headers.length; i++) {
-      const h = String(headers[i] || '').toLowerCase();
-      for (let k = 0; k < keywords.length; k++) {
-        if (h.indexOf(keywords[k]) !== -1) return String(displayVals[i] || '').trim();
-      }
-    }
-    return '';
-  };
-  const meterCode = findVal(['รหัสมิเตอร์', 'รหัส', 'code']);
-  const owner = findVal(['ชื่อผู้ใช้น้ำ', 'ชื่อ', 'owner']);
-  let reading = findVal(['หน่วยปัจจุบัน', 'เดือนนี้', 'ล่าสุด', 'หน่วยใหม่', 'curr']);
-  if (!reading && sheet.getName().indexOf('สรุปตรวจสอบ') !== -1 && displayVals.length >= 5) {
-    reading = String(displayVals[4] || '').trim();
-  }
-  const infoParts = ['แถว ' + row + '/' + lastRow];
-  if (meterCode) infoParts.push('รหัส ' + meterCode);
-  if (owner) infoParts.push(owner);
-  if (reading) infoParts.push('หน่วย: ' + reading);
-
-  if (!fileId) {
-    return {
-      ok: true,
-      hasImage: false,
-      row: row,
-      minRow: minDataRow,
-      lastRow: lastRow,
-      summary: infoParts.join(' • '),
-      message: 'แถวที่ ' + row + ' ไม่มีลิงก์รูปภาพ Google Drive'
-    };
-  }
-
-  try {
-    const file = DriveApp.getFileById(fileId);
-    const blob = file.getBlob();
-    const bytes = blob.getBytes();
-    const mime = blob.getContentType() || 'image/jpeg';
-    let imageSrc = '';
-    if (bytes.length <= 6 * 1024 * 1024) {
-      imageSrc = 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes);
-    } else {
-      imageSrc = 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w2000';
-    }
-    return {
-      ok: true,
-      hasImage: true,
-      row: row,
-      minRow: minDataRow,
-      lastRow: lastRow,
-      fileName: file.getName(),
-      driveUrl: driveUrl,
-      summary: infoParts.join(' • '),
-      imageSrc: imageSrc
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      row: row,
-      minRow: minDataRow,
-      lastRow: lastRow,
-      summary: infoParts.join(' • '),
-      message: 'เปิดรูปจาก Drive ไม่สำเร็จ: ' + (err.message || err)
-    };
-  }
-}
-
-function buildPhotoViewerHtml_(isSidebar) {
-  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>'
-    + '*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif;}'
-    + 'body{background:#0f172a;color:#f8fafc;height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none;}'
-    + '.bar{background:#1e293b;padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #334155;}'
-    + '.info{font-size:12px;color:#e2e8f0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}'
-    + '.fname{font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-    + '.btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center;}'
-    + 'button,a.btn{background:#334155;color:#fff;border:1px solid #475569;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px;}'
-    + 'button:hover,a.btn:hover{background:#0284c7;border-color:#38bdf8;}'
-    + 'button:disabled{opacity:.4;cursor:not-allowed;}'
-    + '.stage{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:grab;background:#020617;}'
-    + '.stage.dragging{cursor:grabbing;}'
-    + '#img{max-width:94%;max-height:94%;object-fit:contain;transform-origin:center center;transition:transform .05s linear;pointer-events:none;display:none;}'
-    + '#msg{color:#cbd5e1;font-size:13px;text-align:center;padding:20px;}'
-    + '.hint{background:#1e293b;color:#94a3b8;font-size:11px;padding:5px 10px;text-align:center;border-top:1px solid #334155;}'
-    + '</style></head><body>'
-    + '<div class="bar">'
-    + '  <div style="min-width:0;flex:1;">'
-    + '    <div id="summary" class="info">กำลังโหลดรูป...</div>'
-    + '    <div id="fname" class="fname"></div>'
-    + '  </div>'
-    + '  <div class="btns">'
-    + '    <button id="btnPrev" title="แถวก่อนหน้า (ลูกศรซ้าย)">◀ ก่อน</button>'
-    + '    <button id="btnNext" title="แถวถัดไป (ลูกศรขวา)">ถัดไป ▶</button>'
-    + (isSidebar ? '<button id="btnCur" title="โหลดรูปของแถวที่กำลังคลิกในชีต">🔄 แถวที่เลือก</button>' : '')
-    + '    <button id="btnZoomOut" title="ซูมออก">➖</button>'
-    + '    <button id="btnReset" title="รีเซ็ตขนาด">100%</button>'
-    + '    <button id="btnZoomIn" title="ซูมเข้า">➕</button>'
-    + '    <button id="btnRotL" title="หมุนซ้าย 90°">↺</button>'
-    + '    <button id="btnRotR" title="หมุนขวา 90° (กด R)">↻</button>'
-    + '    <a id="btnOpen" class="btn" target="_blank" rel="noopener" style="display:none;">↗ Drive</a>'
-    + '  </div>'
-    + '</div>'
-    + '<div id="stage" class="stage">'
-    + '  <div id="msg">กำลังโหลดรูปภาพจาก Google Drive...</div>'
-    + '  <img id="img" alt="Meter Photo">'
-    + '</div>'
-    + '<div class="hint">ลูกกลิ้งเมาส์ = ซูมเข้า/ออก • คลิกลาก = เลื่อนดูภาพ • ดับเบิลคลิก = ซูม 2.5x • ลูกศร ◀ ▶ = เปลี่ยนแถว • ปุ่ม R = หมุนภาพ</div>'
-    + '<script>'
-    + 'let zoom=1,panX=0,panY=0,rot=0,curRow=null,minRow=2,lastRow=null,dragging=false,sx=0,sy=0;'
-    + 'const stage=document.getElementById("stage"),img=document.getElementById("img"),msg=document.getElementById("msg");'
-    + 'const btnReset=document.getElementById("btnReset"),btnPrev=document.getElementById("btnPrev"),btnNext=document.getElementById("btnNext"),btnOpen=document.getElementById("btnOpen");'
-    + 'function applyTx(){img.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+") rotate("+rot+"deg)";btnReset.textContent=Math.round(zoom*100)+"%";}'
-    + 'function resetView(){zoom=1;panX=0;panY=0;rot=0;applyTx();}'
-    + 'function setZoom(nz){zoom=Math.min(6,Math.max(0.4,nz));applyTx();}'
-    + 'function loadRow(rowNum){'
-    + '  msg.textContent="กำลังโหลดรูปภาพ...";msg.style.display="block";img.style.display="none";btnOpen.style.display="none";'
-    + '  google.script.run.withSuccessHandler(function(d){'
-    + '    if(!d){msg.textContent="ไม่พบข้อมูล";return;}'
-    + '    curRow=d.row;minRow=d.minRow||2;lastRow=d.lastRow;'
-    + '    document.getElementById("summary").textContent=d.summary||("แถว "+curRow);'
-    + '    document.getElementById("fname").textContent=d.fileName||"";'
-    + '    btnPrev.disabled=!curRow||curRow<=minRow;btnNext.disabled=!curRow||curRow>=lastRow;'
-    + '    if(!d.ok||!d.hasImage){msg.textContent=d.message||"ไม่มีรูปภาพในแถวนี้";return;}'
-    + '    resetView();img.onload=function(){msg.style.display="none";img.style.display="block";};'
-    + '    img.src=d.imageSrc;if(d.driveUrl){btnOpen.href=d.driveUrl;btnOpen.style.display="inline-flex";}'
-    + '  }).withFailureHandler(function(e){msg.textContent="เกิดข้อผิดพลาด: "+(e.message||e);}).getRowPhotoViewerData(rowNum);'
-    + '}'
-    + 'stage.addEventListener("wheel",function(e){e.preventDefault();setZoom(zoom*(e.deltaY<0?1.18:0.85));},{passive:false});'
-    + 'stage.addEventListener("mousedown",function(e){if(e.button!==0)return;dragging=true;sx=e.clientX-panX;sy=e.clientY-panY;stage.classList.add("dragging");});'
-    + 'window.addEventListener("mousemove",function(e){if(!dragging)return;panX=e.clientX-sx;panY=e.clientY-sy;applyTx();});'
-    + 'window.addEventListener("mouseup",function(){dragging=false;stage.classList.remove("dragging");});'
-    + 'stage.addEventListener("dblclick",function(){if(zoom>1.2){zoom=1;panX=0;panY=0;}else{zoom=2.5;}applyTx();});'
-    + 'document.getElementById("btnZoomIn").onclick=function(){setZoom(zoom*1.25);};'
-    + 'document.getElementById("btnZoomOut").onclick=function(){setZoom(zoom*0.8);};'
-    + 'btnReset.onclick=resetView;'
-    + 'document.getElementById("btnRotL").onclick=function(){rot=(rot-90+360)%360;applyTx();};'
-    + 'document.getElementById("btnRotR").onclick=function(){rot=(rot+90)%360;applyTx();};'
-    + 'btnPrev.onclick=function(){if(curRow>minRow)loadRow(curRow-1);};'
-    + 'btnNext.onclick=function(){if(curRow<lastRow)loadRow(curRow+1);};'
-    + 'var bc=document.getElementById("btnCur");if(bc){bc.onclick=function(){loadRow(null);};}'
-    + 'window.addEventListener("keydown",function(e){'
-    + '  if(e.key==="ArrowLeft"&&curRow>minRow)loadRow(curRow-1);'
-    + '  else if(e.key==="ArrowRight"&&curRow<lastRow)loadRow(curRow+1);'
-    + '  else if(e.key==="+"||e.key==="=")setZoom(zoom*1.2);'
-    + '  else if(e.key==="-")setZoom(zoom*0.8);'
-    + '  else if(e.key==="r"||e.key==="R"){rot=(rot+90)%360;applyTx();}'
-    + '  else if(e.key==="0")resetView();'
-    + '});'
-    + 'loadRow(null);'
-    + '</' + 'script></body></html>';
-}
-`;
-
         // ==================== APP STATE ====================
         const NOW_DATE = new Date();
         let metersData = [];
@@ -4570,6 +2308,11 @@ function buildPhotoViewerHtml_(isSidebar) {
         let serviceFee = 5;
         let highUsageThreshold = 50;
         let staffReaderName = '';
+        let staffReaderZone = '';
+        let staffIsLegacyPin = false;
+        let adminReadersList = [];
+        let adminHasLegacyReaderPin = false;
+        let adminDisplayName = 'แอดมิน';
         let spreadsheetId = DEFAULT_SPREADSHEET_ID;
         let sheetTabName = DEFAULT_SHEET_TAB;
         let sheetGid = DEFAULT_SHEET_GID;
@@ -4581,6 +2324,10 @@ function buildPhotoViewerHtml_(isSidebar) {
         let savePhotoToDevice = true;
         let selectedBillingMonth = String(NOW_DATE.getMonth() + 1).padStart(2, '0');
         let selectedBillingYear = String(NOW_DATE.getFullYear() + 543);
+        let isManualBillingOverride = false;
+        let serverActiveBillingPeriod = '';
+        let lastCheckedRealBillingLabel = `${selectedBillingMonth}/${selectedBillingYear}`;
+        let autoBillingTimerId = null;
         let isStaffAuthenticated = false;
         let activeStaffPin = '';
         let isAdminMode = false; // Always start in Meter Reader (read-only DB) mode
@@ -4803,8 +2550,115 @@ function buildPhotoViewerHtml_(isSidebar) {
             return ok;
         }
 
+        function getCurrentRealBillingPeriod() {
+            const d = new Date();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const year = String(d.getFullYear() + 543);
+            return { month, year, label: `${month}/${year}` };
+        }
+
+        function ensureBillingYearOptions(extraYear = '') {
+            const ySel = document.getElementById('select-billing-year');
+            if (!ySel) return;
+            const nowYear = Number(getCurrentRealBillingPeriod().year);
+            const minY = 2568;
+            const maxY = Math.max(2571, nowYear + 2, Number(extraYear) || 0);
+            const existingVals = new Set([...ySel.options].map(o => o.value));
+            for (let y = minY; y <= maxY; y++) {
+                const ys = String(y);
+                if (!existingVals.has(ys)) {
+                    const opt = document.createElement('option');
+                    opt.value = ys;
+                    opt.textContent = ys;
+                    ySel.appendChild(opt);
+                    existingVals.add(ys);
+                }
+            }
+            if (extraYear && !existingVals.has(String(extraYear))) {
+                const opt = document.createElement('option');
+                opt.value = String(extraYear);
+                opt.textContent = String(extraYear);
+                ySel.appendChild(opt);
+            }
+        }
+
         function getBillingLabel() {
             return `${selectedBillingMonth}/${selectedBillingYear}`;
+        }
+
+        function updateBillingAutoStatusUI() {
+            const bar = document.getElementById('billing-auto-status-bar');
+            const txt = document.getElementById('billing-auto-status-text');
+            const resetBtn = document.getElementById('btn-reset-billing-to-now');
+            if (!bar || !txt) return;
+
+            const currentLabel = getBillingLabel();
+            const realPeriod = getCurrentRealBillingPeriod();
+            const matchesReal = currentLabel === realPeriod.label;
+            const matchesServerNewer = Boolean(
+                serverActiveBillingPeriod &&
+                currentLabel === serverActiveBillingPeriod &&
+                parseBillingPeriodOrder(serverActiveBillingPeriod) > parseBillingPeriodOrder(realPeriod.label)
+            );
+
+            if (matchesReal) {
+                bar.className = 'rounded-xl px-3 py-1.5 bg-emerald-50/80 border border-emerald-200/80 flex items-center justify-between gap-2 text-[11px]';
+                txt.className = 'text-emerald-800 font-medium leading-snug truncate';
+                txt.textContent = `🗓️ อัตโนมัติตามเดือนปัจจุบัน (${realPeriod.label})`;
+                resetBtn?.classList.add('hidden');
+            } else if (matchesServerNewer && !isManualBillingOverride) {
+                bar.className = 'rounded-xl px-3 py-1.5 bg-sky-50/90 border border-sky-200 flex items-center justify-between gap-2 text-[11px]';
+                txt.className = 'text-sky-800 font-semibold leading-snug truncate';
+                txt.textContent = `🗓️ เปิดรอบบิลล่วงหน้าตามส่วนกลาง (${serverActiveBillingPeriod})`;
+                resetBtn?.classList.remove('hidden');
+            } else {
+                bar.className = 'rounded-xl px-3 py-1.5 bg-amber-50 border border-amber-300 flex items-center justify-between gap-2 text-[11px]';
+                txt.className = 'text-amber-900 font-semibold leading-snug truncate';
+                txt.textContent = `⚠️ เลือกรอบ ${currentLabel} (เดือนปัจจุบัน: ${realPeriod.label})`;
+                resetBtn?.classList.remove('hidden');
+            }
+        }
+
+        function applyBillingPeriod(monthStr, yearStr, opts = {}) {
+            const m = String(monthStr || '').padStart(2, '0');
+            const y = String(yearStr || '').trim();
+            if (!/^(0[1-9]|1[0-2])$/.test(m) || !/^\d{4}$/.test(y)) return false;
+
+            selectedBillingMonth = m;
+            selectedBillingYear = y;
+            if (opts.manual !== undefined) isManualBillingOverride = Boolean(opts.manual);
+
+            ensureBillingYearOptions(y);
+            const mSel = document.getElementById('select-billing-month');
+            const ySel = document.getElementById('select-billing-year');
+            if (mSel) mSel.value = selectedBillingMonth;
+            if (ySel) ySel.value = selectedBillingYear;
+            updateBillingBadgeUI();
+            return true;
+        }
+
+        function checkAndAutoAdvanceBillingPeriod(triggerSync = true) {
+            const realNow = getCurrentRealBillingPeriod();
+            const prevChecked = lastCheckedRealBillingLabel;
+            lastCheckedRealBillingLabel = realNow.label;
+
+            if (isManualBillingOverride) {
+                updateBillingAutoStatusUI();
+                return false;
+            }
+            // หากข้ามเข้าเดือนใหม่ตามปฏิทินจริง (เช่น 31 ธ.ค. -> 1 ม.ค. 2570) ให้สลับรอบบิลทันที
+            const currentOrder = parseBillingPeriodOrder(getBillingLabel());
+            const realOrder = parseBillingPeriodOrder(realNow.label);
+            if (realOrder > currentOrder || (prevChecked && prevChecked !== realNow.label && getBillingLabel() === prevChecked)) {
+                applyBillingPeriod(realNow.month, realNow.year, { manual: false });
+                showToast(`ขึ้นเดือนใหม่แล้ว! ปรับรอบบิลเป็น ${realNow.label} ให้อัตโนมัติ`, 'info');
+                if (triggerSync && isStaffAuthenticated && activeStaffPin) {
+                    window.syncFromGoogleSheets(false);
+                }
+                return true;
+            }
+            updateBillingAutoStatusUI();
+            return false;
         }
 
         function updateBillingBadgeUI() {
@@ -4813,6 +2667,7 @@ function buildPhotoViewerHtml_(isSidebar) {
             const handover = document.getElementById('handover-period-text');
             if (badge) badge.textContent = label;
             if (handover) handover.textContent = label;
+            updateBillingAutoStatusUI();
         }
 
         function isFieldIssueStatus(st) {
@@ -5505,11 +3360,287 @@ function buildPhotoViewerHtml_(isSidebar) {
         }
 
         function syncReaderNameInputsUI() {
+            const dispName = document.getElementById('display-logged-in-reader-name');
+            const dispZone = document.getElementById('display-logged-in-reader-zone');
+            const rolePill = document.getElementById('display-logged-in-role-pill');
+            const noteEl = document.getElementById('display-reader-identity-note');
+            const legacyWrap = document.getElementById('legacy-reader-name-edit-wrap');
             const tabInp = document.getElementById('input-staff-reader-name');
-            const loginInp = document.getElementById('input-login-reader-name');
+            const hdrSep = document.getElementById('header-reader-sep');
+            const hdrName = document.getElementById('header-reader-name');
+            const adminNameInp = document.getElementById('input-admin-display-name');
+
+            const shownName = staffReaderName || (isAdminMode ? (adminDisplayName || 'แอดมิน') : 'เจ้าหน้าที่ (รหัสกลาง)');
+            if (dispName) dispName.textContent = shownName;
+            if (dispZone) {
+                if (staffReaderZone) {
+                    dispZone.textContent = staffReaderZone;
+                    dispZone.classList.remove('hidden');
+                } else {
+                    dispZone.textContent = '';
+                    dispZone.classList.add('hidden');
+                }
+            }
+            if (rolePill) {
+                if (isAdminMode) {
+                    rolePill.textContent = 'แอดมิน';
+                    rolePill.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-display font-bold shrink-0';
+                } else {
+                    rolePill.textContent = staffIsLegacyPin ? 'รหัสกลางเดิม' : 'คนจดมิเตอร์';
+                    rolePill.className = staffIsLegacyPin
+                        ? 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-display font-bold shrink-0'
+                        : 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-display font-bold shrink-0';
+                }
+            }
+            if (noteEl) {
+                noteEl.textContent = staffIsLegacyPin
+                    ? 'เข้าสู่ระบบด้วยรหัสกลางแบบเดิม — แนะนำให้แอดมินสร้างรหัส PIN ประจำตัวเพื่อให้ดึงชื่ออัตโนมัติ'
+                    : 'ระบบจะบันทึกชื่อนี้ลงคอลัมน์ "ผู้จดมิเตอร์" ใน Google Sheets อัตโนมัติทุกครั้งที่กดยืนยัน';
+            }
+            if (legacyWrap) {
+                legacyWrap.classList.toggle('hidden', !staffIsLegacyPin);
+            }
             if (tabInp) tabInp.value = staffReaderName || '';
-            if (loginInp && !loginInp.value && staffReaderName) loginInp.value = staffReaderName;
+            if (hdrName && hdrSep) {
+                if (isStaffAuthenticated && staffReaderName) {
+                    hdrName.textContent = staffReaderName;
+                    hdrName.classList.remove('hidden');
+                    hdrSep.classList.remove('hidden');
+                } else {
+                    hdrName.textContent = '';
+                    hdrName.classList.add('hidden');
+                    hdrSep.classList.add('hidden');
+                }
+            }
+            if (adminNameInp && adminDisplayName) {
+                adminNameInp.value = adminDisplayName;
+            }
         }
+
+        function generateRandom6DigitPin() {
+            const arr = new Uint32Array(1);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(arr);
+                return String(100000 + (arr[0] % 900000));
+            }
+            return String(Math.floor(100000 + Math.random() * 900000));
+        }
+
+        function resetReaderAdminForm() {
+            const idEl = document.getElementById('reader-form-id');
+            const nameEl = document.getElementById('input-new-reader-name');
+            const zoneEl = document.getElementById('input-new-reader-zone');
+            const pinEl = document.getElementById('input-new-reader-pin');
+            const titleEl = document.getElementById('reader-form-title');
+            const saveLbl = document.getElementById('btn-save-reader-label');
+            const cancelBtn = document.getElementById('btn-cancel-reader-edit');
+            if (idEl) idEl.value = '';
+            if (nameEl) nameEl.value = '';
+            if (zoneEl) zoneEl.value = '';
+            if (pinEl) pinEl.value = '';
+            if (titleEl) titleEl.innerHTML = '<i data-lucide="user-plus" class="w-3.5 h-3.5 text-sky-600"></i><span>เพิ่มคนจดมิเตอร์ใหม่</span>';
+            if (saveLbl) saveLbl.textContent = 'เพิ่มคนจดมิเตอร์';
+            cancelBtn?.classList.add('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderAdminReadersList() {
+            const listEl = document.getElementById('admin-readers-list');
+            const badge = document.getElementById('pin-status-badge');
+            const legacyBanner = document.getElementById('legacy-reader-pin-banner');
+            const activeCount = adminReadersList.filter(r => r.active !== false).length;
+
+            if (badge) {
+                badge.textContent = `${activeCount}/${adminReadersList.length} คน`;
+                badge.className = activeCount > 0
+                    ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0'
+                    : 'text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold shrink-0';
+            }
+            if (legacyBanner) {
+                legacyBanner.classList.toggle('hidden', !adminHasLegacyReaderPin);
+            }
+            if (!listEl) return;
+
+            if (!adminReadersList || adminReadersList.length === 0) {
+                listEl.innerHTML = `<div class="rounded-2xl p-4 bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">ยังไม่มีรายชื่อคนจดมิเตอร์รายบุคคล — กรอกชื่อและรหัส PIN ด้านบนเพื่อเพิ่มคนแรกได้เลย</div>`;
+                return;
+            }
+
+            listEl.innerHTML = adminReadersList.map(r => {
+                const isActive = r.active !== false;
+                const maskedPin = '•'.repeat(Math.max(4, String(r.pin || '').length));
+                return `
+                <div class="rounded-2xl p-3 ${isActive ? 'bg-white border border-slate-200' : 'bg-slate-100/90 border border-slate-200 opacity-75'} space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-display font-bold text-slate-800 text-xs sm:text-sm truncate">${escapeHtml(r.name)}</span>
+                                ${r.zone ? `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-semibold">${escapeHtml(r.zone)}</span>` : ''}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${isActive ? 'ใช้งานอยู่' : 'ระงับสิทธิ์'}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 mt-1 text-[11px] text-slate-600">
+                                <span>PIN:</span>
+                                <code data-pin-masked="${escapeHtml(maskedPin)}" data-pin-real="${escapeHtml(r.pin)}" data-pin-shown="0"
+                                    class="reader-pin-code px-2 py-0.5 rounded-lg bg-slate-100 font-mono font-bold text-slate-800 tracking-widest">${escapeHtml(maskedPin)}</code>
+                                <button type="button" onclick="window.toggleRevealReaderPin(this)" title="แสดง/ซ่อนรหัส PIN"
+                                    class="p-1 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 transition">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="window.copyReaderPin('${escapeHtml(r.name)}', '${escapeHtml(r.pin)}')" title="คัดลอกรหัส PIN ส่งให้เจ้าหน้าที่"
+                                    class="px-1.5 py-0.5 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 text-[10px] font-display font-semibold transition">
+                                    คัดลอก
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 pt-1 border-t border-slate-100">
+                        <button type="button" onclick="window.editAdminReaderItem('${escapeHtml(r.id)}')"
+                            class="flex-1 py-1.5 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-display font-semibold text-[11px] active:scale-95 transition">
+                            แก้ไข
+                        </button>
+                        <button type="button" onclick="window.toggleAdminReaderActive('${escapeHtml(r.id)}', ${isActive ? 'false' : 'true'})"
+                            class="flex-1 py-1.5 px-2 rounded-xl ${isActive ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'} font-display font-semibold text-[11px] active:scale-95 transition">
+                            ${isActive ? 'ระงับสิทธิ์' : 'เปิดสิทธิ์'}
+                        </button>
+                        <button type="button" onclick="window.deleteAdminReaderItem('${escapeHtml(r.id)}', '${escapeHtml(r.name)}')"
+                            class="py-1.5 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-display font-semibold text-[11px] active:scale-95 transition">
+                            ลบ
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.toggleRevealReaderPin = function (btnEl) {
+            const codeEl = btnEl?.parentElement?.querySelector('.reader-pin-code');
+            if (!codeEl) return;
+            const shown = codeEl.dataset.pinShown === '1';
+            codeEl.textContent = shown ? codeEl.dataset.pinMasked : codeEl.dataset.pinReal;
+            codeEl.dataset.pinShown = shown ? '0' : '1';
+            const icon = btnEl.querySelector('i, svg');
+            if (icon) {
+                icon.setAttribute('data-lucide', shown ? 'eye' : 'eye-off');
+                if (window.lucide) lucide.createIcons();
+            }
+        };
+
+        window.copyReaderPin = function (name, pin) {
+            const msg = `รหัส PIN เข้าระบบจดมิเตอร์น้ำ ทต.ดอนตรอ (${name}): ${pin}`;
+            if (copyTextFallback(msg)) {
+                showToast(`คัดลอกรหัส PIN ของ ${name} เรียบร้อย`, 'success');
+            } else {
+                showToast(`รหัส PIN ของ ${name}: ${pin}`, 'info');
+            }
+        };
+
+        window.editAdminReaderItem = function (readerId) {
+            const item = adminReadersList.find(r => r.id === readerId);
+            if (!item) return;
+            document.getElementById('reader-form-id').value = item.id;
+            document.getElementById('input-new-reader-name').value = item.name || '';
+            document.getElementById('input-new-reader-zone').value = item.zone || '';
+            document.getElementById('input-new-reader-pin').value = item.pin || '';
+            const titleEl = document.getElementById('reader-form-title');
+            const saveLbl = document.getElementById('btn-save-reader-label');
+            if (titleEl) titleEl.innerHTML = `<i data-lucide="pencil" class="w-3.5 h-3.5 text-amber-600"></i><span>แก้ไขข้อมูล: ${escapeHtml(item.name)}</span>`;
+            if (saveLbl) saveLbl.textContent = 'บันทึกการแก้ไข';
+            document.getElementById('btn-cancel-reader-edit')?.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+            document.getElementById('input-new-reader-name')?.focus();
+        };
+
+        async function loadAdminReadersList(showToastOnFail = false) {
+            if (!isAdminMode || !sessionAdminPin || !appsScriptUrl || !appsScriptUrl.startsWith('http')) return;
+            const icon = document.getElementById('icon-refresh-readers-list');
+            icon?.classList.add('spin-slow');
+            try {
+                const res = await fetchWithTimeout(appsScriptUrl, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'list_readers',
+                        adminPin: sessionAdminPin,
+                        pin: activeStaffPin
+                    })
+                }, 15000);
+                const txt = await res.text();
+                if (!txt.trim().startsWith('{')) throw new Error('Apps Script ไม่ตอบกลับเป็น JSON');
+                const json = JSON.parse(txt);
+                if (json.status === 'error') {
+                    if (String(json.message || '').includes('ไม่รู้จักคำสั่ง')) {
+                        const listEl = document.getElementById('admin-readers-list');
+                        if (listEl) {
+                            listEl.innerHTML = `<div class="rounded-2xl p-3 bg-amber-50 border border-amber-300 text-[11px] text-amber-900 leading-relaxed">กรุณานำไฟล์ <b>Code_gs.txt (v3)</b> ไปวางและ Deploy เวอร์ชันใหม่ใน Google Apps Script ก่อนใช้งานจัดการ PIN รายบุคคล</div>`;
+                        }
+                        return;
+                    }
+                    throw new Error(json.message || 'โหลดรายชื่อไม่สำเร็จ');
+                }
+                adminReadersList = Array.isArray(json.readers) ? json.readers : [];
+                adminHasLegacyReaderPin = Boolean(json.hasLegacyReaderPin);
+                if (json.adminName) {
+                    adminDisplayName = String(json.adminName).trim();
+                    if (isAdminMode && !staffReaderZone) {
+                        staffReaderName = adminDisplayName;
+                        localStorage.setItem(STORAGE_KEYS.READER_NAME, staffReaderName);
+                    }
+                    syncReaderNameInputsUI();
+                }
+                renderAdminReadersList();
+            } catch (err) {
+                if (showToastOnFail) showToast('โหลดรายชื่อคนจดไม่สำเร็จ: ' + (err.message || err), 'error');
+            } finally {
+                icon?.classList.remove('spin-slow');
+            }
+        }
+
+        window.toggleAdminReaderActive = async function (readerId, nextActive) {
+            if (!requireAdminAccess('เปลี่ยนสิทธิ์คนจดมิเตอร์')) return;
+            try {
+                const res = await fetchWithTimeout(appsScriptUrl, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'toggle_reader',
+                        adminPin: sessionAdminPin,
+                        pin: activeStaffPin,
+                        id: readerId,
+                        active: Boolean(nextActive)
+                    })
+                }, 15000);
+                const json = JSON.parse(await res.text());
+                if (json.status === 'error') throw new Error(json.message);
+                adminReadersList = Array.isArray(json.readers) ? json.readers : adminReadersList;
+                renderAdminReadersList();
+                showToast(nextActive ? 'เปิดสิทธิ์การใช้งานเรียบร้อย' : 'ระงับสิทธิ์ชั่วคราวแล้ว (เครื่องของคนนี้จะถูกดีดออกทันทีเมื่อซิงก์)', 'success');
+            } catch (err) {
+                showToast('เปลี่ยนสิทธิ์ไม่สำเร็จ: ' + (err.message || err), 'error');
+            }
+        };
+
+        window.deleteAdminReaderItem = async function (readerId, readerName) {
+            if (!requireAdminAccess('ลบรายชื่อคนจดมิเตอร์')) return;
+            if (!confirm(`ต้องการลบบัญชีและรหัส PIN ของ "${readerName}" ใช่หรือไม่?
+(ข้อมูลมิเตอร์ที่เคยจดไปแล้วใน Google Sheets จะไม่ถูกลบ)`)) return;
+            try {
+                const res = await fetchWithTimeout(appsScriptUrl, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'delete_reader',
+                        adminPin: sessionAdminPin,
+                        pin: activeStaffPin,
+                        id: readerId
+                    })
+                }, 15000);
+                const json = JSON.parse(await res.text());
+                if (json.status === 'error') throw new Error(json.message);
+                adminReadersList = Array.isArray(json.readers) ? json.readers : [];
+                renderAdminReadersList();
+                if (document.getElementById('reader-form-id')?.value === readerId) resetReaderAdminForm();
+                showToast(`ลบคนจดมิเตอร์ "${readerName}" เรียบร้อย`, 'success');
+            } catch (err) {
+                showToast('ลบรายชื่อไม่สำเร็จ: ' + (err.message || err), 'error');
+            }
+        };
 
         function updateGeminiKeyBadge() {
             const badge = document.getElementById('gemini-key-badge');
@@ -5640,8 +3771,9 @@ function buildPhotoViewerHtml_(isSidebar) {
         function updatePinStatusUI() {
             const badge = document.getElementById('pin-status-badge');
             if (!badge) return;
-            badge.textContent = 'บังคับล็อกทุกเครื่อง';
-            badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0';
+            const activeCount = adminReadersList.filter(r => r.active !== false).length;
+            badge.textContent = adminReadersList.length > 0 ? `${activeCount}/${adminReadersList.length} คน` : 'PIN รายบุคคล';
+            badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0';
         }
 
         function syncStaffPinDotsUI() {
@@ -5699,6 +3831,11 @@ function buildPhotoViewerHtml_(isSidebar) {
             activeStaffPin = '';
             isAdminMode = false;
             sessionAdminPin = '';
+            staffReaderName = '';
+            staffReaderZone = '';
+            staffIsLegacyPin = false;
+            adminReadersList = [];
+            localStorage.removeItem(STORAGE_KEYS.READER_NAME);
             selectedMeter = null;
             isEditingSavedMeter = false;
             isSavingReading = false;
@@ -5713,6 +3850,7 @@ function buildPhotoViewerHtml_(isSidebar) {
                 localStorage.removeItem(STORAGE_KEYS.METERS);
             }
             document.getElementById('selected-meter-card')?.classList.add('hidden');
+            syncReaderNameInputsUI();
             updateConfirmButtonsUI();
             applyRoleAccessUI();
             refreshAllViews();
@@ -5840,18 +3978,10 @@ function buildPhotoViewerHtml_(isSidebar) {
                 const sheetCfgRaw = localStorage.getItem(STORAGE_KEYS.SHEET_CFG);
                 if (sheetCfgRaw) {
                     const sc = JSON.parse(sheetCfgRaw);
-                    if (!sc.spreadsheetId || sc.spreadsheetId === LEGACY_SPREADSHEET_ID) {
-                        spreadsheetId = DEFAULT_SPREADSHEET_ID;
-                        sheetTabName = DEFAULT_SHEET_TAB;
-                        sheetGid = DEFAULT_SHEET_GID;
-                        publishedCsvUrl = '';
-                        localStorage.setItem(STORAGE_KEYS.SHEET_CFG, JSON.stringify({ spreadsheetId, sheetTabName, sheetGid, publishedCsvUrl }));
-                    } else {
-                        spreadsheetId = sc.spreadsheetId;
-                        sheetTabName = sc.sheetTabName !== undefined ? sc.sheetTabName : DEFAULT_SHEET_TAB;
-                        sheetGid = sc.sheetGid !== undefined ? sc.sheetGid : DEFAULT_SHEET_GID;
-                        publishedCsvUrl = sc.publishedCsvUrl || '';
-                    }
+                    spreadsheetId = sc.spreadsheetId || '';
+                    sheetTabName = sc.sheetTabName !== undefined ? sc.sheetTabName : DEFAULT_SHEET_TAB;
+                    sheetGid = sc.sheetGid !== undefined ? sc.sheetGid : '';
+                    publishedCsvUrl = sc.publishedCsvUrl || '';
                 }
 
                 appsScriptUrl = (localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || DEFAULT_APPS_SCRIPT_URL || '').trim();
@@ -5884,12 +4014,13 @@ function buildPhotoViewerHtml_(isSidebar) {
                 const saveDevRaw = localStorage.getItem(STORAGE_KEYS.SAVE_TO_DEVICE);
                 if (saveDevRaw !== null) savePhotoToDevice = saveDevRaw === 'true';
 
-                const savedPeriod = localStorage.getItem(STORAGE_KEYS.BILLING_PERIOD);
-                if (savedPeriod && savedPeriod.includes('/')) {
-                    const [m, y] = savedPeriod.split('/');
-                    if (m) selectedBillingMonth = m.padStart(2, '0');
-                    if (y) selectedBillingYear = y;
-                }
+                // ปรับรอบบิลเริ่มต้นตามเดือน/ปี พ.ศ. ปัจจุบันเสมอ (ไม่ให้ค่ารอบเก่าที่ค้างในเครื่องมาทับ)
+                const realNowPeriod = getCurrentRealBillingPeriod();
+                selectedBillingMonth = realNowPeriod.month;
+                selectedBillingYear = realNowPeriod.year;
+                lastCheckedRealBillingLabel = realNowPeriod.label;
+                isManualBillingOverride = false;
+                localStorage.removeItem(STORAGE_KEYS.BILLING_PERIOD);
             } catch (err) {
                 console.warn('loadLocalSettings warning:', err);
                 metersData = [];
@@ -5907,23 +4038,16 @@ function buildPhotoViewerHtml_(isSidebar) {
             const lastSyncEl = document.getElementById('sheets-last-sync');
 
             if (sheetUrlInp) {
-                sheetUrlInp.value = publishedCsvUrl || `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit${sheetGid ? `?gid=${sheetGid}#gid=${sheetGid}` : ''}`;
+                sheetUrlInp.value = publishedCsvUrl || (spreadsheetId ? `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit${sheetGid ? `?gid=${sheetGid}#gid=${sheetGid}` : ''}` : '');
             }
             if (sheetTabInp) sheetTabInp.value = sheetTabName;
             if (scriptInp) scriptInp.value = appsScriptUrl;
             if (folderInp) folderInp.value = driveFolderName;
             if (gpsSheetInp) gpsSheetInp.value = gpsSheetName;
             if (saveDevToggle) saveDevToggle.checked = savePhotoToDevice;
+            ensureBillingYearOptions(selectedBillingYear);
             if (mSel) mSel.value = selectedBillingMonth;
-            if (ySel) {
-                if (![...ySel.options].some(o => o.value === selectedBillingYear)) {
-                    const opt = document.createElement('option');
-                    opt.value = selectedBillingYear;
-                    opt.textContent = selectedBillingYear;
-                    ySel.appendChild(opt);
-                }
-                ySel.value = selectedBillingYear;
-            }
+            if (ySel) ySel.value = selectedBillingYear;
 
             const savedLastSync = localStorage.getItem(STORAGE_KEYS.LAST_SYNC);
             if (lastSyncEl && savedLastSync) lastSyncEl.textContent = savedLastSync;
@@ -6476,12 +4600,12 @@ function buildPhotoViewerHtml_(isSidebar) {
                 if (s2) { s2.textContent = '-'; s2.className = 'text-[10px] font-mono text-slate-400 mt-0.5'; }
                 if (s3) { s3.textContent = '-'; s3.className = 'text-[10px] font-mono text-slate-400 mt-0.5'; }
 
-                if (mode === 'empty' || !bd) {
-                    if (bdEl) bdEl.textContent = 'กรอกเลขมิเตอร์ปัจจุบันเพื่อดูรายละเอียดการคำนวณค่าน้ำแต่ละช่วง';
+                if (mode === 'no_base') {
+                    if (bdEl) bdEl.textContent = 'ยังไม่มีเลขฐานเดือนก่อน จึงยังคำนวณจำนวนหน่วยและค่าน้ำขั้นบันไดไม่ได้ (หากเป็นมิเตอร์ใหม่ให้เปลี่ยนสถานะเป็น "เปลี่ยนมิเตอร์ใหม่")';
                     return;
                 }
-                if (mode === 'no_base') {
-                    if (bdEl) bdEl.textContent = 'ยังไม่มีเลขฐานเดือนก่อน จึงยังคำนวณจำนวนหน่วยและค่าน้ำขั้นบันไดไม่ได้';
+                if (mode === 'empty' || !bd) {
+                    if (bdEl) bdEl.textContent = 'กรอกเลขมิเตอร์ปัจจุบันเพื่อดูรายละเอียดการคำนวณค่าน้ำแต่ละช่วง';
                     return;
                 }
                 if (mode === 'issue') {
@@ -9833,6 +7957,14 @@ function normalizeFineAngleCw(deg) {
                 return;
             }
 
+            // ป้องกันการเผลอลงข้อมูลผิดรอบเดือนหากผู้ใช้สลับไปดูรอบอื่นไว้
+            const currentSaveBilling = getBillingLabel();
+            const realNowForSave = getCurrentRealBillingPeriod();
+            if (isManualBillingOverride && currentSaveBilling !== realNowForSave.label && currentSaveBilling !== serverActiveBillingPeriod) {
+                const okWrongMonth = confirm(`⚠️ คุณกำลังจะบันทึกข้อมูลลงรอบบิล ${currentSaveBilling} ซึ่งไม่ใช่เดือนปัจจุบัน (${realNowForSave.label})\n\nต้องการยืนยันบันทึกข้อมูลลงรอบ ${currentSaveBilling} ใช่หรือไม่?`);
+                if (!okWrongMonth) return;
+            }
+
             isSavingReading = true;
             updateConfirmButtonsUI();
 
@@ -12447,7 +10579,7 @@ function normalizeFineAngleCw(deg) {
             showToast(`ดึงข้อมูลสำเร็จ ${metersData.length} หลัง • พบพิกัด GPS ${gpsCount} จุด (${sourceLabel})`, 'success');
         }
 
-        window.syncFromGoogleSheets = async function (showToastOnFail = true) {
+        window.syncFromGoogleSheets = async function (showToastOnFail = true, _allowServerPeriodAdvance = true) {
             if (!isStaffAuthenticated || !activeStaffPin) {
                 setHeaderSyncState('error', 'ต้องยืนยันตัวตน');
                 showStaffLockOverlay('กรุณากรอกรหัสผ่านเจ้าหน้าที่ก่อนดึงข้อมูลมิเตอร์');
@@ -12482,6 +10614,21 @@ function normalizeFineAngleCw(deg) {
                     if (json.status === 'error') throw new Error(json.message);
                     if (json.supportsBatch === true) markAppsScriptSupportsBatch(true);
                     else markAppsScriptSupportsBatch(false);
+                    if (json.schemaVersion >= 3 || json.readerName !== undefined) {
+                        staffIsLegacyPin = Boolean(json.isLegacyPin);
+                        staffReaderZone = String(json.readerZone || '').trim();
+                        if (json.readerName) {
+                            staffReaderName = String(json.readerName).trim();
+                            localStorage.setItem(STORAGE_KEYS.READER_NAME, staffReaderName);
+                        }
+                        if (json.role === 'admin' && !isAdminMode) {
+                            isAdminMode = true;
+                            sessionAdminPin = activeStaffPin;
+                            applyRoleAccessUI();
+                            loadAdminReadersList(false);
+                        }
+                        syncReaderNameInputsUI();
+                    }
                     if (json.settings && typeof json.settings === 'object') {
                         const s = json.settings;
                         if (s.waterRate !== undefined && !isNaN(Number(s.waterRate))) waterRate = Number(s.waterRate);
@@ -12496,6 +10643,18 @@ function normalizeFineAngleCw(deg) {
                                 west: Number(s.bounds.west),
                                 east: Number(s.bounds.east)
                             };
+                        }
+                        if (s.activeBillingPeriod && /^\d{1,2}\/\d{4}$/.test(String(s.activeBillingPeriod).trim())) {
+                            const [sm, sy] = String(s.activeBillingPeriod).trim().split('/');
+                            const normalizedServerPeriod = `${sm.padStart(2, '0')}/${sy}`;
+                            serverActiveBillingPeriod = normalizedServerPeriod;
+                            updateBillingAutoStatusUI();
+                            // หากแอดมินกดเปิดรอบบิลล่วงหน้าในชีต ตั้งค่าระบบ ให้เครื่องลูกปรับตามอัตโนมัติทันที
+                            if (_allowServerPeriodAdvance && !isManualBillingOverride && parseBillingPeriodOrder(normalizedServerPeriod) > parseBillingPeriodOrder(currentBilling)) {
+                                applyBillingPeriod(sm.padStart(2, '0'), sy, { manual: false });
+                                showToast(`ปรับรอบบิลเป็น ${normalizedServerPeriod} ตามรอบล่าสุดใน Google Sheets ให้อัตโนมัติ`, 'info');
+                                return await window.syncFromGoogleSheets(showToastOnFail, false);
+                            }
                         }
                         localStorage.setItem(STORAGE_KEYS.RATES, JSON.stringify({ waterRate, waterRateTier2, waterRateTier3, serviceFee, highUsageThreshold }));
                         syncRateInputsUI();
@@ -12516,7 +10675,7 @@ function normalizeFineAngleCw(deg) {
                             : 'Apps Script (กรุณาอัปเดต Code.gs)';
                         applySyncedMeters(rows, syncLabel);
                         if (!json.billingScoped) {
-                            showToast(`กรุณาคัดลอกโค้ด Code.gs ใหม่ไป Deploy เวอร์ชันใหม่ใน Apps Script เพื่อให้ยึดสถานะตามแท็บ จดมิเตอร์_${currentBilling.replace('/', '-')}`, 'warning');
+                            showToast(`กรุณาอัปเดตและ Deploy ไฟล์ Code.gs (v3) ใน Google Apps Script เพื่อให้ยึดสถานะตามแท็บ จดมิเตอร์_${currentBilling.replace('/', '-')}`, 'warning');
                         }
                         return;
                     }
@@ -12707,15 +10866,19 @@ function normalizeFineAngleCw(deg) {
                         }
                         isAdminMode = true;
                         sessionAdminPin = entered;
+                        if (json.adminName) adminDisplayName = String(json.adminName).trim();
                         document.getElementById('modal-admin-login')?.classList.add('hidden');
                         setAdminLoginStatus('');
                         applyRoleAccessUI();
+                        syncReaderNameInputsUI();
+                        loadAdminReadersList(false);
                         renderDbList();
                         if (mainMap) renderMapMarkers();
                         showToast('ปลดล็อกโหมดแอดมินเรียบร้อย (ยืนยันผ่าน Apps Script แล้ว)', 'success');
                     } else {
-                        setAdminLoginStatus('รหัส PIN แอดมินไม่ถูกต้อง กรุณาลองใหม่');
-                        showToast('รหัส PIN แอดมินไม่ถูกต้อง', 'error');
+                        const failMsg = json.message || 'รหัส PIN แอดมินไม่ถูกต้อง กรุณาลองใหม่';
+                        setAdminLoginStatus(failMsg);
+                        showToast(failMsg, 'error');
                     }
                 } catch (err) {
                     setAdminLoginStatus(err.message || 'ไม่สามารถเชื่อมต่อ Apps Script ได้ (ต้องมีอินเทอร์เน็ต)');
@@ -12833,18 +10996,28 @@ function normalizeFineAngleCw(deg) {
                 applyHistLightboxTransform();
             });
 
-            // Billing Month / Year
+            // Billing Month / Year (Manual Switch + One-Tap Return to Current Month)
             const onBillingChange = () => {
-                selectedBillingMonth = document.getElementById('select-billing-month')?.value || '12';
-                selectedBillingYear = document.getElementById('select-billing-year')?.value || '2569';
-                localStorage.setItem(STORAGE_KEYS.BILLING_PERIOD, getBillingLabel());
-                updateBillingBadgeUI();
+                const realNow = getCurrentRealBillingPeriod();
+                const mVal = document.getElementById('select-billing-month')?.value || realNow.month;
+                const yVal = document.getElementById('select-billing-year')?.value || realNow.year;
+                const chosenLabel = `${String(mVal).padStart(2, '0')}/${yVal}`;
+                const isManual = chosenLabel !== realNow.label && chosenLabel !== serverActiveBillingPeriod;
+                applyBillingPeriod(mVal, yVal, { manual: isManual });
                 if (isStaffAuthenticated && activeStaffPin) {
-                    window.syncFromGoogleSheets(false);
+                    window.syncFromGoogleSheets(false, false);
                 }
             };
             document.getElementById('select-billing-month')?.addEventListener('change', onBillingChange);
             document.getElementById('select-billing-year')?.addEventListener('change', onBillingChange);
+            document.getElementById('btn-reset-billing-to-now')?.addEventListener('click', () => {
+                const realNow = getCurrentRealBillingPeriod();
+                applyBillingPeriod(realNow.month, realNow.year, { manual: false });
+                showToast(`กลับสู่รอบเดือนปัจจุบัน (${realNow.label}) แล้ว`, 'info');
+                if (isStaffAuthenticated && activeStaffPin) {
+                    window.syncFromGoogleSheets(false, false);
+                }
+            });
 
             // Meter Search Dropdown
             const searchInp = document.getElementById('scan-meter-search');
@@ -13471,18 +11644,43 @@ function normalizeFineAngleCw(deg) {
                 }
             });
 
-            // Code.gs Modal
-            document.getElementById('btn-show-apps-script-guide')?.addEventListener('click', () => {
-                const codeBox = document.getElementById('apps-script-code-box');
-                if (codeBox) codeBox.textContent = APPS_SCRIPT_CODE_TEMPLATE;
-                document.getElementById('modal-apps-script')?.classList.remove('hidden');
-            });
-            document.getElementById('btn-close-apps-script')?.addEventListener('click', () => document.getElementById('modal-apps-script')?.classList.add('hidden'));
-            document.getElementById('btn-copy-script-code')?.addEventListener('click', () => {
-                if (copyTextFallback(APPS_SCRIPT_CODE_TEMPLATE)) {
-                    showToast('คัดลอกโค้ด Code.gs เรียบร้อยแล้ว!', 'success');
-                } else {
-                    showToast('กรุณากด Ctrl+C เพื่อคัดลอกโค้ดในกล่องสีดำ', 'info');
+            // Admin Profile Name Save (ADMIN_NAME on Apps Script Properties)
+            document.getElementById('btn-save-admin-profile')?.addEventListener('click', async () => {
+                if (!requireAdminAccess('เปลี่ยนชื่อแอดมิน')) return;
+                const newName = (document.getElementById('input-admin-display-name')?.value || '').trim();
+                if (!newName) {
+                    showToast('กรุณาระบุชื่อแสดงผลของแอดมิน', 'warning');
+                    return;
+                }
+                if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) {
+                    showToast('กรุณาเชื่อมต่อ Apps Script Web App URL ก่อน', 'warning');
+                    return;
+                }
+                const btn = document.getElementById('btn-save-admin-profile');
+                if (btn) btn.disabled = true;
+                try {
+                    const res = await fetchWithTimeout(appsScriptUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'update_admin_profile',
+                            currentAdminPin: sessionAdminPin,
+                            pin: activeStaffPin,
+                            adminName: newName
+                        })
+                    }, 15000);
+                    const json = JSON.parse(await res.text());
+                    if (json.status === 'error') throw new Error(json.message);
+                    adminDisplayName = json.adminName || newName;
+                    if (isAdminMode && activeStaffPin === sessionAdminPin) {
+                        staffReaderName = adminDisplayName;
+                        localStorage.setItem(STORAGE_KEYS.READER_NAME, staffReaderName);
+                    }
+                    syncReaderNameInputsUI();
+                    showToast(`บันทึกชื่อแอดมิน "${adminDisplayName}" เรียบร้อย`, 'success');
+                } catch (err) {
+                    showToast('บันทึกชื่อแอดมินไม่สำเร็จ: ' + (err.message || err), 'error');
+                } finally {
+                    if (btn) btn.disabled = false;
                 }
             });
 
@@ -13574,7 +11772,7 @@ function normalizeFineAngleCw(deg) {
                         if (parsedResp.status === 'error') {
                             const msg = String(parsedResp.message || 'ยกยอดขึ้น Google Sheets ไม่สำเร็จ');
                             if (msg.includes('ไม่รู้จักคำสั่ง')) {
-                                throw new Error('โค้ด Apps Script บนเซิร์ฟเวอร์ยังเป็นเวอร์ชันเก่า กรุณากด "ดูโค้ด Code.gs" คัดลอกไป Deploy เวอร์ชันใหม่ก่อนเปิดรอบบิล');
+                                throw new Error('โค้ด Apps Script บนเซิร์ฟเวอร์ยังเป็นเวอร์ชันเก่า กรุณานำไฟล์ Code_gs.txt (v3) ไป Deploy เวอร์ชันใหม่ก่อนเปิดรอบบิล');
                             }
                             throw new Error(msg);
                         }
@@ -13594,21 +11792,8 @@ function normalizeFineAngleCw(deg) {
                         m.fieldStatus = 'ปกติ';
                         m.fieldNote = '';
                     });
-                    selectedBillingMonth = String(nextM).padStart(2, '0');
-                    selectedBillingYear = String(nextY);
-                    localStorage.setItem(STORAGE_KEYS.BILLING_PERIOD, getBillingLabel());
-                    const mSel = document.getElementById('select-billing-month');
-                    const ySel = document.getElementById('select-billing-year');
-                    if (mSel) mSel.value = selectedBillingMonth;
-                    if (ySel) {
-                        if (![...ySel.options].some(o => o.value === selectedBillingYear)) {
-                            const opt = document.createElement('option');
-                            opt.value = selectedBillingYear;
-                            opt.textContent = selectedBillingYear;
-                            ySel.appendChild(opt);
-                        }
-                        ySel.value = selectedBillingYear;
-                    }
+                    serverActiveBillingPeriod = toBillingLabel;
+                    applyBillingPeriod(String(nextM).padStart(2, '0'), String(nextY), { manual: false });
                     selectedMeter = null;
                     isEditingSavedMeter = false;
                     document.getElementById('selected-meter-card')?.classList.add('hidden');
@@ -13647,27 +11832,53 @@ function normalizeFineAngleCw(deg) {
                 showToast('ล็อกหน้าจอและล้างข้อมูลแคชออกจากเครื่องแล้ว', 'info');
             });
 
-            // Admin: Change Reader PIN on Apps Script Properties (READER_PIN)
-            document.getElementById('btn-save-staff-pin')?.addEventListener('click', async () => {
-                if (!requireAdminAccess('เปลี่ยนรหัสผ่านคนจดมิเตอร์')) return;
-                const rawPin = (document.getElementById('input-staff-pin')?.value || '').replace(/\D/g, '');
-                if (rawPin.length < 4 || rawPin.length > 6) {
-                    showToast('กรุณากำหนดรหัสผ่านคนจดมิเตอร์เป็นตัวเลข 4-6 หลัก', 'warning');
+            // Admin: Individual Reader PIN Management (READERS_JSON on Apps Script Properties)
+            document.getElementById('btn-refresh-readers-list')?.addEventListener('click', () => loadAdminReadersList(true));
+            document.getElementById('btn-random-reader-pin')?.addEventListener('click', () => {
+                const pinInp = document.getElementById('input-new-reader-pin');
+                if (pinInp) pinInp.value = generateRandom6DigitPin();
+            });
+            document.getElementById('input-new-reader-pin')?.addEventListener('input', (e) => {
+                e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+            });
+            document.getElementById('btn-cancel-reader-edit')?.addEventListener('click', resetReaderAdminForm);
+            document.getElementById('btn-save-reader-item')?.addEventListener('click', async () => {
+                if (!requireAdminAccess('เพิ่มหรือแก้ไขคนจดมิเตอร์')) return;
+                const rId = (document.getElementById('reader-form-id')?.value || '').trim();
+                const rName = (document.getElementById('input-new-reader-name')?.value || '').trim();
+                const rZone = (document.getElementById('input-new-reader-zone')?.value || '').trim();
+                const rPin = (document.getElementById('input-new-reader-pin')?.value || '').replace(/\D/g, '').trim();
+
+                if (!rName) {
+                    showToast('กรุณากรอกชื่อผู้จดมิเตอร์', 'warning');
+                    document.getElementById('input-new-reader-name')?.focus();
+                    return;
+                }
+                if (rPin.length < 4 || rPin.length > 6) {
+                    showToast('กรุณากำหนดรหัส PIN เป็นตัวเลข 4-6 หลัก (แนะนำ 6 หลัก)', 'warning');
+                    document.getElementById('input-new-reader-pin')?.focus();
                     return;
                 }
                 if (!appsScriptUrl || !appsScriptUrl.startsWith('http')) {
-                    showToast('กรุณาเชื่อมต่อ Apps Script Web App URL ก่อนเปลี่ยนรหัสผ่าน', 'warning');
+                    showToast('กรุณาเชื่อมต่อ Apps Script Web App URL ก่อน', 'warning');
                     return;
                 }
-                const btn = document.getElementById('btn-save-staff-pin');
+
+                const btn = document.getElementById('btn-save-reader-item');
                 if (btn) btn.disabled = true;
                 try {
+                    const existingItem = rId ? adminReadersList.find(x => x.id === rId) : null;
                     const res = await fetchWithTimeout(appsScriptUrl, {
                         method: 'POST',
                         body: JSON.stringify({
-                            action: 'change_reader_pin',
-                            currentAdminPin: sessionAdminPin,
-                            newPin: rawPin
+                            action: 'save_reader',
+                            adminPin: sessionAdminPin,
+                            pin: activeStaffPin,
+                            id: rId,
+                            name: rName,
+                            zone: rZone,
+                            newPin: rPin,
+                            active: existingItem ? existingItem.active !== false : true
                         })
                     }, 15000);
                     const text = await res.text();
@@ -13676,14 +11887,42 @@ function normalizeFineAngleCw(deg) {
                     }
                     const json = JSON.parse(text);
                     if (json.status === 'error') {
-                        throw new Error(json.message || 'เปลี่ยนรหัสผ่านคนจดมิเตอร์ไม่สำเร็จ');
+                        throw new Error(json.message || 'บันทึกคนจดมิเตอร์ไม่สำเร็จ');
                     }
-                    document.getElementById('input-staff-pin').value = '';
-                    showToast('อัปเดตรหัสผ่านคนจดมิเตอร์ (READER_PIN) เรียบร้อย (มีผลทุกเครื่องทันที)', 'success');
+                    adminReadersList = Array.isArray(json.readers) ? json.readers : adminReadersList;
+                    renderAdminReadersList();
+                    resetReaderAdminForm();
+                    showToast(rId ? `อัปเดตข้อมูล "${rName}" เรียบร้อย` : `เพิ่มคนจดมิเตอร์ "${rName}" (PIN: ${rPin}) เรียบร้อย`, 'success');
                 } catch (err) {
-                    showToast('เปลี่ยนรหัสผ่านคนจดมิเตอร์ไม่สำเร็จ: ' + (err.message || err), 'error');
+                    showToast('บันทึกไม่สำเร็จ: ' + (err.message || err), 'error');
                 } finally {
                     if (btn) btn.disabled = false;
+                }
+            });
+            document.getElementById('btn-clear-legacy-reader-pin')?.addEventListener('click', async () => {
+                if (!requireAdminAccess('ปิดใช้รหัสกลางเดิม')) return;
+                if (adminReadersList.filter(r => r.active !== false).length === 0) {
+                    if (!confirm('ยังไม่มีรายชื่อคนจดรายบุคคลที่เปิดใช้งานอยู่ ยืนยันปิดใช้รหัสกลางเดิม (READER_PIN) หรือไม่?')) return;
+                } else {
+                    if (!confirm('ยืนยันปิดใช้รหัสกลางแบบเดิม (READER_PIN)?
+หลังปิดแล้ว ทุกคนจะต้องเข้าสู่ระบบด้วยรหัส PIN ประจำตัวของตนเอง')) return;
+                }
+                try {
+                    const res = await fetchWithTimeout(appsScriptUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'clear_legacy_reader_pin',
+                            adminPin: sessionAdminPin,
+                            pin: activeStaffPin
+                        })
+                    }, 15000);
+                    const json = JSON.parse(await res.text());
+                    if (json.status === 'error') throw new Error(json.message);
+                    adminHasLegacyReaderPin = false;
+                    renderAdminReadersList();
+                    showToast('ปิดใช้รหัสกลางเดิม (READER_PIN) เรียบร้อยแล้ว', 'success');
+                } catch (err) {
+                    showToast('ปิดใช้รหัสเดิมไม่สำเร็จ: ' + (err.message || err), 'error');
                 }
             });
 
@@ -13770,11 +12009,14 @@ function normalizeFineAngleCw(deg) {
                     }
                     if (json.valid === true) {
                         if (json.supportsBatch === true) markAppsScriptSupportsBatch(true);
-                        const loginReaderVal = (document.getElementById('input-login-reader-name')?.value || '').trim();
-                        if (loginReaderVal) {
-                            staffReaderName = loginReaderVal;
+                        staffIsLegacyPin = Boolean(json.isLegacyPin);
+                        staffReaderZone = String(json.readerZone || '').trim();
+                        if (json.readerName) {
+                            staffReaderName = String(json.readerName).trim();
                             localStorage.setItem(STORAGE_KEYS.READER_NAME, staffReaderName);
-                            syncReaderNameInputsUI();
+                        } else if (!staffIsLegacyPin) {
+                            staffReaderName = json.role === 'admin' ? 'แอดมิน' : '';
+                            localStorage.setItem(STORAGE_KEYS.READER_NAME, staffReaderName);
                         }
                         isStaffAuthenticated = true;
                         activeStaffPin = entered;
@@ -13786,6 +12028,7 @@ function normalizeFineAngleCw(deg) {
                         if (json.role === 'admin') {
                             isAdminMode = true;
                             sessionAdminPin = entered;
+                            if (json.readerName) adminDisplayName = String(json.readerName).trim();
                         } else {
                             isAdminMode = false;
                             sessionAdminPin = '';
@@ -13803,15 +12046,19 @@ function normalizeFineAngleCw(deg) {
                         syncStaffPinDotsUI();
                         setStaffLoginStatus('');
                         applyRoleAccessUI();
+                        syncReaderNameInputsUI();
+                        if (isAdminMode) loadAdminReadersList(false);
                         refreshAllViews();
-                        showToast(json.role === 'admin' ? 'เข้าสู่ระบบสำเร็จ (สิทธิ์แอดมิน)' : 'เข้าสู่ระบบสำเร็จ (สิทธิ์คนจดมิเตอร์)', 'success');
+                        const welcomeWho = staffReaderName ? `: ${staffReaderName}` : '';
+                        showToast(json.role === 'admin' ? `เข้าสู่ระบบสำเร็จ${welcomeWho} (สิทธิ์แอดมิน)` : `เข้าสู่ระบบสำเร็จ${welcomeWho} (สิทธิ์คนจดมิเตอร์)`, 'success');
                         window.syncFromGoogleSheets(true);
                     } else {
-                        setStaffLoginStatus('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+                        const failMsg = json.message || 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง';
+                        setStaffLoginStatus(failMsg);
                         triggerStaffLoginShake();
                         document.getElementById('input-unlock-pin').value = '';
                         syncStaffPinDotsUI();
-                        showToast('รหัสผ่านไม่ถูกต้อง', 'error');
+                        showToast(failMsg, 'error');
                     }
                 } catch (err) {
                     setStaffLoginStatus(err.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ (ต้องมีอินเทอร์เน็ตตอนเข้าสู่ระบบครั้งแรก)');
@@ -13912,6 +12159,16 @@ function normalizeFineAngleCw(deg) {
                         scheduleBackgroundUploadFlush(false);
                     }
                 }, 30000);
+
+                // ตรวจสอบการเปลี่ยนเดือนอัตโนมัติ (กรณีเปิดหน้าเว็บค้างไว้ข้ามคืน/ข้ามเดือนบนมือถือ)
+                if (autoBillingTimerId) clearInterval(autoBillingTimerId);
+                autoBillingTimerId = setInterval(() => checkAndAutoAdvanceBillingPeriod(true), 60000);
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') {
+                        checkAndAutoAdvanceBillingPeriod(true);
+                    }
+                });
+                window.addEventListener('focus', () => checkAndAutoAdvanceBillingPeriod(true));
             } catch (err) {
                 console.error('Init error:', err);
                 showToast('เกิดข้อผิดพลาดระหว่างเริ่มระบบ: ' + (err.message || err), 'error');
