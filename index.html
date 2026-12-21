@@ -452,7 +452,7 @@
                 <div class="flex gap-2">
                     <div class="relative flex-1">
                         <i data-lucide="hash" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                        <input type="text" id="scan-meter-search" autocomplete="off" placeholder="พิมพ์รหัสมิเตอร์ ชื่อผู้ใช้น้ำ หรือโซน..."
+                        <input type="text" id="scan-meter-search" autocomplete="off" placeholder="พิมพ์รหัสมิเตอร์ หรือชื่อผู้ใช้น้ำ..."
                             class="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
                         <button type="button" id="btn-clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700">
                             <i data-lucide="x" class="w-4 h-4"></i>
@@ -715,7 +715,7 @@
                                 </div>
                                 <button type="button" id="btn-scan-open-units" title="เปิดแท็บตัวเลขหน่วยน้ำ & สถานะหน้างาน"
                                     class="px-2 py-1 rounded-lg bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 font-display font-semibold text-[10px] active:scale-95 transition">
-                                    สถานะ/หมายเหตุ
+                                    สถานะ/หน่วยน้ำ
                                 </button>
                             </div>
                         </div>
@@ -762,6 +762,13 @@
                             <i data-lucide="pencil" class="w-4 h-4 shrink-0"></i>
                             <span>แก้ไขข้อมูล (กรณีผิดพลาด)</span>
                         </button>
+
+                        <!-- หมายเหตุหน้างานเพิ่มเติม (ย้ายมาจากแท็บหน่วยน้ำ) -->
+                        <div class="pt-1">
+                            <label for="input-field-note" class="block text-xs font-semibold text-slate-600 mb-1">หมายเหตุหน้างานเพิ่มเติม</label>
+                            <input type="text" id="input-field-note" placeholder="เช่น แจ้งช่างตรวจสอบ, สุนัขดุ..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
 
                         <!-- Batch Prev / Next Navigation Bar (Bottom - quick step without scrolling up) -->
                         <div id="batch-nav-bar-bottom" class="hidden grid grid-cols-2 gap-2 pt-0.5">
@@ -925,23 +932,16 @@
                 </div>
 
                 <!-- Field Exception Status -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                    <div>
-                        <label for="select-field-status" class="block text-xs font-semibold text-slate-600 mb-1">สถานะหน้างาน (Field Status)</label>
-                        <select id="select-field-status" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
-                            <option value="ปกติ">ปกติ (อ่านตัวเลขได้ตามปกติ)</option>
-                            <option value="ครบรอบ 9999 -> 0000">ครบรอบ 9999 → 0000 (คำนวณทบหมื่นอัตโนมัติ)</option>
-                            <option value="เปลี่ยนมิเตอร์ใหม่">เปลี่ยนมิเตอร์ใหม่ (เริ่มนับจาก 0)</option>
-                            <option value="บ้านปิด/เข้าไม่ได้">บ้านปิด / ล็อกรั้ว / เข้าไม่ได้</option>
-                            <option value="น้ำท่วม/โคลนกลบ">น้ำท่วม / โคลนกลบ / ตะไคร่บัง</option>
-                            <option value="มิเตอร์ชำรุด/ไม่หมุน">มิเตอร์ชำรุด / เข็มไม่หมุน / แตก</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label for="input-field-note" class="block text-xs font-semibold text-slate-600 mb-1">หมายเหตุหน้างานเพิ่มเติม</label>
-                        <input type="text" id="input-field-note" placeholder="เช่น แจ้งช่างตรวจสอบ, สุนัขดุ..."
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500">
-                    </div>
+                <div class="pt-1">
+                    <label for="select-field-status" class="block text-xs font-semibold text-slate-600 mb-1">สถานะหน้างาน (Field Status)</label>
+                    <select id="select-field-status" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <option value="ปกติ">ปกติ (อ่านตัวเลขได้ตามปกติ)</option>
+                        <option value="ครบรอบ 9999 -> 0000">ครบรอบ 9999 → 0000 (คำนวณทบหมื่นอัตโนมัติ)</option>
+                        <option value="เปลี่ยนมิเตอร์ใหม่">เปลี่ยนมิเตอร์ใหม่ (เริ่มนับจาก 0)</option>
+                        <option value="บ้านปิด/เข้าไม่ได้">บ้านปิด / ล็อกรั้ว / เข้าไม่ได้</option>
+                        <option value="น้ำท่วม/โคลนกลบ">น้ำท่วม / โคลนกลบ / ตะไคร่บัง</option>
+                        <option value="มิเตอร์ชำรุด/ไม่หมุน">มิเตอร์ชำรุด / เข็มไม่หมุน / แตก</option>
+                    </select>
                 </div>
 
                 <!-- Save Button directly on Units Tab -->
@@ -1028,7 +1028,7 @@
             <div class="glass-card rounded-3xl p-4 space-y-3">
                 <div class="relative">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input type="text" id="db-search" placeholder="ค้นหารหัสมิเตอร์ ชื่อผู้ใช้น้ำ หรือโซน..."
+                    <input type="text" id="db-search" placeholder="ค้นหารหัสมิเตอร์ หรือชื่อผู้ใช้น้ำ..."
                         class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
                 </div>
                 <div class="grid grid-cols-2 gap-2">
@@ -4241,6 +4241,42 @@
                     : 'px-2.5 py-0.5 rounded-lg bg-sky-700 text-white font-display font-bold text-xs';
             }
             updateFieldStatusPillUI();
+        }
+
+        function matchesMeterStrictByCodeOrOwner(m, rawQuery) {
+            const q = String(rawQuery || '').trim();
+            if (!q || !m) return false;
+
+            const mcRaw = String(m.code || '').trim();
+            const mcNorm = normalizeMeterCode(mcRaw);
+
+            // รองรับข้อความรูปแบบ "รหัส - ชื่อผู้ใช้น้ำ" เมื่อช่องค้นหามีมิเตอร์ที่เลือกไว้แล้ว
+            const selectedMatch = q.match(/^([^\s-]+)\s*-\s*(.+)$/);
+            if (selectedMatch) {
+                const codePart = selectedMatch[1].trim();
+                const ownerPart = selectedMatch[2].trim().toLowerCase();
+                if (mcRaw === codePart || mcNorm === normalizeMeterCode(codePart)) return true;
+                const ownerLowerSel = String(m.owner || '').trim().toLowerCase();
+                if (ownerPart && ownerLowerSel === ownerPart) return true;
+            }
+
+            // กรณีค้นหาด้วยรหัสมิเตอร์ (ตัวเลขล้วน) -> ขึ้นเฉพาะรหัสที่ตรงกันจริงเท่านั้น
+            if (/^\d+$/.test(q)) {
+                return mcRaw === q || mcNorm === normalizeMeterCode(q);
+            }
+
+            // กรณีค้นหาด้วยชื่อผู้ใช้น้ำ (เฉพาะชื่อผู้ใช้น้ำ ไม่ปนโซน/ที่อยู่) หรือรหัสที่มีตัวอักษรตรงกัน
+            const qLower = q.toLowerCase();
+            if (mcRaw.toLowerCase() === qLower) return true;
+            const ownerLower = String(m.owner || '').trim().toLowerCase();
+            const terms = qLower.split(/\s+/).filter(Boolean);
+            return terms.length > 0 && terms.every(t => ownerLower.includes(t));
+        }
+
+        function filterMetersStrictByCodeOrOwner(rawQuery) {
+            const q = String(rawQuery || '').trim();
+            if (!q) return [];
+            return metersData.filter(m => matchesMeterStrictByCodeOrOwner(m, q));
         }
 
         function renderMeterDropdown(list, labelSuffixFn = null, rawQuery = '') {
@@ -9091,7 +9127,7 @@ function normalizeFineAngleCw(deg) {
             const countLabel = document.getElementById('db-count-label');
             if (!container) return;
 
-            const q = (document.getElementById('db-search')?.value || '').trim().toLowerCase();
+            const rawQ = (document.getElementById('db-search')?.value || '').trim();
             const zoneF = document.getElementById('db-zone-filter')?.value || 'all';
             const statusF = document.getElementById('db-status-filter')?.value || 'all';
 
@@ -9104,9 +9140,8 @@ function normalizeFineAngleCw(deg) {
                 if (statusF === 'pending' && (isRec || isIssue)) return false;
                 if (statusF === 'issue' && !isIssue) return false;
                 if (statusF === 'new_meter' && !isNew) return false;
-                if (q) {
-                    const hay = `${m.code} ${m.owner} ${m.address} ${m.zone} ${isNew ? 'ผู้ใช้น้ำใหม่ ใหม่' : ''}`.toLowerCase();
-                    if (!hay.includes(q)) return false;
+                if (rawQ && !matchesMeterStrictByCodeOrOwner(m, rawQ)) {
+                    return false;
                 }
                 return true;
             });
@@ -11018,20 +11053,18 @@ function normalizeFineAngleCw(deg) {
                 }
             });
 
-            // Meter Search Dropdown
+            // Meter Search Dropdown (ขึ้นเฉพาะผู้ใช้น้ำหรือรหัสมิเตอร์ที่ค้นหาเท่านั้น)
             const searchInp = document.getElementById('scan-meter-search');
-            searchInp?.addEventListener('input', () => {
-                const rawVal = searchInp.value.trim();
-                const q = rawVal.toLowerCase();
-                document.getElementById('btn-clear-search')?.classList.toggle('hidden', !q);
-                if (!q) {
+            const handleScanMeterSearch = () => {
+                const rawVal = (searchInp?.value || '').trim();
+                const dropdown = document.getElementById('meter-dropdown');
+                document.getElementById('btn-clear-search')?.classList.toggle('hidden', !rawVal);
+                if (!rawVal) {
                     updateUnmatchedMeterCtaUI('');
-                    renderMeterDropdown(metersData);
+                    dropdown?.classList.add('hidden');
                     return;
                 }
-                const list = metersData.filter(m =>
-                    `${m.code} ${m.owner} ${m.address} ${m.zone}`.toLowerCase().includes(q)
-                );
+                const list = filterMetersStrictByCodeOrOwner(rawVal);
                 renderMeterDropdown(list, null, rawVal);
                 if (list.length === 0) {
                     selectedMeter = null;
@@ -11041,10 +11074,9 @@ function normalizeFineAngleCw(deg) {
                 } else {
                     updateUnmatchedMeterCtaUI('');
                 }
-            });
-            searchInp?.addEventListener('focus', () => {
-                if (!searchInp.value.trim()) renderMeterDropdown(metersData);
-            });
+            };
+            searchInp?.addEventListener('input', handleScanMeterSearch);
+            searchInp?.addEventListener('focus', handleScanMeterSearch);
             document.addEventListener('click', (e) => {
                 const dd = document.getElementById('meter-dropdown');
                 if (dd && !dd.contains(e.target) && e.target !== searchInp && e.target.id !== 'btn-nearby-meters') {
@@ -11054,6 +11086,7 @@ function normalizeFineAngleCw(deg) {
             document.getElementById('btn-clear-search')?.addEventListener('click', () => {
                 if (searchInp) searchInp.value = '';
                 document.getElementById('btn-clear-search')?.classList.add('hidden');
+                document.getElementById('meter-dropdown')?.classList.add('hidden');
                 selectedMeter = null;
                 isEditingSavedMeter = false;
                 updateUnmatchedMeterCtaUI('');
