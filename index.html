@@ -2043,8 +2043,8 @@
                 <div class="flex items-center gap-1.5 min-w-0">
                     <span id="live-qr-engine-pill" class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] font-display font-semibold text-emerald-300 truncate">⚡ QR Ready</span>
                     <button type="button" id="btn-live-qr-autocap"
-                        class="px-2.5 py-1 rounded-full bg-emerald-500/90 hover:bg-emerald-500 text-white text-[11px] font-display font-bold border border-emerald-300/60 active:scale-95 transition">
-                        ถ่ายอัตโนมัติ: เปิด
+                        class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-slate-200 text-[11px] font-display font-semibold border border-white/25 active:scale-95 transition">
+                        ถ่ายอัตโนมัติ: ปิด
                     </button>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
@@ -5209,7 +5209,7 @@
         let liveQrBusy = false;
         let liveQrLastScanTs = 0;
         let liveQrFrameCounter = 0;
-        let liveQrAutoCapture = true;
+        let liveQrAutoCapture = false;
         let liveQrAutoCaptureTimer = null;
         let liveQrLockedResult = null;
         let liveQrTorchOn = false;
